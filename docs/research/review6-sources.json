@@ -1,0 +1,205 @@
+[
+  {
+    "id": "s5120-cli",
+    "url": "https://www.h3c.com/cn/d_201910/1235504_30005_0.htm",
+    "sha256": "6946aa778ade61813cbcd593d4692155003ad35218f7d335226cce4a3425136b",
+    "bytes": 177108
+  },
+  {
+    "id": "s5120-port",
+    "url": "https://www.h3c.com/cn/d_201910/1235516_30005_0.htm",
+    "sha256": "5fb35763664d157fea375f4fcade0b1f00733d9cef0e5f8b421b7afb2ffb7563",
+    "bytes": 398616
+  },
+  {
+    "id": "s5120-vlan",
+    "url": "https://www.h3c.com/cn/d_201910/1235524_30005_0.htm",
+    "sha256": "f009687adb9177dcd54603e163dc1d1420ec7f99428b1709777c31af4ebeb5c2",
+    "bytes": 458119
+  },
+  {
+    "id": "s5120-lag",
+    "url": "https://www.h3c.com/cn/d_201910/1235520_30005_0.htm",
+    "sha256": "28fdf3ddc623b0380c37e9a8aea9415fa6c2067576e3a636a49ae97600bc52c0",
+    "bytes": 265528
+  },
+  {
+    "id": "s5120-ip",
+    "url": "https://www.h3c.com/cn/d_201910/1235533_30005_0.htm",
+    "sha256": "ada3d6efaa1f5a7ceb9efd13714e7453ddc2a446c728f080a0f202d93e59b620",
+    "bytes": 168897
+  },
+  {
+    "id": "s5120-route",
+    "url": "https://www.h3c.com/cn/d_201910/1235545_30005_0.htm",
+    "sha256": "a55d581fea8860cfb8633d22fe5f025094a7692b306ada2b75448b7af2ed7917",
+    "bytes": 150071
+  },
+  {
+    "id": "s5120-ssh",
+    "url": "https://www.h3c.com/cn/d_201910/1235572_30005_0.htm",
+    "sha256": "8bbe411d24548b7ec16ff6491ad58b50ad6e0b04f21f7f26f27d34a39ac43159",
+    "bytes": 327163
+  },
+  {
+    "id": "msr-cli",
+    "url": "https://www.h3c.com/cn/d_202401/2015610_30005_0.htm",
+    "sha256": "876f80409885c7b9732f52e741f2e187593ec3f739dbfb0ba15b51572ad14a4e",
+    "bytes": 263378
+  },
+  {
+    "id": "msr-port",
+    "url": "https://www.h3c.com/cn/d_202401/2015631_30005_0.htm",
+    "sha256": "c045132ff72f20e97d22a3757c10e41a8b3641788753c562747b48ad8dc2b721",
+    "bytes": 679024
+  },
+  {
+    "id": "msr-vlan",
+    "url": "https://www.h3c.com/cn/d_202401/2015642_30005_0.htm",
+    "sha256": "1e06d3e779ee8cd835306500e38293365fb858eaf82c4e3be02c69e7e5c6fd7a",
+    "bytes": 396375
+  },
+  {
+    "id": "msr-ip",
+    "url": "https://www.h3c.com/cn/d_202401/2015667_30005_0.htm",
+    "sha256": "7749d82c0586efb3e5f5a18faaff72debfeb4176b588f91ed4c67629302c0f45",
+    "bytes": 190880
+  },
+  {
+    "id": "msr-route",
+    "url": "https://www.h3c.com/cn/d_202401/2015692_30005_0.htm",
+    "sha256": "a9db713868bcb8393da4fbed0a0a68488401f1ff235c03d2a1c4145d2ec59258",
+    "bytes": 321894
+  },
+  {
+    "id": "msr-ospf",
+    "url": "https://www.h3c.com/cn/d_202401/2015694_30005_0.htm",
+    "sha256": "23acc74276e856452c1b4b03164280968a4b3889b7b90e78f3ba79f4c4693ab0",
+    "bytes": 1021037
+  },
+  {
+    "id": "msr-nat",
+    "url": "https://www.h3c.com/cn/d_202401/2015670_30005_0.htm",
+    "sha256": "061a75ccfb0f7f08a60fcaee03e0fc93ee0518fd6d2412224cf47b2b52416667",
+    "bytes": 727801
+  },
+  {
+    "id": "msr-dhcp",
+    "url": "https://www.h3c.com/cn/d_202401/2015668_30005_0.htm",
+    "sha256": "f8d0d2d387ebeb9cb214c6cbb7519264f2dc454f75c42a3a42b9d3bd69ee3d06",
+    "bytes": 716381
+  },
+  {
+    "id": "msr-ssh",
+    "url": "https://www.h3c.com/cn/d_202401/2015757_30005_0.htm",
+    "sha256": "2f4b5ce036240d290d2ea5062d980e1d36c47594246b0c380d1a6914f9bc4010",
+    "bytes": 629247
+  },
+  {
+    "id": "msr-aaa",
+    "url": "https://www.h3c.com/cn/d_202401/2015745_30005_0.htm",
+    "sha256": "d299acd9fb873b90cb8058d2b48128284b0bf1b72c7e987641926bdd09a568d2",
+    "bytes": 1200648
+  },
+  {
+    "id": "s5120-aaa",
+    "url": "https://www.h3c.com/cn/d_201910/1235561_30005_0.htm",
+    "sha256": "4e14703b371cc704dee3f9bf8129e3c5200c7cd5456ad387605dc775b31d240c",
+    "bytes": 569713
+  },
+  {
+    "id": "netmiko-huawei",
+    "url": "https://raw.githubusercontent.com/ktbyers/netmiko/develop/netmiko/huawei/huawei.py",
+    "sha256": "277b4f713cc9096bdee28ce0d23ab66b8cdc1baee96a40cdb264eacb0460872f",
+    "bytes": 10346
+  },
+  {
+    "id": "netmiko-ruijie",
+    "url": "https://raw.githubusercontent.com/ktbyers/netmiko/develop/netmiko/ruijie/ruijie_os.py",
+    "sha256": "ddcf3c704f543a7400c26725ae1830339904631dfdfb2128dd6a0b9fb5276f63",
+    "bytes": 1527
+  },
+  {
+    "id": "xterm-api",
+    "url": "https://raw.githubusercontent.com/xtermjs/xterm.js/6.0.0/src/browser/public/Terminal.ts",
+    "sha256": "8a84fca4931f36414091e744189e7ccae667fae499e3d2c340e847f8c4114d29",
+    "bytes": 10339
+  },
+  {
+    "id": "msr-lag",
+    "url": "https://www.h3c.com/cn/d_202401/2015640_30005_0.htm",
+    "sha256": "19976c93965a379bc9df4922e11df32c6aa847767fc7bf971c7de299a701cf74",
+    "bytes": 453423
+  },
+  {
+    "id": "msr-system",
+    "url": "https://www.h3c.com/cn/d_202401/2015619_30005_0.htm",
+    "sha256": "f53a00e94a3a5512451f270459358fe901aba85259c5d8125ba1f108fccaf05a",
+    "bytes": 780218
+  },
+  {
+    "id": "s5120-system",
+    "url": "https://www.h3c.com/cn/d_201910/1235510_30005_0.htm",
+    "sha256": "43a68150009908770e2be66c930f06fd2ec116767b147070d0080e18c0562aaf",
+    "bytes": 415495
+  },
+  {
+    "id": "xterm-readme",
+    "url": "https://raw.githubusercontent.com/xtermjs/xterm.js/6.0.0/README.md",
+    "sha256": "8d13cccb508887ad99aafad944bc80233ed4ca579fff4cbd0ed815c892dc0cce",
+    "bytes": 22352
+  },
+  {
+    "id": "xterm-license",
+    "url": "https://raw.githubusercontent.com/xtermjs/xterm.js/6.0.0/LICENSE",
+    "sha256": "b569f629d00f2626a8100df2a1798210535621e42164dfd426a6fe5aac7b0ccd",
+    "bytes": 1261
+  },
+  {
+    "id": "windows-terminal-license",
+    "url": "https://raw.githubusercontent.com/microsoft/terminal/main/LICENSE",
+    "sha256": "5d177f23ecfeb0ea8e050b6a5a16355e1ae9a0b286436ca8f83ed08b3795be6b",
+    "bytes": 1116
+  },
+  {
+    "id": "windows-terminal-readme",
+    "url": "https://raw.githubusercontent.com/microsoft/terminal/main/README.md",
+    "sha256": "2502797b5b8fc4bb985bbeef3c32431e0555610c85a8a9bad4a113b8f5d65437",
+    "bytes": 18794
+  },
+  {
+    "id": "electerm-readme",
+    "url": "https://raw.githubusercontent.com/electerm/electerm/master/README.md",
+    "sha256": "12540b8d79dd346ff99fd576bb332b89e757f4c7e9ecccf844f91f2a96a2b71a",
+    "bytes": 12973
+  },
+  {
+    "id": "electerm-license",
+    "url": "https://raw.githubusercontent.com/electerm/electerm/master/LICENSE",
+    "sha256": "a9b7ccf11bec7796b217a7575d3324c16613a46bfc899e72ec2c11da28d0991e",
+    "bytes": 1104
+  },
+  {
+    "id": "tabby-readme",
+    "url": "https://raw.githubusercontent.com/Eugeny/tabby/master/README.md",
+    "sha256": "afda31192ba70317f3a167ef9cb7efcd53226e127c503ddd9f6b6d248133a834",
+    "bytes": 62060
+  },
+  {
+    "id": "tabby-license",
+    "url": "https://raw.githubusercontent.com/Eugeny/tabby/master/LICENSE",
+    "sha256": "ac295694b9f56e90dce3cf58313ed891d0bd9178adec02d8503a0c07d9d34c68",
+    "bytes": 1083
+  },
+  {
+    "id": "teraterm-license",
+    "url": "https://raw.githubusercontent.com/TeraTermProject/teraterm/main/LICENSE.md",
+    "sha256": "a4ef085cca7aa213d916ebf1abb5af1dd92ae1af91b78890cb26a25c67661fcf",
+    "bytes": 175
+  },
+  {
+    "id": "teraterm-manual",
+    "url": "https://teratermproject.github.io/manual/5/en/about/overview.html",
+    "error": "HTTP Error 404: Not Found"
+  }
+]

@@ -1,0 +1,75 @@
+{
+  "date": "2026-11-10",
+  "timezone": "Asia/Shanghai",
+  "sources": [
+    {
+      "id": "h3c5-ip",
+      "url": "https://www.h3c.com/cn/d_201910/1235533_30005_0.htm",
+      "retrieved_at_utc": "2026-11-09T21:03:06.975789+00:00",
+      "status": 200,
+      "final_url": "https://www.h3c.com/cn/d_201910/1235533_30005_0.htm",
+      "sha256": "ada3d6efaa1f5a7ceb9efd13714e7453ddc2a446c728f080a0f202d93e59b620",
+      "characters": 14357,
+      "extracted_text_sha256": "38ba6fe7c0f4635996899941c2adfb1212ef84b788b6233034746d2dbfdf72bb",
+      "review_status": "selected_syntax_checked_not_device_certified",
+      "checked": "S5120-EI R2220 section 1.1.3: existing primary/sub address constraints rechecked; no address borrowing recipe inferred for this product."
+    },
+    {
+      "id": "h3c7-ip",
+      "url": "https://www.h3c.com/cn/d_202401/2015667_30005_0.htm",
+      "retrieved_at_utc": "2026-11-09T21:03:06.976718+00:00",
+      "status": 200,
+      "final_url": "https://www.h3c.com/cn/d_202401/2015667_30005_0.htm",
+      "sha256": "4199ca910feea8227c08ff7f54d85822e23bf7c5cae7cb63c781a1e255f974dc",
+      "characters": 19070,
+      "extracted_text_sha256": "4154eb77c14b4d97f91ed0b4927875261e35631fe2d48a32e3c380d4b6ae8bf7",
+      "review_status": "selected_syntax_checked_not_device_certified",
+      "checked": "MSR R0821 section 1.1.4: ip address unnumbered interface, undo ip address unnumbered; LoopBack can lend but cannot borrow; only primary address can be lent; borrowing interface dynamic routing restricted."
+    },
+    {
+      "id": "huawei-v5",
+      "url": "https://support.huawei.com/enterprise/zh/doc/EDOC1100276989",
+      "retrieved_at_utc": "2026-11-09T21:03:06.989866+00:00",
+      "status": "error",
+      "error": "HTTP Error 403: Forbidden",
+      "review_status": "official_body_unavailable_candidates_only"
+    },
+    {
+      "id": "rgos-ip",
+      "url": "https://www-file.ruijie.com.cn/Fu/Article/bd77e52b-9d89-49bd-8529-fa0487a4309f/v0/%E5%AE%98%E7%BD%91%E5%8F%91%E5%B8%83/HTML/04-IP%E5%9C%B0%E5%9D%80%E5%8F%8A%E5%BA%94%E7%94%A8/04-IP%E5%9C%B0%E5%9D%80%E5%8F%8A%E5%BA%94%E7%94%A8.html",
+      "retrieved_at_utc": "2026-11-09T21:03:07.003304+00:00",
+      "status": 200,
+      "final_url": "https://www-file.ruijie.com.cn/Fu/Article/bd77e52b-9d89-49bd-8529-fa0487a4309f/v0/%E5%AE%98%E7%BD%91%E5%8F%91%E5%B8%83/HTML/04-IP%E5%9C%B0%E5%9D%80%E5%8F%8A%E5%BA%94%E7%94%A8/04-IP%E5%9C%B0%E5%9D%80%E5%8F%8A%E5%BA%94%E7%94%A8.html",
+      "sha256": "5a85c4cd90b60742f38fb13b9155c722dff3db81f48e9e76a0f9c2429c484740",
+      "characters": 394768,
+      "extracted_text_sha256": "6b4a88ba99bc962586640259abe82c606a967cb1006179b36d0ba49f28cf6c31",
+      "review_status": "selected_syntax_checked_not_device_certified",
+      "checked": "RG-S5750V2-L RGOS11.4(1)B74P22 section 4.17: ip address dhcp, no ip address dhcp; client function, default disabled, L2 interface not applicable; does not certify RGOS12."
+    },
+    {
+      "id": "h3c5-dhcp",
+      "url": "https://www.h3c.com/cn/d_201910/1235534_30005_0.htm",
+      "retrieved_at_utc": "2026-11-09T21:03:07.405530+00:00",
+      "status": 200,
+      "final_url": "https://www.h3c.com/cn/d_201910/1235534_30005_0.htm",
+      "sha256": "a652ae63f583ace47c6014b0018e47b6140ec60d62b4389675dc5939f066ab1c",
+      "characters": 93408,
+      "extracted_text_sha256": "8e8b5e4543e15437b37caf99852f444aa7fc046eff0afe9c20f53a57ca064565",
+      "review_status": "selected_syntax_checked_not_device_certified",
+      "checked": "S5120-EI R2220 section 3.1.3: ip address dhcp-alloc, undo; no-parameter client identifier; empty startup versus factory default startup distinction; DHCP-RELEASE."
+    },
+    {
+      "id": "h3c7-dhcp",
+      "url": "https://www.h3c.com/cn/d_202401/2015668_30005_0.htm",
+      "retrieved_at_utc": "2026-11-09T21:03:07.904991+00:00",
+      "status": 200,
+      "final_url": "https://www.h3c.com/cn/d_202401/2015668_30005_0.htm",
+      "sha256": "ccb11659a3ff4bd1ba74d98c8a7e033619f1e8c33935824121d971a9654db3da",
+      "characters": 122607,
+      "extracted_text_sha256": "db63ba97cd6502416ef12645655d63bc67f18a84ef7f106a2611a598f996e3d9",
+      "review_status": "selected_syntax_checked_not_device_certified",
+      "checked": "MSR R0821 section 1.4.5: ip address dhcp-alloc, undo; default disabled; DHCP-RELEASE may not be sent when down; shutdown of parent does not release subinterface lease."
+    }
+  ],
+  "limits": "VRP5/8 official body unavailable (HTTP 403); RGOS12 exact release not obtained. New recipes remain candidates, no automated DHCP/address borrowing editor or real device certification."
+}

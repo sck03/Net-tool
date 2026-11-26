@@ -1,0 +1,59 @@
+{
+  "date": "2026-11-07",
+  "timezone": "Asia/Shanghai",
+  "scope": "Selected syntax and CLI behavior only. Huawei and RGOS12 recipes remain candidates; no device certification.",
+  "sources": [
+    {
+      "id": "h3c5-port",
+      "url": "https://www.h3c.com/cn/d_201910/1235516_30005_0.htm",
+      "scope": "S5120-EI Release 2220-6W100",
+      "status": 200,
+      "final_url": "https://www.h3c.com/cn/d_201910/1235516_30005_0.htm",
+      "retrieved_at_utc": "2026-11-07T07:52:14.353123+00:00",
+      "sha256": "5fb35763664d157fea375f4fcade0b1f00733d9cef0e5f8b421b7afb2ffb7563",
+      "extracted_text_sha256": "67ff29474a2b9ee09eb4a007a79dc87a8029e96402c35e80131f44da5f301c95",
+      "characters": 53967,
+      "checked": "undo description; display interface; display counters inbound/outbound interface; display counters rate supports interface type only",
+      "review_status": "selected_syntax_or_behavior_checked_not_device_certified"
+    },
+    {
+      "id": "h3c7-port",
+      "url": "https://www.h3c.com/cn/d_202401/2015631_30005_0.htm",
+      "scope": "MSR V7 R0821-6W504",
+      "status": 200,
+      "final_url": "https://www.h3c.com/cn/d_202401/2015631_30005_0.htm",
+      "retrieved_at_utc": "2026-11-07T07:52:14.432104+00:00",
+      "sha256": "b6123a2cb95b62b281fac80b6693c67245051d272f813da68fba0da45b65e8b6",
+      "extracted_text_sha256": "602a094a87f5ea2e12d48fe820c2e7420aa637efa28067fb9d1b4e460ca0d882",
+      "characters": 76751,
+      "checked": "undo description; display interface; display counters and rate inbound/outbound interface; rate supports interface number/subinterface",
+      "review_status": "selected_syntax_or_behavior_checked_not_device_certified"
+    },
+    {
+      "id": "rgos11-system",
+      "url": "https://www-file.ruijie.com.cn/Fu/Article/bd77e52b-9d89-49bd-8529-fa0487a4309f/v0/%E5%AE%98%E7%BD%91%E5%8F%91%E5%B8%83/HTML/01-%E7%B3%BB%E7%BB%9F%E9%85%8D%E7%BD%AE/01-%E7%B3%BB%E7%BB%9F%E9%85%8D%E7%BD%AE.html",
+      "scope": "RG-S5750V2-L RGOS 11.4(1)B74P22",
+      "status": 200,
+      "final_url": "https://www-file.ruijie.com.cn/Fu/Article/bd77e52b-9d89-49bd-8529-fa0487a4309f/v0/%E5%AE%98%E7%BD%91%E5%8F%91%E5%B8%83/HTML/01-%E7%B3%BB%E7%BB%9F%E9%85%8D%E7%BD%AE/01-%E7%B3%BB%E7%BB%9F%E9%85%8D%E7%BD%AE.html",
+      "retrieved_at_utc": "2026-11-07T07:52:15.475358+00:00",
+      "sha256": "b26c60ed058501ff658d68f89d556212d044884ce93e652ceb044e0e5661de23",
+      "extracted_text_sha256": "5ff76b05306c67f2a8a611e3cefdfd0c368a321b0f0ab5e0d923fe9dabbe3c1a",
+      "characters": 185840,
+      "checked": "show running-config interface; line vty; login local only without AAA; transport input ssh (example prose says Telnet incorrectly); exec-timeout",
+      "review_status": "selected_syntax_or_behavior_checked_not_device_certified"
+    },
+    {
+      "id": "huawei-driver",
+      "url": "https://raw.githubusercontent.com/ktbyers/netmiko/v4.6.0/netmiko/huawei/huawei.py",
+      "scope": "Netmiko v4.6.0; behavior reference only",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/ktbyers/netmiko/v4.6.0/netmiko/huawei/huawei.py",
+      "retrieved_at_utc": "2026-11-07T07:52:15.132193+00:00",
+      "sha256": "0615c8f3f17d86accaf6afd61c605209251f5819693dec08c4866f77495a294e",
+      "extracted_text_sha256": "0615c8f3f17d86accaf6afd61c605209251f5819693dec08c4866f77495a294e",
+      "characters": 10339,
+      "checked": "strip_ansi_escape_codes removes formatting space before CSI cursor-left; local implementation supports exact CSI 1 D across fragments",
+      "review_status": "selected_syntax_or_behavior_checked_not_device_certified"
+    }
+  ]
+}

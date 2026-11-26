@@ -1,0 +1,109 @@
+# 开发、构建与扩展
+
+版本：0.2.0-review.23。工具链 Go 1.27.3 / Node 24.18.0 / npm 11.16.0 / Python 3.13.3。运行发行 EXE 不需要开发工具。架构和前端维护要求见 [项目维护规范](35-project-maintenance.md)。
+
+## 构建和检查
+
+日常修改按受影响模块定向验证。推送/PR 的 `verify-source.yml` 只做仓库边界、文档、架构、前端和审阅服务构建；`verify.yml` 的完整桌面与 UI 测试改为手动触发。下方 `build.ps1` 仍是完整发布验证入口，不能把基础 CI 通过描述为完整发布验收。
+
+```powershell
+./scripts/build.ps1
+./scripts/build.ps1 -Package
+./scripts/build-portable.ps1
+# 默认输出被现有进程占用时，可独立构建而不中断原会话：
+./scripts/build.ps1 -OutputDirectory build/review9 -Package
+```
+
+脚本使用 PATH 中的 Go，本工作区还可使用经官方摘要校验的 `work/toolchain/go` 引导 go.mod 中的工具链自动选择。源码和便携包不携带工具链。构建依次执行 npm ci、Prettier、类型检查、前端构建、模块校验、Go 测试/vet、架构/文档检查、Wails CLI 打包，最后生成 ZIP、SBOM 与校验和。CLI 版本从 go.mod 中的 Wails SDK 读取，CI 的 Go 版本同样读取 go.mod，升级只改依赖清单。
+
+便携 ZIP 仅保留程序、许可证/SBOM 与独立用户指南；完整审阅材料仍在源码 ZIP。用户指南由 docs/13-user-guide.md 派生，移除未打包材料的本地链接。打包检查 CRC 与逐项 SHA-256，不将历史截图和日志重复装入运行包。
+
+Wails 使用 `-webview2 error`，缺运行时时提示，不自动联网安装。前端资源内嵌 EXE。图标重新生成可选执行 `python scripts/generate_icon.py`（Pillow 仅图标开发使用）。
+
+```powershell
+cd frontend
+npm ci
+npm run build
+cd ..
+go test ./...
+go vet ./...
+go mod verify
+python scripts/check_architecture.py
+python scripts/check_docs.py
+go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 -show verbose ./...
+cd frontend
+npm audit --registry=https://registry.npmjs.org
+```
+
+测试不访问真实设备。工具链若置于项目树内应使用嵌套模块隔离，例如本机 `work/go.mod`，避免 `go test ./...` 扫描编译器测试。
+
+## 界面验证
+
+```powershell
+./build/bin/NetWorkbench-review.exe --data-dir ./runtime-data/review
+# 另开终端
+cd frontend
+npx playwright install chromium
+npm test
+# 如果默认端口已有审阅服务，另启 --listen 127.0.0.1:47832，并设置：
+# $env:REVIEW_URL='http://127.0.0.1:47832'
+# $env:REVIEW_EVIDENCE_DIR='test-results/evidence'
+```
+
+审阅服务只接受回环 IP，校验 Host/Origin 和随机 token，拒绝 SSH/串口档案、网络探测。它不是远程管理 API。真实设备只通过桌面入口连接，审阅数据目录与默认桌面目录隔离。
+
+截图默认写入 `frontend/test-results/evidence/`；需要临时保留时设置 `REVIEW_EVIDENCE_DIR` 到被忽略的独立目录。通用文档只记录验证范围与结果，不提交原始截图、日志或现场资料。
+
+桌面热更新使用固定 Wails CLI 的 `dev` 命令，需要 WebView2。UI 使用 `window.go.bridge.App`，审阅服务调用相同 App 方法；没有另一套前端假数据逻辑。
+
+## 新设备与新资源
+
+1. 在 [领域模型](../internal/domain/model.go)增加明确字段、约束和删除语义。省略代表不管理。
+2. 加入官方依据与查询样本，原文留存；未知字段不能构造成默认值。
+3. 实现最小 patch、依赖检查、幂等与读回验证；扩展模拟器或会话回放及失败测试。
+4. UI 仅产生 Intent，不拼 CLI；执行架构检查。
+5. 型号/固件/模式/通道/操作独立认证，再修改写入门槛。
+
+新厂商先实现只读 `ports.Driver` 并在 `bootstrap` 组装。需要配置规划时增加 `ChangePlanner`，保存时增加 `ConfigPersister`，清空时增加 `ResetDriver`；不为未实现能力添加空方法。接口存在不等于认证通过，仍须遵守能力门槛。内部驱动 API 主版本为 3（保存返回验证快照），接口变化需更新目录和架构说明。新传输实现 `Connector/Session`；未来 NETCONF 应设计协议适用的业务端口，不将事务强行转换为 CLI。
+
+驱动注册集中在 `bootstrap.Drivers()`，目录导出器消费同一注册表的 ReadCommands/Version。新增自动识别签名更新 `commands/identify.go`，探测策略实现 `ports.PlatformDetector`；只有明确拒绝且回到提示符才返回 `domain.ErrCommandRejected`。补齐反例、分支隔离与连接测试，再更新 profiles 驱动版本并生成文档。
+
+CLI 基准：`go test ./internal/session/cli -run '^$' -bench BenchmarkExecuteLargeConfiguration -benchmem -benchtime=1x -count=3`。回放不能替代端到端吞吐、原生进程内存或长时稳定性验收。
+
+局部规划基准：`go test ./internal/adapters/comware -run '^$' -bench BenchmarkPlanSparseChange -benchmem -count=3`。分别使用 48/2048 接口、4094 VLAN，执行系统名或单接口描述修改；快照准备不计时，不包含采集、持久化、桥接和渲染。规划的局部结果表不能写回原观测，删除依赖仍需考虑未修改接口。
+
+review.12 VLAN 规划基准：`go test ./internal/adapters/comware -run '^$' -bench '^BenchmarkPlanTrunkVLANs$' -benchmem -benchtime=10x -count=3`。48 端口分别添加偶数、移除奇数 VLAN，覆盖集合与离散命令分批；不包含设备 I/O、存储或 UI。输入准备不计时。
+
+review.11 的分片基准：`go test ./internal/session/cli -run '^$' -bench '^BenchmarkExecuteFragmentedConfiguration$' -benchmem -benchtime=20x -count=3`。同一份 64 KiB 配置分别按 64/4096 字节交付，包含会话建立与回放副本，数据文本准备不计时。必须同时保留大分片结果，不能只用小分片收益代表全部现场链路。
+
+历史读取基准：`go test ./internal/application -run '^$' -bench '^BenchmarkSnapshotHistory$' -benchmem -benchtime=3x -count=3`。使用 120 条、每条 128 KiB 原文的加密快照，排除建库/写入，包含 SQLite、解密及 JSON 摘要投影。当前列表最多 30 条，完整历史仍保存在库中；不要把累计分配当作常驻内存。
+
+Repository.Records 是有界驻留的读取迭代器；消费循环中不要再次调用仓库，单连接 SQLite 会等待尚未释放的游标。需要写回时先结束迭代。Snapshots 的返回值已改为 SnapshotSummary；扩展列表字段需同步 Go、TypeScript 与隐私回归，不恢复整份 Snapshot 作为列表 DTO。
+
+`go test ./internal/architecture` 用语法解析检查所有生产 Go 文件的依赖，含非当前平台文件；新增模块或依赖时同步显式规则并审阅方向。`python scripts/check_architecture.py` 单独只检查前端命令与审阅认证范围，完整架构检查需两者一起运行。应用职责文件和现存外围耦合见 [架构](03-architecture.md)。
+
+## 数据与恢复
+
+当前 `user_version=4`，只打开当前库或初始化真正空的新目录；无旧库迁移。records.revision 持久递增，History 按设备/类型/序号分页，快照列表直接解密摘要。Put/Import 从正文派生索引和摘要，Claim 直接写入已知设备 ID，不能另建绕过投影的写路径。Jobs/Snapshots 的桥接调用均需传入 id、cursor（首页为空字符串），返回 items/next。NWBK2 按旧到新恢复并重建投影；完成任务不改写，中断任务标记未知，冲突整体回滚。见 storage/history_test.go、records_test.go、backup_regression_test.go。
+
+备份基准：`go test ./internal/storage -run '^$' -bench BenchmarkBackupExport -benchmem -benchtime=3x -count=3`。100 条各 64 KiB，包含加密存储读取和 Argon2id，不含建库。固定查询仅使用 RunQuery / api.runQuery，旧 Terminal 接口已移除；手工 Open/Read/WriteTerminal 契约独立。
+
+检查点先落盘再写设备；最后记录写失败时，UI 显示仅内存结果，磁盘保留最后检查点。下次启动进入恢复检查。取消不撤销已发送命令，未知结果不自动重试。
+
+本机具备 GCC，可使用 `CGO_ENABLED=1` 运行 `go test -race ./internal/...`。各轮结果分别保存在 [验证记录](review-checks.md)，历史日志不替代当前版本验证。
+
+## 绿色便携版脚本
+
+双击根目录 [Build-Portable.cmd](../Build-Portable.cmd)，或执行 [build-portable.ps1](../scripts/build-portable.ps1)。它复用 build.ps1 的完整检查和构建流程；任一步失败即停止。构建机需要 Windows x64、Go 1.27.3、Node/npm、Python 3；首次构建需要下载锁定依赖，脚本不自动安装工具链。CMD 的执行策略参数只作用于该 PowerShell 进程。
+
+package_release.py 从 domain.Version 读取版本，生成含源码的审阅 ZIP 和仅运行文件的 `*-portable.zip`，验证 ZIP CRC 与逐文件 SHA-256。便携包包含 portable.txt、独立使用说明、许可与 SBOM；发布记录位于源码审阅 ZIP，不含开发依赖、工具链或用户数据。目标机器只需 Windows x64 和 WebView2。只读目录启动会报错，不静默回退到用户目录。
+
+`-OutputDirectory` 只允许项目 build 下的子目录；Wails 先使用唯一临时文件名，再移动到该目录，审阅服务也构建到同一目录。单独打包时传 `python scripts/package_release.py --bin-dir build/review9 --go <go路径>`。不需要停止其他输出目录中的旧进程。
+
+工作区清理时核对绝对路径、用途和进程占用，直接删除已明确废弃的构建副本、审阅测试库、截图和日志；不再将已确认无用的产物累计到 `pending-delete/`。现场资料只放 `local-only/`，未知用户数据保留。发布包文件由 `scripts/source_manifest.py` 选择，提交前运行 `python scripts/check_repository.py`。
+
+review.17 采集基准：`go test ./internal/adapters/comware -run '^$' -bench '^BenchmarkCollectTrunkConfiguration$' -benchmem -benchtime=20x -count=3`，48 个允许全 VLAN 的端口，包含运行状态解析、主备共用启动文件及指纹计算，排除真实传输/存储。SSH 三阶段超时测试每轮约 15 秒（子用例并行）；测试服务端的 25 秒关闭仅为失败兜底。
+
+review.18 脱敏基准：`go test ./internal/bridge -run '^$' -bench BenchmarkRedactSharedConfiguration -benchmem -count=3`；约 232 KB running/main/backup 相同配置。等价策略模糊测试：`go test ./internal/session/cli -run '^$' -fuzz FuzzRedactMatchesLinePolicy -fuzztime=10s`。基线失效覆盖应用故障回归及 `frontend/tests/baseline.spec.ts` 刷新后恢复流程。
+
+review.19 终端基准：`go test ./internal/session/terminal -run '^$' -bench BenchmarkBufferedOutput -benchmem -count=3`，分别覆盖 32 KiB 和 1 MiB 积压，每轮确认/补入一页。TypeScript 7.0.2 与当前 vue-tsc 缺少 lib/tsc 导出而构建失败，锁定 6.0.3；Wails 3.1 已稳定但本轮未迁移桌面 API，详见 [技术评估](31-runtime-terminal-review.md)。

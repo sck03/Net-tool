@@ -1,0 +1,160 @@
+{
+  "date": "2026-10-09",
+  "timezone": "Asia/Shanghai",
+  "scope": "Selected syntax and version scopes only. Huawei/RGOS12 remain candidates. No device certification or redistribution of full vendor manuals.",
+  "sources": [
+    {
+      "id": "huawei-doc",
+      "url": "https://support.huawei.com/enterprise/en/doc/EDOC1000178169",
+      "retrieved_at_utc": "2026-10-09T00:34:41.173357+00:00",
+      "status": 200,
+      "final_url": "https://support.huawei.com/enterprise/en/doc/EDOC1000178169",
+      "sha256": "cc1d60b9c8d1527815178647a93ad15eba9fe0376dade6e067482d42dd07bfbd",
+      "characters": 0,
+      "extracted_text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "review_status": "not_used_no_command_body_or_search_results"
+    },
+    {
+      "id": "huawei-search",
+      "url": "https://www.google.com/search?q=site%3Asupport.huawei.com%2Fenterprise+V200R023+%22port+default+vlan%22",
+      "retrieved_at_utc": "2026-10-09T00:34:41.174083+00:00",
+      "status": 200,
+      "final_url": "https://www.google.com/search?q=site%3Asupport.huawei.com%2Fenterprise+V200R023+%22port+default+vlan%22",
+      "sha256": "16b61dc6e2823830c52578958db4dae8d8530e36d65deb9b5579c746e757ca96",
+      "characters": 166,
+      "extracted_text_sha256": "cc1b386b2cf0028b2a42121fa5123ad1be9c1b7fdb4e47aa209c5af127b12fc4",
+      "review_status": "not_used_no_command_body_or_search_results"
+    },
+    {
+      "id": "ruijie-search",
+      "url": "https://www.google.com/search?q=site%3Aruijie.com.cn%2Ffw%2Fwd+%22RGOS12%22+%22%E5%91%BD%E4%BB%A4%22",
+      "retrieved_at_utc": "2026-10-09T00:34:41.174514+00:00",
+      "status": 200,
+      "final_url": "https://www.google.com/search?q=site%3Aruijie.com.cn%2Ffw%2Fwd+%22RGOS12%22+%22%E5%91%BD%E4%BB%A4%22",
+      "sha256": "724d1555510fa7458b223a747994ed7ab066b608f2f0c7136b167a8846e206d9",
+      "characters": 166,
+      "extracted_text_sha256": "cc1b386b2cf0028b2a42121fa5123ad1be9c1b7fdb4e47aa209c5af127b12fc4",
+      "review_status": "not_used_no_command_body_or_search_results"
+    },
+    {
+      "id": "h3c-v5-vlan",
+      "url": "https://www.h3c.com/cn/d_201910/1235524_30005_0.htm",
+      "retrieved_at_utc": "2026-10-09T00:34:41.174922+00:00",
+      "status": 200,
+      "final_url": "https://www.h3c.com/cn/d_201910/1235524_30005_0.htm",
+      "sha256": "f009687adb9177dcd54603e163dc1d1420ec7f99428b1709777c31af4ebeb5c2",
+      "characters": 66362,
+      "extracted_text_sha256": "54a716a6340e2bec47c46cec5b0d254ec7a1c48156fb3430a6ae906bb7d2065c",
+      "review_status": "selected_syntax_or_scope_checked_not_device_certified",
+      "scope": "S5120-EI Release 2220-6W100",
+      "checked": "display port hybrid/trunk; Hybrid tagged/untagged/PVID/undo; default PVID 1"
+    },
+    {
+      "id": "h3c-v7-vlan",
+      "url": "https://www.h3c.com/cn/d_202401/2015642_30005_0.htm",
+      "retrieved_at_utc": "2026-10-09T00:34:41.492674+00:00",
+      "status": 200,
+      "final_url": "https://www.h3c.com/cn/d_202401/2015642_30005_0.htm",
+      "sha256": "1e06d3e779ee8cd835306500e38293365fb858eaf82c4e3be02c69e7e5c6fd7a",
+      "characters": 46715,
+      "extracted_text_sha256": "78190cf9d66ed464b166684c6b111cc236af2c7e819744cf212db780f4dbe6f2",
+      "review_status": "selected_syntax_or_scope_checked_not_device_certified",
+      "scope": "MSR V7 R0821-6W504",
+      "checked": "display port hybrid/trunk; Hybrid tagged/untagged/PVID/undo; PVID inherited from Access VLAN"
+    },
+    {
+      "id": "huawei-ddg",
+      "url": "https://html.duckduckgo.com/html/?q=site%3Ainfo.support.huawei.com+%22port+hybrid+tagged+vlan%22",
+      "retrieved_at_utc": "2026-10-09T00:38:49.857084+00:00",
+      "status": 202,
+      "final_url": "https://html.duckduckgo.com/html/?q=site%3Ainfo.support.huawei.com+%22port+hybrid+tagged+vlan%22",
+      "sha256": "ba9ed3424d4ef58155f4044c38807631adaf825ecb0ade2c04dd8e81cdcf4f4e",
+      "characters": 288,
+      "extracted_text_sha256": "1b35594950b86c185c4c048e821348088cd67cb6f888ba9df1853b0af6fefdba",
+      "review_status": "not_used_no_command_body_or_search_results"
+    },
+    {
+      "id": "huawei-bing",
+      "url": "https://www.bing.com/search?q=site%3Ainfo.support.huawei.com+%22port+hybrid%22&format=rss&cc=us&setlang=en-us",
+      "retrieved_at_utc": "2026-10-09T00:38:49.857807+00:00",
+      "status": 200,
+      "final_url": "https://cn.bing.com/search?q=site%3Ainfo.support.huawei.com+%22port+hybrid%22&format=rss&cc=us&setlang=en-us",
+      "sha256": "0c3b121a1437bd78c880b33a5b00215b7886c370df5bbc75ad9d63cc3f874769",
+      "characters": 766,
+      "extracted_text_sha256": "3ad0c366a310e7f95793f97e17212b8eaf965b46eebd3ea7a88a0e49a591564a",
+      "review_status": "not_used_no_command_body_or_search_results"
+    },
+    {
+      "id": "ruijie-bing",
+      "url": "https://www.bing.com/search?q=site%3Aruijie.com.cn+%22RGOS+12%22+%22%E5%91%BD%E4%BB%A4%22&format=rss&cc=us&setlang=en-us",
+      "retrieved_at_utc": "2026-10-09T00:38:49.858305+00:00",
+      "status": 200,
+      "final_url": "https://cn.bing.com/search?q=site%3Aruijie.com.cn+%22RGOS+12%22+%22%E5%91%BD%E4%BB%A4%22&format=rss&cc=us&setlang=en-us",
+      "sha256": "42a59c5a8959ef3d5973217ef7f90e99417d85226ace03a97c438531f4449c4b",
+      "characters": 770,
+      "extracted_text_sha256": "4928713cd95c1c38df1c1ef63299d5763ae567d0c59fd2b763f7d0b39f62451f",
+      "review_status": "not_used_no_command_body_or_search_results"
+    },
+    {
+      "id": "ruijie11-switch",
+      "url": "https://www-file.ruijie.com.cn/Fu/Article/bd77e52b-9d89-49bd-8529-fa0487a4309f/v0/%E5%AE%98%E7%BD%91%E5%8F%91%E5%B8%83/HTML/02-%E4%BB%A5%E5%A4%AA%E7%BD%91%E4%BA%A4%E6%8D%A2/02-%E4%BB%A5%E5%A4%AA%E7%BD%91%E4%BA%A4%E6%8D%A2.html",
+      "retrieved_at_utc": "2026-10-09T00:40:35.363778+00:00",
+      "status": 200,
+      "final_url": "https://www-file.ruijie.com.cn/Fu/Article/bd77e52b-9d89-49bd-8529-fa0487a4309f/v0/%E5%AE%98%E7%BD%91%E5%8F%91%E5%B8%83/HTML/02-%E4%BB%A5%E5%A4%AA%E7%BD%91%E4%BA%A4%E6%8D%A2/02-%E4%BB%A5%E5%A4%AA%E7%BD%91%E4%BA%A4%E6%8D%A2.html",
+      "sha256": "3bcfbdc15c62c1de6cf9f069c5b01ca29a6e6cbf7921c317b93f8db999ef73fd",
+      "characters": 193896,
+      "extracted_text_sha256": "67deef04b193f0af4b12a63868319d25383cef905b2bf1ca9ead2e3195197b43",
+      "review_status": "selected_syntax_or_scope_checked_not_device_certified",
+      "scope": "RG-S5750V2-L RGOS 11.4(1)B74P22 V1.0",
+      "checked": "Hybrid add tagged/untagged/remove/native; no description; counters error; transceiver diagnosis"
+    },
+    {
+      "id": "ruijie11-system",
+      "url": "https://www-file.ruijie.com.cn/Fu/Article/bd77e52b-9d89-49bd-8529-fa0487a4309f/v0/%E5%AE%98%E7%BD%91%E5%8F%91%E5%B8%83/HTML/01-%E7%B3%BB%E7%BB%9F%E9%85%8D%E7%BD%AE/01-%E7%B3%BB%E7%BB%9F%E9%85%8D%E7%BD%AE.html",
+      "retrieved_at_utc": "2026-10-09T00:40:35.364680+00:00",
+      "status": 200,
+      "final_url": "https://www-file.ruijie.com.cn/Fu/Article/bd77e52b-9d89-49bd-8529-fa0487a4309f/v0/%E5%AE%98%E7%BD%91%E5%8F%91%E5%B8%83/HTML/01-%E7%B3%BB%E7%BB%9F%E9%85%8D%E7%BD%AE/01-%E7%B3%BB%E7%BB%9F%E9%85%8D%E7%BD%AE.html",
+      "sha256": "fa1ecf719b5b2cfa231be3184879fd05bee9ecd0017d97c1bdd9c74f558fbab1",
+      "characters": 133940,
+      "extracted_text_sha256": "9b3d6210f971a300bbbd9ca1dd9d1e13c1cd4fb83c3cd4dd38859951a58add54",
+      "review_status": "selected_syntax_or_scope_checked_not_device_certified",
+      "scope": "RG-S5750V2-L RGOS 11.4(1)B74P22 V1.0",
+      "checked": "terminal no length restores current terminal paging"
+    },
+    {
+      "id": "h3c-v5-ssh",
+      "url": "https://www.h3c.com/cn/d_201910/1235572_30005_0.htm",
+      "retrieved_at_utc": "2026-10-09T00:40:35.365212+00:00",
+      "status": 200,
+      "final_url": "https://www.h3c.com/cn/d_201910/1235572_30005_0.htm",
+      "sha256": "8bbe411d24548b7ec16ff6491ad58b50ad6e0b04f21f7f26f27d34a39ac43159",
+      "characters": 39847,
+      "extracted_text_sha256": "13433a4c24e980f43e0e8c19f61bae78662786532cbb94549b024a4d4bcf7ada",
+      "review_status": "retrieved_not_used_for_new_entries"
+    },
+    {
+      "id": "h3c-v7-ssh",
+      "url": "https://www.h3c.com/cn/d_202401/2015757_30005_0.htm",
+      "retrieved_at_utc": "2026-10-09T00:40:35.365767+00:00",
+      "status": 200,
+      "final_url": "https://www.h3c.com/cn/d_202401/2015757_30005_0.htm",
+      "sha256": "2f4b5ce036240d290d2ea5062d980e1d36c47594246b0c380d1a6914f9bc4010",
+      "characters": 100314,
+      "extracted_text_sha256": "bc2c4094b5e6c06073ee81b98814ead41e0dbb7acde57aa4dbef5f7bab2ac1e0",
+      "review_status": "retrieved_not_used_for_new_entries"
+    },
+    {
+      "id": "ruijie11-cover",
+      "url": "https://www-file.ruijie.com.cn/Fu/Article/bd77e52b-9d89-49bd-8529-fa0487a4309f/v0/%E5%AE%98%E7%BD%91%E5%8F%91%E5%B8%83/HTML/00-html/00-%E5%B0%81%E9%9D%A2.html",
+      "retrieved_at_utc": "2026-10-09T00:57:48.574903+00:00",
+      "status": 200,
+      "final_url": "https://www-file.ruijie.com.cn/Fu/Article/bd77e52b-9d89-49bd-8529-fa0487a4309f/v0/%E5%AE%98%E7%BD%91%E5%8F%91%E5%B8%83/HTML/00-html/00-%E5%B0%81%E9%9D%A2.html",
+      "sha256": "6d69951c4dd50d10e21751f85d804a03178ee0e1455f773faff6fad4b43c6a56",
+      "characters": 1983,
+      "extracted_text_sha256": "d2611ad7724f50f9c7133462e33afb5c16d0988ba997030df9d4a8c89e05f695",
+      "review_status": "selected_syntax_or_scope_checked_not_device_certified",
+      "scope": "RG-S5750V2-L RGOS 11.4(1)B74P22 V1.0",
+      "checked": "product/release scope and 2026-07-24 archive date"
+    }
+  ]
+}

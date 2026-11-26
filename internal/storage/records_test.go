@@ -1,0 +1,170 @@
+package storage
+
+import (
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"slices"
+	"testing"
+	"time"
+
+	"networkworkbench/internal/domain"
+)
+
+func TestRecordsUseWriteOrderAcrossClockTiesAndReopen(t *testing.T) {
+	dir := t.TempDir()
+	s, err := New(dir, key())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"z", "a", "m"} {
+		if err := s.Put("device", id, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Wall time can tie or go backwards; updating an existing record is latest.
+	if _, err := s.db.Exec("UPDATE records SET updated='2099-01-01T00:00:00.000000000Z'"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Put("device", "z", "z"); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	s, err = New(dir, key())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	var got []string
+	for b, err := range s.Records("device") {
+		if err != nil {
+			t.Fatal(err)
+		}
+		var id string
+		if err := json.Unmarshal(b, &id); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, id)
+	}
+	if !slices.Equal(got, []string{"z", "m", "a"}) {
+		t.Fatalf("wrong write order: %v", got)
+	}
+}
+
+func TestSchemaRejectsOtherVersionsWithoutChangingRecords(t *testing.T) {
+	for _, version := range []int{0, 1, 2, 3, 99} {
+		t.Run(fmt.Sprint(version), func(t *testing.T) {
+			dir := t.TempDir()
+			s, err := New(dir, key())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := s.Put("device", "preserved", "original"); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.db.Exec(fmt.Sprintf("PRAGMA user_version=%d", version)); err != nil {
+				t.Fatal(err)
+			}
+			s.Close()
+			for range 2 {
+				if opened, err := New(dir, key()); err == nil {
+					opened.Close()
+					t.Fatal("unsupported schema accepted")
+				}
+			}
+			db, err := sql.Open("sqlite", filepath.Join(dir, "metadata.db"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer db.Close()
+			var got, count int
+			if err := db.QueryRow("PRAGMA user_version").Scan(&got); err != nil || got != version {
+				t.Fatalf("version changed: %d %v", got, err)
+			}
+			if err := db.QueryRow("SELECT count(*) FROM records WHERE id='preserved'").Scan(&count); err != nil || count != 1 {
+				t.Fatalf("data changed: %d %v", count, err)
+			}
+		})
+	}
+}
+
+func TestRecordsEarlyStopReleasesConnection(t *testing.T) {
+	s, err := New(t.TempDir(), key())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	for _, id := range []string{"older", "newer"} {
+		if err := s.Put("device", id, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.db.Exec("UPDATE records SET body=x'000102',updated='2000' WHERE id='older'"); err != nil {
+		t.Fatal(err)
+	}
+	seen := 0
+	for _, err := range s.Records("device") {
+		if err != nil {
+			t.Fatal(err)
+		}
+		seen++
+		break // Must not decode the corrupted older record or retain the only connection.
+	}
+	if seen != 1 {
+		t.Fatal("no record returned")
+	}
+	done := make(chan error, 1)
+	go func() { done <- s.Put("device", "third", "third") }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("early iteration stop leaked database cursor")
+	}
+	if _, err := s.ClaimedJob("missing"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("missing claim: %v", err)
+	}
+	j := domain.Job{ID: domain.ID(), RequestID: domain.ID(), PlanID: domain.ID()}
+	if _, err := s.Claim(j); err != nil {
+		t.Fatal(err)
+	}
+	if id, err := s.ClaimedJob(j.RequestID); err != nil || id != j.ID {
+		t.Fatalf("claim lookup: %s %v", id, err)
+	}
+}
+
+func TestCorruptJobOnStartupReleasesStore(t *testing.T) {
+	directory := t.TempDir()
+	s, err := New(directory, key())
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := domain.ID()
+	if err := s.Put("job", id, domain.Job{ID: id}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec("UPDATE records SET body=x'000102' WHERE kind='job' AND id=?", id); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	done := make(chan error, 1)
+	go func() {
+		opened, err := New(directory, key())
+		if opened != nil {
+			opened.Close()
+		}
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Fatal("corrupted job accepted")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("startup cleanup blocked on its own read cursor")
+	}
+}

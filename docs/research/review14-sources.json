@@ -1,0 +1,53 @@
+{
+  "date": "2026-11-08",
+  "timezone": "Asia/Shanghai",
+  "sources": [
+    {
+      "id": "h3c5-route",
+      "url": "https://www.h3c.com/cn/d_201910/1235545_30005_0.htm",
+      "retrieved_at_utc": "2026-11-07T16:28:50.390732+00:00",
+      "status": 200,
+      "final_url": "https://www.h3c.com/cn/d_201910/1235545_30005_0.htm",
+      "sha256": "a55d581fea8860cfb8633d22fe5f025094a7692b306ada2b75448b7af2ed7917",
+      "extracted_text_sha256": "34e097bd652c2bbff44eaa1a92adefcfe370b71527d51d35388fec3b40e06f43",
+      "characters": 11815,
+      "scope": "S5120-EI Release 2220-6W100",
+      "checked": "preference 1-255/default 60; explicit undo; default-preference only applies to later additions",
+      "review_status": "selected_syntax_checked_not_device_certified"
+    },
+    {
+      "id": "h3c7-route",
+      "url": "https://www.h3c.com/cn/d_202401/2015692_30005_0.htm",
+      "retrieved_at_utc": "2026-11-07T16:28:50.392254+00:00",
+      "status": 200,
+      "final_url": "https://www.h3c.com/cn/d_202401/2015692_30005_0.htm",
+      "sha256": "263ea6ce664e00c0e47c8ac542070fed4777f2ae9f75829a11fe899b41ae5593",
+      "extracted_text_sha256": "b5301e30139992e7e8abf2ce1d4d76053f8738d5d4dc544c79ca360e50876380",
+      "characters": 36969,
+      "scope": "MSR V7 R0821-6W504",
+      "checked": "preference/default-preference/undo; display route-static routing-table; exact product limitations retained",
+      "review_status": "selected_syntax_checked_not_device_certified"
+    },
+    {
+      "id": "rgos11-route",
+      "url": "https://www-file.ruijie.com.cn/Fu/Article/bd77e52b-9d89-49bd-8529-fa0487a4309f/v0/%E5%AE%98%E7%BD%91%E5%8F%91%E5%B8%83/HTML/03-IP%20%E8%B7%AF%E7%94%B1/03-IP%20%E8%B7%AF%E7%94%B1.html",
+      "retrieved_at_utc": "2026-11-07T16:28:50.398263+00:00",
+      "status": 200,
+      "final_url": "https://www-file.ruijie.com.cn/Fu/Article/bd77e52b-9d89-49bd-8529-fa0487a4309f/v0/%E5%AE%98%E7%BD%91%E5%8F%91%E5%B8%83/HTML/03-IP%20%E8%B7%AF%E7%94%B1/03-IP%20%E8%B7%AF%E7%94%B1.html",
+      "sha256": "dab530a272615cc705786947921a99badb80e98e46cca0f59a375ac08d900a8b",
+      "extracted_text_sha256": "f90590e628f905309e774a1e9c67f61d6c52d8eb38eeb3981ede95b4f751ffbd",
+      "characters": 457256,
+      "scope": "RG-S5750V2-L RGOS 11.4(1)B74P22",
+      "checked": "ip route/no ip route positional administrative distance; default 1; floating route example",
+      "review_status": "selected_syntax_checked_not_device_certified"
+    },
+    {
+      "id": "huawei",
+      "url": "https://support.huawei.com/enterprise/zh/doc/EDOC1100276989",
+      "retrieved_at_utc": "2026-11-07T16:28:50.398990+00:00",
+      "error": "HTTP Error 403: Forbidden",
+      "review_status": "official_body_unavailable; VRP5/8 remain explicit product/release candidates"
+    }
+  ],
+  "rgos12_status": "No exact RGOS12 product/release body obtained; RGOS11 evidence does not certify RGOS12."
+}

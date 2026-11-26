@@ -1,0 +1,28 @@
+{
+  "name": "networkworkbench-ui",
+  "private": true,
+  "version": "0.2.0-review.23",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vue-tsc --noEmit && vite build",
+    "test": "playwright test",
+    "typecheck": "vue-tsc --noEmit",
+    "format": "prettier --write src tests *.json *.ts index.html",
+    "format:check": "prettier --check src tests *.json *.ts index.html"
+  },
+  "dependencies": {
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/addon-search": "0.16.0",
+    "@xterm/xterm": "6.0.0",
+    "vue": "3.5.45"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.0",
+    "@vitejs/plugin-vue": "6.0.10",
+    "prettier": "3.9.10",
+    "typescript": "6.0.3",
+    "vite": "8.3.7",
+    "vue-tsc": "3.3.14"
+  }
+}

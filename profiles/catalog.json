@@ -1,0 +1,243 @@
+{
+  "schema_version": 1,
+  "driver_api_major": 3,
+  "catalog_version": "0.5.0",
+  "physical_write_policy": "deny_without_exact_lab_certification",
+  "profiles": [
+  {
+    "id": "h3c-s5120-28c-ei",
+    "vendor": "h3c",
+    "model": "S5120-28C-EI",
+    "device_class": "switch",
+    "os": "comware5",
+    "driver_version": "comware5/0.3.6",
+    "software_candidates": [
+      "R2202",
+      "R2208",
+      "R2210",
+      "R2220"
+    ],
+    "evidence": [
+      "V02",
+      "V03",
+      "V04"
+    ],
+    "evidence_status": "manual_candidate",
+    "exact_software_allowlist": [],
+    "certifications": []
+  },
+  {
+    "id": "h3c-msr3610-x1-dp",
+    "vendor": "h3c",
+    "model": "MSR3610-X1-DP",
+    "device_class": "router",
+    "os": "comware7",
+    "driver_version": "comware7/0.3.6",
+    "software_candidates": [
+      "R0821",
+      "R6749"
+    ],
+    "evidence": [
+      "V01",
+      "V05",
+      "V06",
+      "V07"
+    ],
+    "evidence_status": "manual_candidate",
+    "exact_software_allowlist": [],
+    "certifications": []
+  },
+  {
+    "id": "h3c-s5560x-ei",
+    "vendor": "h3c",
+    "model": "S5560X-EI series",
+    "device_class": "switch",
+    "os": "comware7",
+    "driver_version": "comware7/0.3.6",
+    "software_candidates": [],
+    "evidence": [],
+    "evidence_status": "research_pending",
+    "exact_software_allowlist": [],
+    "certifications": []
+  },
+  {
+    "id": "h3c-s6520x",
+    "vendor": "h3c",
+    "model": "S6520X series",
+    "device_class": "switch",
+    "os": "comware7",
+    "driver_version": "comware7/0.3.6",
+    "software_candidates": [],
+    "evidence": [],
+    "evidence_status": "research_pending",
+    "exact_software_allowlist": [],
+    "certifications": []
+  },
+  {
+    "id": "h3c-msr2600",
+    "vendor": "h3c",
+    "model": "MSR2600 series",
+    "device_class": "router",
+    "os": "comware7",
+    "driver_version": "comware7/0.3.6",
+    "software_candidates": [],
+    "evidence": [],
+    "evidence_status": "research_pending",
+    "exact_software_allowlist": [],
+    "certifications": []
+  },
+  {
+    "id": "h3c-msr5600",
+    "vendor": "h3c",
+    "model": "MSR5600 series",
+    "device_class": "router",
+    "os": "comware7",
+    "driver_version": "comware7/0.3.6",
+    "software_candidates": [],
+    "evidence": [],
+    "evidence_status": "research_pending",
+    "exact_software_allowlist": [],
+    "certifications": []
+  },
+  {
+    "id": "huawei-s5700",
+    "vendor": "huawei",
+    "model": "S5700 series",
+    "device_class": "switch",
+    "os": "vrp5",
+    "driver_version": "vrp5/0.3.0-readonly",
+    "software_candidates": [],
+    "evidence": [
+      "V09"
+    ],
+    "evidence_status": "research_pending",
+    "exact_software_allowlist": [],
+    "certifications": []
+  },
+  {
+    "id": "huawei-s5720",
+    "vendor": "huawei",
+    "model": "S5720 series",
+    "device_class": "switch",
+    "os": "vrp5",
+    "driver_version": "vrp5/0.3.0-readonly",
+    "software_candidates": [],
+    "evidence": [
+      "V09"
+    ],
+    "evidence_status": "research_pending",
+    "exact_software_allowlist": [],
+    "certifications": []
+  },
+  {
+    "id": "huawei-ar2200",
+    "vendor": "huawei",
+    "model": "AR2200 series",
+    "device_class": "router",
+    "os": "vrp5",
+    "driver_version": "vrp5/0.3.0-readonly",
+    "software_candidates": [],
+    "evidence": [],
+    "evidence_status": "research_pending",
+    "exact_software_allowlist": [],
+    "certifications": []
+  },
+  {
+    "id": "huawei-ar3200",
+    "vendor": "huawei",
+    "model": "AR3200 series",
+    "device_class": "router",
+    "os": "vrp5",
+    "driver_version": "vrp5/0.3.0-readonly",
+    "software_candidates": [],
+    "evidence": [],
+    "evidence_status": "research_pending",
+    "exact_software_allowlist": [],
+    "certifications": []
+  },
+  {
+    "id": "huawei-ce6800",
+    "vendor": "huawei",
+    "model": "CloudEngine 6800 series",
+    "device_class": "switch",
+    "os": "vrp8",
+    "driver_version": "vrp8/0.3.0-readonly",
+    "software_candidates": [],
+    "evidence": [],
+    "evidence_status": "research_pending",
+    "exact_software_allowlist": [],
+    "certifications": []
+  },
+  {
+    "id": "huawei-ne40e",
+    "vendor": "huawei",
+    "model": "NetEngine 40E series",
+    "device_class": "router",
+    "os": "vrp8",
+    "driver_version": "vrp8/0.3.0-readonly",
+    "software_candidates": [],
+    "evidence": [],
+    "evidence_status": "research_pending",
+    "exact_software_allowlist": [],
+    "certifications": []
+  },
+  {
+    "id": "ruijie-s5750v2-l",
+    "vendor": "ruijie",
+    "model": "RG-S5750V2-L series",
+    "device_class": "switch",
+    "os": "rgos11",
+    "driver_version": "rgos11/0.3.0-readonly",
+    "software_candidates": [
+      "11.4(1)B74P22"
+    ],
+    "evidence": [
+      "V08",
+      "V10"
+    ],
+    "evidence_status": "manual_candidate",
+    "exact_software_allowlist": [],
+    "certifications": []
+  },
+  {
+    "id": "ruijie-s5760",
+    "vendor": "ruijie",
+    "model": "RG-S5760 series",
+    "device_class": "switch",
+    "os": "rgos11",
+    "driver_version": "rgos11/0.3.0-readonly",
+    "software_candidates": [],
+    "evidence": [],
+    "evidence_status": "research_pending",
+    "exact_software_allowlist": [],
+    "certifications": []
+  },
+  {
+    "id": "ruijie-rsr20",
+    "vendor": "ruijie",
+    "model": "RG-RSR20 series",
+    "device_class": "router",
+    "os": "rgos11",
+    "driver_version": "rgos11/0.3.0-readonly",
+    "software_candidates": [],
+    "evidence": [],
+    "evidence_status": "research_pending",
+    "exact_software_allowlist": [],
+    "certifications": []
+  },
+  {
+    "id": "ruijie-rsr30",
+    "vendor": "ruijie",
+    "model": "RG-RSR30 series",
+    "device_class": "router",
+    "os": "rgos11",
+    "driver_version": "rgos11/0.3.0-readonly",
+    "software_candidates": [],
+    "evidence": [],
+    "evidence_status": "research_pending",
+    "exact_software_allowlist": [],
+    "certifications": []
+  }
+],
+  "note": "Review build: catalog records evidence and empty physical certifications. Runtime denies physical writes in code; editing this file cannot unlock them. Add a reviewed certification selector and hardware tests before changing that policy. Simulation is a separate connector and never authenticates a physical device."
+}

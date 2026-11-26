@@ -1,0 +1,79 @@
+// Package ports defines the small contracts consumed by application use cases.
+package ports
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"iter"
+	"networkworkbench/internal/domain"
+)
+
+var ErrNotFound = errors.New("记录不存在")
+
+type Session interface {
+	// Execute must return when its context is cancelled; shutdown waits for it.
+	// Explicit device rejection at a valid prompt uses domain.ErrCommandRejected.
+	Execute(context.Context, domain.Step) (string, error)
+	Close() error
+}
+type Connector interface {
+	// Open must honor cancellation and release resources on failure.
+	Open(context.Context, domain.Device, domain.Endpoint, domain.Credentials) (Session, error)
+}
+
+type PlatformDetector interface {
+	Detect(context.Context, Session) (string, error)
+}
+
+// Interactive sessions never interpret prompts, commands, or confirmation replies.
+type InteractiveSession interface {
+	Read(cursor uint64) (domain.TerminalOutput, error)
+	Write(context.Context, uint64, []byte) error
+	Resize(context.Context, int, int) error
+	Close() error
+}
+type TerminalConnector interface {
+	OpenTerminal(context.Context, domain.Device, domain.Endpoint, domain.Credentials, int, int) (InteractiveSession, error)
+}
+type Driver interface {
+	Version() string
+	Collect(context.Context, Session, string) (domain.Snapshot, error)
+	Capabilities(domain.Identity, string) []domain.Capability
+	ReadCommands() []string
+}
+
+// Optional contracts describe implementation support, not device certification.
+// A read-only Driver need not provide placeholder write methods.
+type ChangePlanner interface {
+	Plan(domain.Snapshot, domain.Intent) (domain.Plan, error)
+}
+type ConfigPersister interface {
+	// Return the verified post-save evidence so the application can store it
+	// without repeating device I/O. An error never confirms persistence.
+	Persist(context.Context, Session, domain.Snapshot) (domain.Snapshot, error)
+}
+type ResetDriver interface {
+	Reset(domain.Snapshot) (domain.Plan, error)
+	Reboot() domain.Step
+	CheckDefault(domain.Snapshot) error
+}
+type Repository interface {
+	Put(kind, id string, value any) error
+	Get(kind, id string, value any) error
+	// Records streams most recently written first, independent of wall time.
+	// Stop iteration before calling another
+	// repository method: implementations may hold a database read transaction.
+	Records(kind string) iter.Seq2[[]byte, error]
+	// History returns device-scoped records (snapshot summaries or full jobs),
+	// newest first. The cursor belongs to this kind/device and is not a timestamp.
+	History(kind, device, cursor string, limit int) (domain.Page[json.RawMessage], error)
+	ClaimedJob(requestID string) (string, error)
+	Delete(kind, id string) error
+	Claim(domain.Job) (string, error)
+	Close() error
+}
+type Secrets interface {
+	Put(string, domain.Credentials) error
+	Get(string) (domain.Credentials, error)
+}

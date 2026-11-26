@@ -1,0 +1,166 @@
+import { computed, onUnmounted, ref } from "vue";
+import { api, errorText } from "../../shared/api";
+
+const encoder = new TextEncoder();
+export const maxQueuedInput = 65536;
+
+// Own the byte protocol, acknowledgements and scheduling independently of xterm.
+// The renderer calls consumed only after it has accepted a complete chunk.
+export function useTerminalTransport(
+  id: string,
+  consume: (bytes: Uint8Array, consumed: () => void) => void,
+  visible: () => boolean,
+) {
+  const failure = ref("");
+  const ended = ref(false);
+  const closing = ref(false);
+  const unavailable = computed(
+    () => ended.value || closing.value || !!failure.value,
+  );
+  let disposed = false;
+  let reading = false;
+  let cursor = 0;
+  let sequence = 0;
+  let pendingBytes = 0;
+  let idleDelay = 80;
+  let wakeSerial = 0;
+  let writes = Promise.resolve();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let finishRendering: (() => void) | undefined;
+  let resizing = false;
+  let pendingSize: { cols: number; rows: number } | undefined;
+  let appliedSize = "";
+
+  // Serialize PTY requests and retain only the latest size while one is pending.
+  // A slow transport must not apply an older window size after a newer one.
+  async function resize(cols: number, rows: number) {
+    if (disposed || unavailable.value) return;
+    pendingSize = { cols, rows };
+    if (resizing) return;
+    resizing = true;
+    try {
+      while (pendingSize && !disposed && !unavailable.value) {
+        const size = pendingSize;
+        pendingSize = undefined;
+        const key = `${size.cols}:${size.rows}`;
+        if (key === appliedSize) continue;
+        await api.resizeTerminal(id, size.cols, size.rows);
+        appliedSize = key;
+      }
+    } catch (error) {
+      if (!disposed && !closing.value && !ended.value)
+        failure.value = errorText(error);
+    } finally {
+      pendingSize = undefined;
+      resizing = false;
+    }
+  }
+
+  function schedule(delay: number) {
+    clearTimeout(timer);
+    if (!disposed && !unavailable.value && !reading)
+      timer = setTimeout(read, delay);
+  }
+  function wake() {
+    ++wakeSerial;
+    idleDelay = 80;
+    schedule(0);
+  }
+  function send(bytes: Uint8Array) {
+    if (unavailable.value || disposed || bytes.length === 0) return;
+    if (pendingBytes + bytes.length > maxQueuedInput) {
+      failure.value = "输入队列超过 64 KiB，请关闭后核对设备状态";
+      return;
+    }
+    pendingBytes += bytes.length;
+    writes = writes.then(async () => {
+      try {
+        for (let offset = 0; offset < bytes.length; offset += 4096) {
+          if (disposed || unavailable.value) return;
+          const chunk = bytes.subarray(offset, offset + 4096);
+          await api.writeTerminal(
+            id,
+            ++sequence,
+            btoa(String.fromCharCode(...chunk)),
+          );
+          wake();
+        }
+      } catch (error) {
+        if (!disposed) failure.value = errorText(error);
+      } finally {
+        pendingBytes -= bytes.length;
+      }
+    });
+  }
+  async function read() {
+    if (disposed || unavailable.value || reading) return;
+    reading = true;
+    const wakeVersion = wakeSerial;
+    let delay = idleDelay;
+    try {
+      const output = await api.readTerminal(id, cursor);
+      if (disposed || closing.value) return;
+      if (output.data) {
+        const bytes = Uint8Array.from(atob(output.data), (c) =>
+          c.charCodeAt(0),
+        );
+        await new Promise<void>((resolve) => {
+          finishRendering = resolve;
+          consume(bytes, resolve);
+        });
+        finishRendering = undefined;
+        if (disposed) return;
+      }
+      cursor = output.cursor;
+      if (output.closed) {
+        ended.value = true;
+        failure.value = output.reason;
+        return;
+      }
+      delay = output.data ? (visible() ? 0 : 250) : idleDelay;
+      idleDelay = output.data
+        ? 80
+        : Math.min(visible() ? 1000 : 2000, idleDelay * 2);
+    } catch (error) {
+      if (!disposed && !closing.value) failure.value = errorText(error);
+    } finally {
+      finishRendering = undefined;
+      reading = false;
+      // Input/visibility may wake us while an older idle read is in flight.
+      // Preserve that wake-up instead of delaying fresh output by the old backoff.
+      schedule(wakeVersion === wakeSerial ? delay : 0);
+    }
+  }
+  async function close() {
+    if (closing.value) return false;
+    closing.value = true;
+    clearTimeout(timer);
+    try {
+      await api.closeTerminal(id);
+      ended.value = true;
+      return true;
+    } catch (error) {
+      if (!disposed) failure.value = errorText(error);
+      return false;
+    } finally {
+      closing.value = false;
+    }
+  }
+  onUnmounted(() => {
+    disposed = true;
+    clearTimeout(timer);
+    finishRendering?.();
+    finishRendering = undefined;
+  });
+  return {
+    failure,
+    ended,
+    closing,
+    unavailable,
+    send,
+    sendText: (text: string) => send(encoder.encode(text)),
+    wake,
+    resize,
+    close,
+  };
+}

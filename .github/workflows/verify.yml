@@ -1,0 +1,50 @@
+name: Full review validation (manual)
+on: workflow_dispatch
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.18.0'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Compile and verify
+        shell: pwsh
+        run: |
+          python scripts/check_repository.py
+          if ($LASTEXITCODE -ne 0) { throw 'Repository boundary check failed' }
+          python -m unittest discover -s scripts -p 'test_source_manifest.py'
+          if ($LASTEXITCODE -ne 0) { throw 'Source selection regression failed' }
+          ./scripts/build.ps1
+      - name: Install browser
+        working-directory: frontend
+        run: npx playwright install chromium
+      - name: Test UI against simulator
+        shell: pwsh
+        run: |
+          $process = Start-Process -FilePath './build/bin/NetWorkbench-review.exe' -WindowStyle Hidden -PassThru
+          try {
+            $ready = $false
+            for ($attempt = 0; $attempt -lt 30; $attempt++) {
+              try { Invoke-WebRequest 'http://127.0.0.1:47831/' | Out-Null; $ready = $true; break } catch { Start-Sleep -Milliseconds 500 }
+            }
+            if (-not $ready) { throw 'Review server did not start' }
+            Push-Location frontend
+            npm test
+            if ($LASTEXITCODE -ne 0) { throw 'UI tests failed' }
+          } finally { Stop-Process -Id $process.Id -ErrorAction SilentlyContinue }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-review-evidence
+          path: |
+            build/bin/
+            frontend/playwright-report/

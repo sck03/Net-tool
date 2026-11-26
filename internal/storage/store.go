@@ -1,0 +1,250 @@
+// Package storage keeps all record bodies encrypted within SQLite transactions.
+package storage
+
+import (
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/rand"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"iter"
+	"os"
+	"path/filepath"
+	"sync"
+
+	"github.com/gofrs/flock"
+	_ "modernc.org/sqlite"
+	"networkworkbench/internal/domain"
+	"networkworkbench/internal/ports"
+)
+
+var ErrNotFound = ports.ErrNotFound
+
+type Store struct {
+	db   *sql.DB
+	aead cipher.AEAD
+	lock *flock.Flock
+	mu   sync.Mutex
+}
+
+func New(directory string, key []byte) (*Store, error) {
+	if err := os.MkdirAll(directory, 0700); err != nil {
+		return nil, err
+	}
+	lock := flock.New(filepath.Join(directory, "instance.lock"))
+	ok, err := lock.TryLock()
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, fmt.Errorf("数据目录已被另一个 NetWorkbench 进程使用")
+	}
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		lock.Close()
+		return nil, err
+	}
+	aead, err := cipher.NewGCM(block)
+	if err != nil {
+		lock.Close()
+		return nil, err
+	}
+	db, err := sql.Open("sqlite", filepath.Join(directory, "metadata.db"))
+	if err != nil {
+		lock.Close()
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+	s := &Store{db: db, aead: aead, lock: lock}
+	if err = initializeSchema(db); err != nil {
+		s.Close()
+		return nil, err
+	}
+	for _, q := range []string{"PRAGMA journal_mode=WAL", "PRAGMA synchronous=FULL", "PRAGMA busy_timeout=5000", "PRAGMA foreign_keys=ON"} {
+		if _, err = db.Exec(q); err != nil {
+			s.Close()
+			return nil, err
+		}
+	}
+	// Keep only unfinished jobs in memory, and release the read cursor before
+	// writing recovery checkpoints through the single database connection.
+	var unfinished []domain.Job
+	for b, scanErr := range s.Records("job") {
+		if scanErr != nil {
+			err = scanErr
+			break
+		}
+		var j domain.Job
+		if err = json.Unmarshal(b, &j); err != nil {
+			break
+		}
+		if j.FinishedAt == "" {
+			unfinished = append(unfinished, j)
+		}
+	}
+	if err != nil {
+		s.Close()
+		return nil, err
+	}
+	// Any in-flight operation may already have affected a device. Never resume it.
+	for _, j := range unfinished {
+		recoverJob(&j)
+		if err = s.Put("job", j.ID, j); err != nil {
+			s.Close()
+			return nil, err
+		}
+	}
+	return s, nil
+}
+func (s *Store) encrypt(kind, id string, b []byte) ([]byte, error) {
+	n := make([]byte, s.aead.NonceSize())
+	if _, err := rand.Read(n); err != nil {
+		return nil, err
+	}
+	return s.aead.Seal(n, n, b, []byte("networkbench/1/"+kind+"/"+id)), nil
+}
+func (s *Store) decrypt(kind, id string, b []byte) ([]byte, error) {
+	n := s.aead.NonceSize()
+	if len(b) < n {
+		return nil, fmt.Errorf("加密记录损坏")
+	}
+	p, err := s.aead.Open(nil, b[:n], b[n:], []byte("networkbench/1/"+kind+"/"+id))
+	if err != nil {
+		return nil, fmt.Errorf("数据密钥不匹配或记录损坏")
+	}
+	return p, nil
+}
+func (s *Store) Put(kind, id string, value any) error {
+	b, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	if len(b) > maxRecord {
+		return fmt.Errorf("记录超过 16 MiB")
+	}
+	device, summary, err := s.historyMetadata(kind, id, b)
+	if err != nil {
+		return err
+	}
+	b, err = s.encrypt(kind, id, b)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.Exec("INSERT INTO records(kind,id,body,updated,device,summary) VALUES(?,?,?,?,?,?) ON CONFLICT(kind,id) DO UPDATE SET revision=excluded.revision,body=excluded.body,updated=excluded.updated,device=excluded.device,summary=excluded.summary", kind, id, b, domain.Now(), device, summary)
+	return err
+}
+func (s *Store) Get(kind, id string, value any) error {
+	var b []byte
+	err := s.db.QueryRow("SELECT body FROM records WHERE kind=? AND id=?", kind, id).Scan(&b)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	b, err = s.decrypt(kind, id, b)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(b, value)
+}
+func (s *Store) Records(kind string) iter.Seq2[[]byte, error] {
+	return func(yield func([]byte, error) bool) {
+		rows, err := s.db.Query("SELECT id,body FROM records WHERE kind=? ORDER BY revision DESC", kind)
+		if err != nil {
+			yield(nil, err)
+			return
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var id string
+			var b []byte
+			if err = rows.Scan(&id, &b); err != nil {
+				yield(nil, err)
+				return
+			}
+			plain, err := s.decrypt(kind, id, b)
+			if !yield(plain, err) || err != nil {
+				return
+			}
+		}
+		if err = rows.Err(); err != nil {
+			yield(nil, err)
+		}
+	}
+}
+
+func (s *Store) ClaimedJob(requestID string) (string, error) {
+	var id string
+	err := s.db.QueryRow("SELECT job FROM claims WHERE request=?", requestID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return id, err
+}
+func (s *Store) Delete(kind, id string) error {
+	_, err := s.db.Exec("DELETE FROM records WHERE kind=? AND id=?", kind, id)
+	return err
+}
+func (s *Store) Claim(j domain.Job) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tx, err := s.db.Begin()
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+	var job, plan string
+	err = tx.QueryRow("SELECT job,plan FROM claims WHERE request=?", j.RequestID).Scan(&job, &plan)
+	if err == nil {
+		if plan != j.PlanID {
+			return "", fmt.Errorf("请求编号已用于另一计划")
+		}
+		return job, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return "", err
+	}
+	err = tx.QueryRow("SELECT job FROM claims WHERE plan=?", j.PlanID).Scan(&job)
+	if err == nil {
+		return "", fmt.Errorf("计划已消费，请重新采集和规划")
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return "", err
+	}
+	b, err := json.Marshal(j)
+	if err != nil {
+		return "", err
+	}
+	b, err = s.encrypt("job", j.ID, b)
+	if err != nil {
+		return "", err
+	}
+	if _, err = tx.Exec("INSERT INTO claims VALUES(?,?,?)", j.PlanID, j.RequestID, j.ID); err != nil {
+		return "", err
+	}
+	if _, err = tx.Exec("INSERT INTO records(kind,id,body,updated,device) VALUES(?,?,?,?,?)", "job", j.ID, b, j.At, j.DeviceID); err != nil {
+		return "", err
+	}
+	return j.ID, tx.Commit()
+}
+func (s *Store) Close() error {
+	err := s.db.Close()
+	e := s.lock.Close()
+	if err != nil {
+		return err
+	}
+	return e
+}
+
+// Secret records use the same authenticated encryption and have opaque references.
+type Secrets struct{ Store *Store }
+
+func (s Secrets) Put(id string, c domain.Credentials) error { return s.Store.Put("secret", id, c) }
+func (s Secrets) Get(id string) (domain.Credentials, error) {
+	var c domain.Credentials
+	err := s.Store.Get("secret", id, &c)
+	return c, err
+}

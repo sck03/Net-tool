@@ -1,0 +1,204 @@
+{
+  "date": "2026-10-08",
+  "timezone": "Asia/Shanghai",
+  "scope": "Selected syntax and product/release scope only. No real-device certification. Full manuals are not redistributed.",
+  "sources": [
+    {
+      "id": "r7-ruijie",
+      "url": "https://www.ruijie.com.cn/fw/wd/931006/",
+      "retrieved_at_utc": "2026-10-08T01:11:40.917993+00:00",
+      "status": 200,
+      "final_url": "https://www.ruijie.com.cn/fw/wd/931006/",
+      "sha256": "a57cea4cf670c39754a99d3064b644e8372c8cd201475261172ff8140b56a769",
+      "characters": 1637,
+      "review_status": "metadata_and_public_reader_entry",
+      "extracted_text_sha256": "68eb6a8329075d5b476936dd26bd2c3de7bb2dd2754bb27f785824f36c6e4862"
+    },
+    {
+      "id": "r7-huawei-search",
+      "url": "https://www.bing.com/search?q=site%3Asupport.huawei.com+V200R023+port+trunk+allow-pass+vlan",
+      "retrieved_at_utc": "2026-10-08T01:11:40.919064+00:00",
+      "status": 200,
+      "final_url": "https://cn.bing.com/search?q=site%3Asupport.huawei.com+V200R023+port+trunk+allow-pass+vlan",
+      "sha256": "30aaee6a5fe27894e1d465ec815928101f55ca638bd319ad91a5dfdc3ac1e560",
+      "characters": 1603,
+      "review_status": "not_used_unrelated_search_results",
+      "extracted_text_sha256": "22741dc60614f24a4eaf60e0beb2b9eb298d29c61d7519bdf12de5968c2423e1"
+    },
+    {
+      "id": "r7-ruijie-search",
+      "url": "https://www.bing.com/search?q=site%3Aruijie.com.cn+RGOS+12+switchport+trunk+allowed+vlan",
+      "retrieved_at_utc": "2026-10-08T01:11:40.919361+00:00",
+      "status": 200,
+      "final_url": "https://cn.bing.com/search?q=site%3Aruijie.com.cn+RGOS+12+switchport+trunk+allowed+vlan",
+      "sha256": "cc25c8346587f8cfec7d6173d9ba6358d275e8aa5094a5a3e42c1c130e3b1764",
+      "characters": 1488,
+      "review_status": "not_used_unrelated_search_results",
+      "extracted_text_sha256": "dccd863d9f5b93a100389342ebd9886d79f9f2ea0348dea364c46903669b3920"
+    },
+    {
+      "id": "r7-huawei-driver",
+      "url": "https://raw.githubusercontent.com/ktbyers/netmiko/v4.6.0/netmiko/huawei/huawei.py",
+      "retrieved_at_utc": "2026-10-08T01:11:40.919720+00:00",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/ktbyers/netmiko/v4.6.0/netmiko/huawei/huawei.py",
+      "sha256": "0615c8f3f17d86accaf6afd61c605209251f5819693dec08c4866f77495a294e",
+      "characters": 10339,
+      "review_status": "session_behavior_reference_only",
+      "extracted_text_sha256": "8a009ea7551e1d8853e39dcbf3518de467f57e3c41022ad447ac7e7c5c2548d7"
+    },
+    {
+      "id": "r7-ruijie-driver",
+      "url": "https://raw.githubusercontent.com/ktbyers/netmiko/v4.6.0/netmiko/ruijie/ruijie_os.py",
+      "retrieved_at_utc": "2026-10-08T01:11:40.921750+00:00",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/ktbyers/netmiko/v4.6.0/netmiko/ruijie/ruijie_os.py",
+      "sha256": "a65d4eccab4010e3bcb1bc473af93c7baa4a91ce71edffd5045928fc3ea640a0",
+      "characters": 1572,
+      "review_status": "session_behavior_reference_only",
+      "extracted_text_sha256": "d131d56fefa54644e607e7d51a4cb84e999f8485be2ad996ea553eeee86e5b7c"
+    },
+    {
+      "id": "r7-huawei-v5",
+      "url": "https://support.huawei.com/enterprise/zh/doc/EDOC1100276989",
+      "retrieved_at_utc": "2026-10-08T01:14:26.180003+00:00",
+      "status": 200,
+      "final_url": "https://support.huawei.com/enterprise/zh/doc/EDOC1100276989",
+      "sha256": "08b164196904dbf2391682b30edf7e69cad24d753b44cea1db02b00cac648532",
+      "characters": 377,
+      "review_status": "not_used_no_command_body",
+      "extracted_text_sha256": "63a758cc78ee8f4430344d3eadd5e2a3265d9bc0922b4c82cc99b71e2c9728ae"
+    },
+    {
+      "id": "r7-huawei-v8",
+      "url": "https://info.support.huawei.com/hedex/api/pages/EDOC1100277644/AEM10221/03/resources/command/yunshan/PORT-TRUNK-ALLOW-PASS.html",
+      "retrieved_at_utc": "2026-10-08T01:14:26.180732+00:00",
+      "status": 200,
+      "final_url": "https://support.huawei.com/supportindex/",
+      "sha256": "26ea98468db0903128ebffb4756a6818cd1a3385d24ee29c0fbba2fe78f90be8",
+      "characters": 1,
+      "review_status": "not_used_no_command_body",
+      "extracted_text_sha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6"
+    },
+    {
+      "id": "r7-h3c-v5-ssh",
+      "url": "https://www.h3c.com/cn/d_201910/1235572_30005_0.htm",
+      "retrieved_at_utc": "2026-10-08T01:14:26.181223+00:00",
+      "status": 200,
+      "final_url": "https://www.h3c.com/cn/d_201910/1235572_30005_0.htm",
+      "sha256": "8bbe411d24548b7ec16ff6491ad58b50ad6e0b04f21f7f26f27d34a39ac43159",
+      "characters": 41997,
+      "review_status": "selected_command_syntax_checked_not_device_certified",
+      "extracted_text_sha256": "ac4949bfb7633c22c237fc2fb4e5a0368827ea3417f0024c7cf3ff1e28291f75"
+    },
+    {
+      "id": "r7-h3c-v7-ssh",
+      "url": "https://www.h3c.com/cn/d_202401/2015757_30005_0.htm",
+      "retrieved_at_utc": "2026-10-08T01:14:26.181840+00:00",
+      "status": 200,
+      "final_url": "https://www.h3c.com/cn/d_202401/2015757_30005_0.htm",
+      "sha256": "2f4b5ce036240d290d2ea5062d980e1d36c47594246b0c380d1a6914f9bc4010",
+      "characters": 104301,
+      "review_status": "selected_command_syntax_checked_not_device_certified",
+      "extracted_text_sha256": "878f8791783450c19c6719a32cba8aba1f32e9bbb2fad25b02bfd381e4b41801"
+    },
+    {
+      "id": "r7-h3c-v5-cli",
+      "url": "https://www.h3c.com/cn/d_201910/1235504_30005_0.htm",
+      "retrieved_at_utc": "2026-10-08T01:14:26.182689+00:00",
+      "status": 200,
+      "final_url": "https://www.h3c.com/cn/d_201910/1235504_30005_0.htm",
+      "sha256": "6946aa778ade61813cbcd593d4692155003ad35218f7d335226cce4a3425136b",
+      "characters": 20517,
+      "review_status": "selected_command_syntax_checked_not_device_certified",
+      "extracted_text_sha256": "10e0fee4ad4da71c91d7e65a8f0769c6fe88b1c4029530effa73d3920f851f2e"
+    },
+    {
+      "id": "r7-h3c-v7-cli",
+      "url": "https://www.h3c.com/cn/d_202401/2015610_30005_0.htm",
+      "retrieved_at_utc": "2026-10-08T01:14:26.202623+00:00",
+      "status": 200,
+      "final_url": "https://www.h3c.com/cn/d_202401/2015610_30005_0.htm",
+      "sha256": "876f80409885c7b9732f52e741f2e187593ec3f739dbfb0ba15b51572ad14a4e",
+      "characters": 25202,
+      "review_status": "selected_command_syntax_checked_not_device_certified",
+      "extracted_text_sha256": "8c7d2dfd3e97bd042ccb7130592249493dddb6c23c3e46c4dc8e6b6d66a856a8"
+    },
+    {
+      "id": "r7-rgos-00",
+      "url": "https://www-file.ruijie.com.cn/Fu/Article/bd77e52b-9d89-49bd-8529-fa0487a4309f/v0/%E5%AE%98%E7%BD%91%E5%8F%91%E5%B8%83/HTML/00-html/00-%E5%B0%81%E9%9D%A2.html",
+      "retrieved_at_utc": "2026-10-08T01:15:11.324655+00:00",
+      "status": 200,
+      "final_url": "https://www-file.ruijie.com.cn/Fu/Article/bd77e52b-9d89-49bd-8529-fa0487a4309f/v0/%E5%AE%98%E7%BD%91%E5%8F%91%E5%B8%83/HTML/00-html/00-%E5%B0%81%E9%9D%A2.html",
+      "sha256": "6d69951c4dd50d10e21751f85d804a03178ee0e1455f773faff6fad4b43c6a56",
+      "characters": 2035,
+      "review_status": "product_release_scope_checked",
+      "extracted_text_sha256": "bdf075ac422c001f4a84dac68031aecc56e4da30e4e91a97c31644845ca21337"
+    },
+    {
+      "id": "r7-rgos-01",
+      "url": "https://www-file.ruijie.com.cn/Fu/Article/bd77e52b-9d89-49bd-8529-fa0487a4309f/v0/%E5%AE%98%E7%BD%91%E5%8F%91%E5%B8%83/HTML/01-%E7%B3%BB%E7%BB%9F%E9%85%8D%E7%BD%AE/01-%E7%B3%BB%E7%BB%9F%E9%85%8D%E7%BD%AE.html",
+      "retrieved_at_utc": "2026-10-08T01:15:11.490365+00:00",
+      "status": 200,
+      "final_url": "https://www-file.ruijie.com.cn/Fu/Article/bd77e52b-9d89-49bd-8529-fa0487a4309f/v0/%E5%AE%98%E7%BD%91%E5%8F%91%E5%B8%83/HTML/01-%E7%B3%BB%E7%BB%9F%E9%85%8D%E7%BD%AE/01-%E7%B3%BB%E7%BB%9F%E9%85%8D%E7%BD%AE.html",
+      "sha256": "c6227cc7ce7e8f9cb02845ebca44e7f4b4506a5aea7e15e7d8e744f240b20867",
+      "characters": 82238,
+      "review_status": "selected_command_syntax_checked_not_device_certified",
+      "extracted_text_sha256": "2b5c5dea750cf9cd44d0cacae46a27659b78af78a9d0652f57d76397afd96a2b"
+    },
+    {
+      "id": "r7-rgos-02",
+      "url": "https://www-file.ruijie.com.cn/Fu/Article/bd77e52b-9d89-49bd-8529-fa0487a4309f/v0/%E5%AE%98%E7%BD%91%E5%8F%91%E5%B8%83/HTML/02-%E4%BB%A5%E5%A4%AA%E7%BD%91%E4%BA%A4%E6%8D%A2/02-%E4%BB%A5%E5%A4%AA%E7%BD%91%E4%BA%A4%E6%8D%A2.html",
+      "retrieved_at_utc": "2026-10-08T01:15:11.644050+00:00",
+      "status": 200,
+      "final_url": "https://www-file.ruijie.com.cn/Fu/Article/bd77e52b-9d89-49bd-8529-fa0487a4309f/v0/%E5%AE%98%E7%BD%91%E5%8F%91%E5%B8%83/HTML/02-%E4%BB%A5%E5%A4%AA%E7%BD%91%E4%BA%A4%E6%8D%A2/02-%E4%BB%A5%E5%A4%AA%E7%BD%91%E4%BA%A4%E6%8D%A2.html",
+      "sha256": "c125709f50f4908c313f9e548eb5ebb43bc704931166a8223f20a9529add500f",
+      "characters": 167177,
+      "review_status": "selected_command_syntax_checked_not_device_certified",
+      "extracted_text_sha256": "1dad9a5455cba5e6b5c831b6783127c248f34fcb616b5b23afc645e0726b7981"
+    },
+    {
+      "id": "r7-rgos-03",
+      "url": "https://www-file.ruijie.com.cn/Fu/Article/bd77e52b-9d89-49bd-8529-fa0487a4309f/v0/%E5%AE%98%E7%BD%91%E5%8F%91%E5%B8%83/HTML/03-IP%20%E8%B7%AF%E7%94%B1/03-IP%20%E8%B7%AF%E7%94%B1.html",
+      "retrieved_at_utc": "2026-10-08T01:15:11.689805+00:00",
+      "status": 200,
+      "final_url": "https://www-file.ruijie.com.cn/Fu/Article/bd77e52b-9d89-49bd-8529-fa0487a4309f/v0/%E5%AE%98%E7%BD%91%E5%8F%91%E5%B8%83/HTML/03-IP%20%E8%B7%AF%E7%94%B1/03-IP%20%E8%B7%AF%E7%94%B1.html",
+      "sha256": "0d37620aed0c7492808333df3f93f49883d7666f58b5f043797ab3f9952a2df8",
+      "characters": 178764,
+      "review_status": "selected_command_syntax_checked_not_device_certified",
+      "extracted_text_sha256": "5ef5e4c5659e37cd56a37f19eb936d29962040066a801951b512b06cae453c26"
+    },
+    {
+      "id": "r7-rgos-04",
+      "url": "https://www-file.ruijie.com.cn/Fu/Article/bd77e52b-9d89-49bd-8529-fa0487a4309f/v0/%E5%AE%98%E7%BD%91%E5%8F%91%E5%B8%83/HTML/04-IP%E5%9C%B0%E5%9D%80%E5%8F%8A%E5%BA%94%E7%94%A8/04-IP%E5%9C%B0%E5%9D%80%E5%8F%8A%E5%BA%94%E7%94%A8.html",
+      "retrieved_at_utc": "2026-10-08T01:15:11.761766+00:00",
+      "status": 200,
+      "final_url": "https://www-file.ruijie.com.cn/Fu/Article/bd77e52b-9d89-49bd-8529-fa0487a4309f/v0/%E5%AE%98%E7%BD%91%E5%8F%91%E5%B8%83/HTML/04-IP%E5%9C%B0%E5%9D%80%E5%8F%8A%E5%BA%94%E7%94%A8/04-IP%E5%9C%B0%E5%9D%80%E5%8F%8A%E5%BA%94%E7%94%A8.html",
+      "sha256": "a83585559af4fe7fa856a7a5b6f072fbde44791642b3eb400208df8c5d7da7a0",
+      "characters": 167345,
+      "review_status": "selected_command_syntax_checked_not_device_certified",
+      "extracted_text_sha256": "1100ea05ef818becbdccf1ddf2248df705586c43e0576d02df6ad421d60d1706"
+    },
+    {
+      "id": "r7-rgos-06",
+      "url": "https://www-file.ruijie.com.cn/Fu/Article/bd77e52b-9d89-49bd-8529-fa0487a4309f/v0/%E5%AE%98%E7%BD%91%E5%8F%91%E5%B8%83/HTML/06-%E5%AE%89%E5%85%A8/06-%E5%AE%89%E5%85%A8.html",
+      "retrieved_at_utc": "2026-10-08T01:15:11.820606+00:00",
+      "status": 200,
+      "final_url": "https://www-file.ruijie.com.cn/Fu/Article/bd77e52b-9d89-49bd-8529-fa0487a4309f/v0/%E5%AE%98%E7%BD%91%E5%8F%91%E5%B8%83/HTML/06-%E5%AE%89%E5%85%A8/06-%E5%AE%89%E5%85%A8.html",
+      "sha256": "3e055ad62254982154d6709f89db58bb3d4b4d1d739589afdfea05ff773835d2",
+      "characters": 68931,
+      "review_status": "retrieved_not_used",
+      "extracted_text_sha256": "c20219d9866a5c1401786f977a8987387815c67f2e79016aed19bf1e8760b45a"
+    },
+    {
+      "id": "r7-ruijie-public-reader",
+      "url": "https://www.ruijie.com.cn/application/api/online/read/left-pdf",
+      "method": "POST (read-only public directory lookup)",
+      "parameters": {
+        "uniId": "bd77e52b-9d89-49bd-8529-fa0487a4309f"
+      },
+      "sha256": "dbbbb9be3062ffe6f0f56991f07b7ddcb2253c3840aeddb15e7b3ce63fc5aa7f",
+      "review_status": "public_section_links_used_to_locate_official_html"
+    }
+  ]
+}

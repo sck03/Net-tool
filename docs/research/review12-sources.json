@@ -1,0 +1,51 @@
+{
+  "date": "2026-11-07",
+  "timezone": "Asia/Shanghai",
+  "sources": [
+    {
+      "id": "h3c5-vlan",
+      "url": "https://www.h3c.com/cn/d_201910/1235524_30005_0.htm",
+      "status": 200,
+      "final_url": "https://www.h3c.com/cn/d_201910/1235524_30005_0.htm",
+      "retrieved_at_utc": "2026-11-07T12:30:49.133074+00:00",
+      "sha256": "f009687adb9177dcd54603e163dc1d1420ec7f99428b1709777c31af4ebeb5c2",
+      "extracted_text_sha256": "21f6095b00b7cb629f7c767393a1638a3590fa5bf6d3f55090bd8876d0e4a7d1",
+      "characters": 70961,
+      "scope": "S5120-EI Release 2220-6W100",
+      "checked": "port trunk permit/undo: at most 10 values or ranges per command; union behavior; default VLAN 1; display vlan and undo name",
+      "review_status": "selected_syntax_checked_not_device_certified"
+    },
+    {
+      "id": "h3c7-vlan",
+      "url": "https://www.h3c.com/cn/d_202401/2015642_30005_0.htm",
+      "status": 200,
+      "final_url": "https://www.h3c.com/cn/d_202401/2015642_30005_0.htm",
+      "retrieved_at_utc": "2026-11-07T12:30:49.082261+00:00",
+      "sha256": "3bb50c4cf75198710332b5103ae8eff0a67f99c7d47e53fd0fb7f3ba5c8b0328",
+      "extracted_text_sha256": "27f6d952eaffac863014a905e17d18a883f2f3d9bff919b75502f95217897ef4",
+      "characters": 48797,
+      "scope": "MSR V7 R0821-6W504",
+      "checked": "Same 10 group trunk limit; default trunk PVID 1, not hybrid inheritance; display vlan and undo name",
+      "review_status": "selected_syntax_checked_not_device_certified"
+    },
+    {
+      "id": "rgos-vlan",
+      "url": "https://www-file.ruijie.com.cn/Fu/Article/bd77e52b-9d89-49bd-8529-fa0487a4309f/v0/%E5%AE%98%E7%BD%91%E5%8F%91%E5%B8%83/HTML/02-%E4%BB%A5%E5%A4%AA%E7%BD%91%E4%BA%A4%E6%8D%A2/02-%E4%BB%A5%E5%A4%AA%E7%BD%91%E4%BA%A4%E6%8D%A2.html",
+      "status": 200,
+      "final_url": "https://www-file.ruijie.com.cn/Fu/Article/bd77e52b-9d89-49bd-8529-fa0487a4309f/v0/%E5%AE%98%E7%BD%91%E5%8F%91%E5%B8%83/HTML/02-%E4%BB%A5%E5%A4%AA%E7%BD%91%E4%BA%A4%E6%8D%A2/02-%E4%BB%A5%E5%A4%AA%E7%BD%91%E4%BA%A4%E6%8D%A2.html",
+      "retrieved_at_utc": "2026-11-07T12:30:50.101759+00:00",
+      "sha256": "3bcfbdc15c62c1de6cf9f069c5b01ca29a6e6cbf7921c317b93f8db999ef73fd",
+      "extracted_text_sha256": "d16e0a0962cb5de25783a02c3a9e48ccdc88861a6995e3a27cc11879013218e4",
+      "characters": 415523,
+      "scope": "RG-S5750V2-L RGOS 11.4(1)B74P22",
+      "checked": "switchport trunk allowed vlan: add/remove vs only/except, no restores all VLANs; show vlan id; no name",
+      "review_status": "selected_syntax_checked_not_device_certified"
+    },
+    {
+      "id": "huawei-v5",
+      "url": "https://support.huawei.com/enterprise/zh/doc/EDOC1100276989",
+      "error": "HTTP Error 403: Forbidden",
+      "review_status": "not_used_no_command_body; VRP5/8 additions remain candidates"
+    }
+  ]
+}

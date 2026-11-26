@@ -1,0 +1,54 @@
+{
+  "date": "2026-11-08",
+  "timezone": "Asia/Shanghai",
+  "sources": [
+    {
+      "id": "h3c5-vlan",
+      "scope": "S5120-EI Release 2220-6W100; sections name, vlan, port trunk/hybrid pvid",
+      "checked": "name / undo name; undo vlan; VLAN 1/reserved/locked exclusions; deleting VLAN does not reset trunk/hybrid PVID",
+      "url": "https://www.h3c.com/cn/d_201910/1235524_30005_0.htm",
+      "retrieved_at_utc": "2026-11-07T20:43:09.474816+00:00",
+      "status": 200,
+      "final_url": "https://www.h3c.com/cn/d_201910/1235524_30005_0.htm",
+      "sha256": "f009687adb9177dcd54603e163dc1d1420ec7f99428b1709777c31af4ebeb5c2",
+      "characters": 69587,
+      "extracted_text_sha256": "7f37b9b6ad77f4c67ff25ee7d98c97a6015be8651bbc161edbf91fbd941572c1",
+      "review_status": "selected_syntax_checked_not_device_certified"
+    },
+    {
+      "id": "h3c7-vlan",
+      "scope": "MSR V7 R0821-6W504; sections 1.1.10, vlan, port trunk/hybrid pvid",
+      "checked": "name / undo name; four-digit default naming; undo vlan and dependency constraints; PVID survives VLAN deletion",
+      "url": "https://www.h3c.com/cn/d_202401/2015642_30005_0.htm",
+      "retrieved_at_utc": "2026-11-07T20:43:09.475506+00:00",
+      "status": 200,
+      "final_url": "https://www.h3c.com/cn/d_202401/2015642_30005_0.htm",
+      "sha256": "3bb50c4cf75198710332b5103ae8eff0a67f99c7d47e53fd0fb7f3ba5c8b0328",
+      "characters": 49378,
+      "extracted_text_sha256": "0a8af49af88be5614a0dbc2d96e6a937f73b26bc921d154d88e4efe294eb018b",
+      "review_status": "selected_syntax_checked_not_device_certified"
+    },
+    {
+      "id": "rgos-vlan",
+      "scope": "RG-S5750V2-L RGOS 11.4(1)B74P22; sections 4.2 and 4.10",
+      "checked": "name / no name / default name; no vlan deletes while default vlan restores ordinary static type; VLAN 1 cannot be deleted",
+      "url": "https://www-file.ruijie.com.cn/Fu/Article/bd77e52b-9d89-49bd-8529-fa0487a4309f/v0/%E5%AE%98%E7%BD%91%E5%8F%91%E5%B8%83/HTML/02-%E4%BB%A5%E5%A4%AA%E7%BD%91%E4%BA%A4%E6%8D%A2/02-%E4%BB%A5%E5%A4%AA%E7%BD%91%E4%BA%A4%E6%8D%A2.html",
+      "retrieved_at_utc": "2026-11-07T20:43:09.475934+00:00",
+      "status": 200,
+      "final_url": "https://www-file.ruijie.com.cn/Fu/Article/bd77e52b-9d89-49bd-8529-fa0487a4309f/v0/%E5%AE%98%E7%BD%91%E5%8F%91%E5%B8%83/HTML/02-%E4%BB%A5%E5%A4%AA%E7%BD%91%E4%BA%A4%E6%8D%A2/02-%E4%BB%A5%E5%A4%AA%E7%BD%91%E4%BA%A4%E6%8D%A2.html",
+      "sha256": "c125709f50f4908c313f9e548eb5ebb43bc704931166a8223f20a9529add500f",
+      "characters": 167177,
+      "extracted_text_sha256": "1dad9a5455cba5e6b5c831b6783127c248f34fcb616b5b23afc645e0726b7981",
+      "review_status": "selected_syntax_checked_not_device_certified"
+    },
+    {
+      "id": "huawei-v5",
+      "url": "https://support.huawei.com/enterprise/zh/doc/EDOC1100276989",
+      "retrieved_at_utc": "2026-11-07T20:43:09.495606+00:00",
+      "status": "error",
+      "error": "HTTP Error 403: Forbidden",
+      "review_status": "official_body_unavailable_candidates_only"
+    }
+  ],
+  "rgos12_status": "Exact product/release body not obtained; RGOS11 evidence does not certify RGOS12."
+}

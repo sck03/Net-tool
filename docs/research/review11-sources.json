@@ -1,0 +1,64 @@
+{
+  "date": "2026-11-07",
+  "timezone": "Asia/Shanghai",
+  "scope": "Session command syntax review; no real-device certification.",
+  "sources": [
+    {
+      "id": "huawei-driver",
+      "url": "https://raw.githubusercontent.com/ktbyers/netmiko/v4.6.0/netmiko/huawei/huawei.py",
+      "status": 200,
+      "final_url": "https://raw.githubusercontent.com/ktbyers/netmiko/v4.6.0/netmiko/huawei/huawei.py",
+      "retrieved_at_utc": "2026-11-07T10:39:35.276468+00:00",
+      "sha256": "0615c8f3f17d86accaf6afd61c605209251f5819693dec08c4866f77495a294e",
+      "extracted_text_sha256": "0615c8f3f17d86accaf6afd61c605209251f5819693dec08c4866f77495a294e",
+      "characters": 10339,
+      "checked": "screen-length 0 temporary behavior reference; no official product/release certification",
+      "review_status": "opensource_session_behavior_only"
+    },
+    {
+      "id": "huawei-v5",
+      "url": "https://support.huawei.com/enterprise/zh/doc/EDOC1100276989",
+      "error": "HTTP Error 403: Forbidden",
+      "review_status": "not_used_no_command_body; Huawei additions remain explicit syntax candidates"
+    },
+    {
+      "id": "h3c-v5-cli",
+      "url": "https://www.h3c.com/cn/d_201910/1235504_30005_0.htm",
+      "status": 200,
+      "final_url": "https://www.h3c.com/cn/d_201910/1235504_30005_0.htm",
+      "retrieved_at_utc": "2026-11-07T10:39:34.675775+00:00",
+      "sha256": "6946aa778ade61813cbcd593d4692155003ad35218f7d335226cce4a3425136b",
+      "extracted_text_sha256": "a3254a859e63e5a3dfd2d69e3204ab4ba126a81a05433e4a31be880569850249",
+      "characters": 26665,
+      "scope": "S5120-EI Release 2220-6W100",
+      "checked": "display history-command; display hotkey; current session history, no all variant in this manual",
+      "review_status": "selected_syntax_checked_not_device_certified"
+    },
+    {
+      "id": "h3c-v7-cli",
+      "url": "https://www.h3c.com/cn/d_202401/2015610_30005_0.htm",
+      "status": 200,
+      "final_url": "https://www.h3c.com/cn/d_202401/2015610_30005_0.htm",
+      "retrieved_at_utc": "2026-11-07T10:39:34.767520+00:00",
+      "sha256": "fc5ed3073475e73341d3c3891cbfb9706eef6109d77aa1d9ad0c89f43ac2fcf8",
+      "extracted_text_sha256": "49fa7647428924583d8dd2fc42b5e07bd4e09ce9e125fbe3fc21bae771bb586b",
+      "characters": 31075,
+      "scope": "MSR V7 R0821-6W504",
+      "checked": "display history-command; display history-command all; display hotkey; shared history includes logged-out users",
+      "review_status": "selected_syntax_checked_not_device_certified"
+    },
+    {
+      "id": "rgos-01",
+      "url": "https://www-file.ruijie.com.cn/Fu/Article/bd77e52b-9d89-49bd-8529-fa0487a4309f/v0/%E5%AE%98%E7%BD%91%E5%8F%91%E5%B8%83/HTML/01-%E7%B3%BB%E7%BB%9F%E9%85%8D%E7%BD%AE/01-%E7%B3%BB%E7%BB%9F%E9%85%8D%E7%BD%AE.html",
+      "status": 200,
+      "final_url": "https://www-file.ruijie.com.cn/Fu/Article/bd77e52b-9d89-49bd-8529-fa0487a4309f/v0/%E5%AE%98%E7%BD%91%E5%8F%91%E5%B8%83/HTML/01-%E7%B3%BB%E7%BB%9F%E9%85%8D%E7%BD%AE/01-%E7%B3%BB%E7%BB%9F%E9%85%8D%E7%BD%AE.html",
+      "retrieved_at_utc": "2026-11-07T10:39:36.822272+00:00",
+      "sha256": "b26c60ed058501ff658d68f89d556212d044884ce93e652ceb044e0e5661de23",
+      "extracted_text_sha256": "1925274ce6c38521aaf1a024e5cc8992abe69ed0605da54efb4bd79d1dd464d3",
+      "characters": 192265,
+      "scope": "RG-S5750V2-L RGOS 11.4(1)B74P22",
+      "checked": "show history; terminal width 0-256, default 79; terminal no width; RGOS12 remains a candidate",
+      "review_status": "selected_syntax_checked_not_device_certified"
+    }
+  ]
+}

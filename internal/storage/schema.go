@@ -1,0 +1,58 @@
+package storage
+
+import (
+	"database/sql"
+	"fmt"
+
+	"networkworkbench/internal/domain"
+)
+
+const schemaVersion = 4
+const maxRecord = 16 << 20
+
+// Pre-production builds only open their current schema. No upgrade/downgrade
+// path or destructive reset is hidden in startup.
+func initializeSchema(db *sql.DB) error {
+	var version int
+	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
+		return err
+	}
+	if version == schemaVersion {
+		return nil
+	}
+	if version != 0 {
+		return fmt.Errorf("数据库版本 %d 不受支持；本审阅版仅使用版本 %d，请选择新的空数据目录", version, schemaVersion)
+	}
+	var objects int
+	if err := db.QueryRow("SELECT count(*) FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%'").Scan(&objects); err != nil {
+		return err
+	}
+	if objects != 0 {
+		return fmt.Errorf("数据目录含未标记版本的数据库，请选择新的空数据目录")
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	_, err = tx.Exec(`CREATE TABLE records (revision INTEGER PRIMARY KEY AUTOINCREMENT,kind TEXT NOT NULL,id TEXT NOT NULL,body BLOB NOT NULL,updated TEXT NOT NULL,device TEXT NOT NULL DEFAULT '',summary BLOB,UNIQUE(kind,id));
+		CREATE TABLE claims (plan TEXT PRIMARY KEY,request TEXT UNIQUE NOT NULL,job TEXT NOT NULL);
+		CREATE INDEX records_recent ON records(kind,revision DESC);
+		CREATE INDEX records_history ON records(kind,device,revision DESC);
+		PRAGMA user_version=4;`)
+	if err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// Both crash recovery and backup import preserve completed outcomes.
+func recoverJob(j *domain.Job) {
+	if j.FinishedAt != "" {
+		return
+	}
+	j.Applied, j.Verified, j.Persisted = "unknown", "not_checked", "unknown"
+	j.FinishedAt = domain.Now()
+	j.Recovery = "作业在完成前中断或从备份恢复。重新连接并采集，禁止自动重放。"
+	j.Event("recovery_required", -1, j.Recovery, "possible")
+}

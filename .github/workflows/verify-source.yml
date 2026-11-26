@@ -1,0 +1,48 @@
+name: Verify source boundaries and build
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.18.0'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Repository, architecture and documentation
+        shell: pwsh
+        run: |
+          python scripts/check_repository.py
+          if ($LASTEXITCODE -ne 0) { throw 'Repository boundary check failed' }
+          python -m unittest discover -s scripts -p 'test_source_manifest.py'
+          if ($LASTEXITCODE -ne 0) { throw 'Source manifest regression failed' }
+          python scripts/check_architecture.py
+          if ($LASTEXITCODE -ne 0) { throw 'Frontend architecture check failed' }
+          go test ./internal/architecture
+          if ($LASTEXITCODE -ne 0) { throw 'Go architecture check failed' }
+          python scripts/check_docs.py
+          if ($LASTEXITCODE -ne 0) { throw 'Documentation check failed' }
+      - name: Frontend formatting and build
+        working-directory: frontend
+        shell: pwsh
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency install failed' }
+          npm run format:check
+          if ($LASTEXITCODE -ne 0) { throw 'Frontend formatting failed' }
+          npm run build
+          if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed' }
+      - name: Review server compilation
+        shell: pwsh
+        run: |
+          go build -trimpath -o build/bin/NetWorkbench-review.exe ./cmd/review
+          if ($LASTEXITCODE -ne 0) { throw 'Review server build failed' }

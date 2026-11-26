@@ -1,0 +1,11 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "NetWorkbench",
+  "outputfilename": "NetWorkbench",
+  "frontend:install": "npm ci",
+  "frontend:build": "npm run build",
+  "frontend:dev:watcher": "npm run dev",
+  "frontend:dev:serverUrl": "auto",
+  "author": { "name": "NetWorkbench", "email": "" },
+  "info": { "companyName": "NetWorkbench", "productName": "NetWorkbench 网络配置工作台", "productVersion": "0.2.0", "copyright": "NetWorkbench project", "comments": "Review build; physical device certification pending" }
+}

@@ -1,0 +1,163 @@
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import { api, errorText } from "../../shared/api";
+import {
+  blankCredentials,
+  type Snapshot,
+  type Intent,
+} from "../../shared/types";
+import Icon from "../../shared/Icon.vue";
+const props = defineProps<{
+  snapshot: Snapshot;
+  busy: boolean;
+  simulation: boolean;
+}>();
+const emit = defineEmits<{ plan: [Intent]; reset: [] }>();
+const hostname = ref("");
+const iface = ref("");
+const address = ref("");
+const gateway = ref("");
+const username = ref("");
+const password = ref("");
+const fingerprint = ref(props.simulation ? "SIMULATOR" : "");
+const ssh = ref(true);
+const error = ref("");
+const preparing = ref(false);
+const routed = computed(() =>
+  Object.values(props.snapshot.state.interfaces).filter(
+    (p) => p.mode === "route",
+  ),
+);
+async function prepare() {
+  error.value = "";
+  preparing.value = true;
+  try {
+    const intent: Intent = {};
+    if (hostname.value) intent.sysname = hostname.value;
+    if (iface.value && address.value)
+      intent.interfaces = [
+        { name: iface.value, ipv4: address.value, enabled: true },
+      ];
+    if (gateway.value)
+      intent.routes = [
+        { prefix: "0.0.0.0/0", nextHop: gateway.value, delete: false },
+      ];
+    if (ssh.value) {
+      if (
+        !username.value ||
+        !password.value ||
+        !address.value ||
+        !fingerprint.value
+      )
+        throw new Error("SSH 开局需填写账户、密码、管理地址及核对后的指纹");
+      const secretRef = await api.credentials({
+        ...blankCredentials(),
+        username: username.value,
+        password: password.value,
+      });
+      intent.ssh = {
+        username: username.value,
+        secretRef,
+        managementHost: address.value.split("/")[0]!,
+        fingerprint: fingerprint.value,
+      };
+      password.value = "";
+    }
+    emit("plan", intent);
+  } catch (e) {
+    error.value = errorText(e);
+  } finally {
+    preparing.value = false;
+  }
+}
+</script>
+<template>
+  <div class="bootstrap-grid">
+    <section class="card editor-card">
+      <div class="card-heading">
+        <div>
+          <span class="eyebrow">BOOTSTRAP</span>
+          <h3>新开局配置</h3>
+          <p>根据当前快照生成新的配置意图</p>
+        </div>
+        <Icon name="network" />
+      </div>
+      <form @submit.prevent="prepare">
+        <div class="form-grid">
+          <label
+            >设备系统名<input
+              v-model="hostname"
+              placeholder="例如 CORE-SW01" /></label
+          ><label
+            >管理接口<select v-model="iface">
+              <option value="">不修改接口</option>
+              <option v-for="p in routed" :key="p.name" :value="p.name">
+                {{ p.name }}
+              </option>
+            </select></label
+          ><label
+            >管理 IPv4 / 前缀<input
+              v-model="address"
+              placeholder="192.0.2.10/24" /></label
+          ><label
+            >默认路由下一跳（可选）<input
+              v-model="gateway"
+              placeholder="192.0.2.254"
+          /></label>
+        </div>
+        <label class="checkbox"
+          ><input v-model="ssh" type="checkbox" />创建 SSH
+          管理账户并验证新会话</label
+        >
+        <div v-if="ssh" class="form-grid">
+          <label
+            >新 SSH 用户名<input v-model="username" autocomplete="off" /></label
+          ><label
+            >新密码<input
+              v-model="password"
+              type="password"
+              autocomplete="new-password"
+              placeholder="12–64 字节，不含空白/引号" /></label
+          ><label class="full"
+            >核对后的 SSH 主机指纹<input
+              v-model="fingerprint"
+              placeholder="SHA256:…"
+          /></label>
+        </div>
+        <p class="notice">
+          始终保留 Console，直至新的 SSH
+          会话验证通过。密码不会进入命令预览或历史事件。模拟器不访问管理地址。
+        </p>
+        <p v-if="error" class="error-box">{{ error }}</p>
+        <button class="primary" :disabled="busy || preparing">
+          预览新开局计划 <Icon name="arrow" :size="16" />
+        </button>
+      </form>
+    </section>
+    <section class="card reset-card">
+      <span class="round-icon danger-text"
+        ><Icon name="reset" :size="28"
+      /></span>
+      <h3>清空旧配置，重新开局</h3>
+      <p>清除主用和备用启动配置，拒绝保存旧运行配置，再重启并核对默认状态。</p>
+      <ol class="steps-text">
+        <li>完整采集并加密备份</li>
+        <li>审阅目标与清空范围</li>
+        <li>清除主备指针并重启</li>
+        <li>识别同一硬件，验证默认状态</li>
+        <li>另行预览、执行新开局计划</li>
+      </ol>
+      <p class="notice warning">
+        需要独立运行设备与现场 Console。不会擦除固件、License
+        或所有密钥；完整固件未认证时禁止执行。
+      </p>
+      <button
+        class="danger-outline full-width"
+        :disabled="busy"
+        @click="emit('reset')"
+      >
+        生成清空与重启计划
+      </button>
+    </section>
+  </div>
+</template>
