@@ -1,12 +1,18 @@
-param([switch]$Package, [string]$OutputDirectory = 'build/bin')
+param([switch]$Package, [string]$OutputDirectory = 'build/bin', [string]$GoBinary = '', [ValidateSet('Full','Targeted')][string]$Validation = 'Full')
 $ErrorActionPreference = 'Stop'
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $outputRoot = [IO.Path]::GetFullPath((Join-Path $projectRoot $OutputDirectory))
 $buildRoot = (Join-Path $projectRoot 'build') + [IO.Path]::DirectorySeparatorChar
 if (-not $outputRoot.StartsWith($buildRoot, [StringComparison]::OrdinalIgnoreCase)) { throw 'OutputDirectory must be a child of this project build directory.' }
 New-Item -ItemType Directory -Path $outputRoot -Force | Out-Null
-$goCommand = Get-Command go -ErrorAction SilentlyContinue
-if ($goCommand) { $goBinary = $goCommand.Source } else { $goBinary = Join-Path $projectRoot 'work\toolchain\go\bin\go.exe' }
+if (-not $GoBinary) {
+    $goCommand = Get-Command go -ErrorAction SilentlyContinue
+    if ($goCommand) { $GoBinary = $goCommand.Source } else {
+        $toolchain = [regex]::Match([IO.File]::ReadAllText((Join-Path $projectRoot 'go.mod')), '(?m)^toolchain (go\S+)').Groups[1].Value
+        $goCacheRoot = if ($env:GOPATH) { ($env:GOPATH -split ';')[0] } else { Join-Path $env:USERPROFILE 'go' }
+        $GoBinary = Join-Path $goCacheRoot "pkg\mod\golang.org\toolchain@v0.0.1-$toolchain.windows-amd64\bin\go.exe"
+    }
+}
 if (-not (Test-Path -LiteralPath $goBinary)) { throw 'Install the Go toolchain specified in go.mod, then rerun this script.' }
 function Assert-Success { if ($LASTEXITCODE -ne 0) { throw "Command failed with exit code $LASTEXITCODE" } }
 Push-Location $projectRoot
@@ -15,8 +21,9 @@ try {
     Push-Location (Join-Path $projectRoot 'frontend')
     try { npm ci; Assert-Success; npm run format:check; Assert-Success; npm run build; Assert-Success } finally { Pop-Location }
     & $goBinary mod verify; Assert-Success
-    & $goBinary test ./...; Assert-Success
-    & $goBinary vet ./...; Assert-Success
+    $testPackages = if ($Validation -eq 'Full') { @('./...') } else { @('./internal/application','./internal/storage','./internal/audit','./internal/session/cli','./internal/bridge','./internal/architecture') }
+    & $goBinary test @testPackages; Assert-Success
+    & $goBinary vet @testPackages; Assert-Success
     python scripts/check_architecture.py; Assert-Success
     python scripts/generate_command_catalog.py --check --go $goBinary; Assert-Success
     python scripts/check_docs.py; Assert-Success

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
+import type { StorageStats } from "../../shared/types";
 import { api, errorText } from "../../shared/api";
 import Icon from "../../shared/Icon.vue";
 defineProps<{
@@ -9,6 +10,31 @@ const emit = defineEmits<{ changed: [] }>();
 const password = ref("");
 const busy = ref(false);
 const message = ref("");
+const stats = ref<StorageStats>();
+const mib = (bytes: number) => (bytes / 1048576).toFixed(2) + " MiB";
+onMounted(async () => {
+  try {
+    stats.value = await api.storageStats();
+  } catch (e) {
+    message.value = errorText(e);
+  }
+});
+async function maintain() {
+  if (busy.value) return;
+  busy.value = true;
+  message.value = "";
+  try {
+    const result = await api.maintainStorage();
+    stats.value = result.after;
+    const count = Object.values(result.deleted).reduce((a, b) => a + b, 0);
+    message.value = `已清理 ${count} 条过期或无引用记录，数据库页占用 ${mib(result.before.databaseBytes)} → ${mib(result.after.databaseBytes)}。`;
+    emit("changed");
+  } catch (e) {
+    message.value = errorText(e);
+  } finally {
+    busy.value = false;
+  }
+}
 async function archive(importing = false) {
   busy.value = true;
   message.value = "";
@@ -50,12 +76,14 @@ async function archive(importing = false) {
       <label
         >恢复包口令<input
           v-model="password"
+          :disabled="busy"
           type="password"
           autocomplete="new-password"
           placeholder="至少 12 字节，请自行妥善保存"
       /></label>
       <p class="muted">
-        恢复包包含设备凭据、配置和历史。恢复必须使用空数据目录，历史作业不会自动继续。
+        恢复包包含设备凭据、配置和历史，采用 NWBK3
+        流式压缩加密。恢复必须使用空数据目录，历史作业不会自动继续。
       </p>
       <div class="row">
         <button
@@ -68,6 +96,23 @@ async function archive(importing = false) {
           从恢复包导入
         </button>
       </div>
+      <div v-if="stats" class="key-value">
+        <span>数据库页占用</span><strong>{{ mib(stats.databaseBytes) }}</strong>
+        <span>加密记录</span><strong>{{ mib(stats.recordBytes) }}</strong>
+        <span>快照 / 计划 / 作业</span
+        ><strong
+          >{{ stats.records.snapshot || 0 }} / {{ stats.records.plan || 0 }} /
+          {{ stats.records.job || 0 }}</strong
+        >
+      </div>
+      <p class="muted">
+        整理时保留所有作业证据、当前会话和有效计划引用；普通快照保留每台最近 20
+        份及最近 30 天记录。 清理 7 天前未执行的草稿、超过 24
+        小时且无引用的凭据，并压缩记录、回收数据库空间。
+      </p>
+      <button :disabled="busy" @click="maintain">
+        {{ busy ? "处理中…" : "整理过期数据并回收空间" }}
+      </button>
       <p v-if="message" class="notice" role="status">{{ message }}</p>
     </section>
     <section class="card editor-card">

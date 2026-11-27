@@ -24,7 +24,7 @@ func (s *Service) run(ctx context.Context, l *live, driver executionDriver, p do
 		s.finish(&j, "not_started", err)
 		return
 	}
-	before, err := s.collect(ctx, d, l)
+	before, err := s.collectJobSnapshot(ctx, d, l, &j)
 	if err != nil {
 		s.finish(&j, "not_started", err)
 		return
@@ -86,7 +86,7 @@ func (s *Service) run(ctx context.Context, l *live, driver executionDriver, p do
 		s.finish(&j, "storage_failed", err)
 		return
 	}
-	after, err := s.collect(ctx, d, l)
+	after, err := s.collectJobSnapshot(ctx, d, l, &j)
 	if err != nil {
 		j.Verified = "incomplete"
 		s.finish(&j, "verification_failed", err)
@@ -136,6 +136,7 @@ func (s *Service) run(ctx context.Context, l *live, driver executionDriver, p do
 		return
 	}
 	j.Persisted = "confirmed"
+	j.EvidenceSnapshotIDs = append(j.EvidenceSnapshotIDs, saved.ID)
 	if _, err = s.storeSnapshot(d, l, saved); err != nil {
 		s.finish(&j, "storage_failed", fmt.Errorf("设备保存已确认，但保存后快照未能归档: %w", err))
 		return

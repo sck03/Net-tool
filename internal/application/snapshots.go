@@ -15,6 +15,16 @@ func (s *Service) collect(ctx context.Context, d domain.Device, l *live) (domain
 	return s.storeSnapshot(d, l, snap)
 }
 
+// Keep every intermediate observation referenced by its job, including preflight
+// and cleared-before-reboot evidence, rather than only the final snapshot.
+func (s *Service) collectJobSnapshot(ctx context.Context, d domain.Device, l *live, j *domain.Job) (domain.Snapshot, error) {
+	snap, err := s.collect(ctx, d, l)
+	if snap.ID != "" {
+		j.EvidenceSnapshotIDs = append(j.EvidenceSnapshotIDs, snap.ID)
+	}
+	return snap, err
+}
+
 // Historical evidence remains readable, but cannot authorize a new plan while
 // collection or a possibly mutating operation has an uncertain result.
 func (s *Service) invalidateSnapshot(l *live) {

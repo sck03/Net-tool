@@ -1,0 +1,50 @@
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import type { Snapshot } from "../../shared/types";
+const props = defineProps<{ snapshot: Snapshot }>();
+const source = ref<"running" | "startup" | "main" | "backup">("running");
+const raw = computed(
+  () =>
+    ({
+      running: props.snapshot.raw,
+      startup: props.snapshot.startupRaw,
+      main: props.snapshot.main.raw,
+      backup: props.snapshot.backup.raw,
+    })[source.value],
+);
+const fileStatus = computed(() =>
+  source.value === "main"
+    ? props.snapshot.main.status
+    : source.value === "backup"
+      ? props.snapshot.backup.status
+      : "",
+);
+</script>
+<template>
+  <section class="card">
+    <div class="card-heading">
+      <div>
+        <h3>配置原文</h3>
+        <p>
+          {{ new Date(snapshot.at).toLocaleString("zh-CN", { hour12: false }) }}
+          · {{ snapshot.id.slice(0, 12) }} · 脱敏显示
+        </p>
+      </div>
+      <select v-model="source" aria-label="配置来源">
+        <option value="running">运行配置</option>
+        <option value="startup">启动信息原文</option>
+        <option value="main">主启动配置</option>
+        <option value="backup">备用启动配置</option>
+      </select>
+    </div>
+    <p v-if="source === 'startup'" class="notice">
+      启动查询的原始返回：随系统可能是文件指针或启动配置正文，不代表主备文件已完整采集。
+    </p>
+    <pre class="config-output">{{
+      raw ||
+      (fileStatus === "absent"
+        ? "设备未指定此启动配置文件。"
+        : "未取得此来源的原文；请检查采集状态，不能据此判定设备没有配置。")
+    }}</pre>
+  </section>
+</template>

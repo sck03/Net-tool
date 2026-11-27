@@ -17,6 +17,7 @@ import (
 // depend on each other. The desktop bridge currently owns native utilities.
 var allowed = map[string][]string{
 	"domain":             {},
+	"audit":              {},
 	"ports":              {"domain"},
 	"application":        {"domain", "ports"},
 	"adapters/commands":  {},
@@ -29,7 +30,7 @@ var allowed = map[string][]string{
 	"transport":          {"domain", "ports", "session/cli", "session/terminal", "go.bug.st/serial", "go.bug.st/serial/enumerator", "golang.org/x/crypto/ssh"},
 	"storage":            {"domain", "ports", "github.com/gofrs/flock", "golang.org/x/crypto/argon2", "modernc.org/sqlite"},
 	"vault":              {"golang.org/x/sys/windows"},
-	"bridge":             {"domain", "application", "adapters/commands", "session/cli", "storage", "transport", "github.com/wailsapp/wails/v2/pkg/runtime"},
+	"bridge":             {"domain", "application", "audit", "adapters/commands", "session/cli", "storage", "transport", "github.com/wailsapp/wails/v2/pkg/runtime"},
 	"bootstrap":          {"domain", "ports", "application", "bridge", "adapters/commands", "adapters/comware", "adapters/discovery", "adapters/readonly", "adapters/simulator", "storage", "transport", "vault"},
 }
 

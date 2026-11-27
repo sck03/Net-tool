@@ -4,7 +4,6 @@ package bridge
 import (
 	"context"
 	"fmt"
-	"io"
 	"maps"
 	"os"
 	"slices"
@@ -14,6 +13,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"networkworkbench/internal/adapters/commands"
 	"networkworkbench/internal/application"
+	"networkworkbench/internal/audit"
 	"networkworkbench/internal/domain"
 	"networkworkbench/internal/session/cli"
 	"networkworkbench/internal/storage"
@@ -39,8 +39,10 @@ func New(service *application.Service, store *storage.Store, options Options) (*
 func (a *App) Devices() ([]domain.Device, error)                 { return a.service.Devices() }
 func (a *App) Platforms() []commands.Family                      { return commands.Families() }
 func (a *App) CommandReference(platform string) []commands.Entry { return commands.Reference(platform) }
-func (a *App) ReviewConfigs(input commands.AuditInput) (commands.AuditReport, error) {
-	return commands.ReviewConfigs(input)
+func (a *App) ReviewConfigs(input audit.AuditInput) (audit.AuditReport, error) {
+	ctx, cancel := context.WithTimeout(a.ctx, 10*time.Second)
+	defer cancel()
+	return audit.ReviewConfigs(ctx, input)
 }
 func (a *App) ReadCommands(id string) ([]string, error)     { return a.service.ReadCommands(id) }
 func (a *App) Sessions() ([]application.SessionInfo, error) { return a.service.Sessions() }
@@ -54,7 +56,15 @@ func (a *App) SaveDevice(d domain.Device) (domain.Device, error) {
 	}
 	return a.service.SaveDevice(d)
 }
-func (a *App) DeleteDevice(id string) error { return a.service.DeleteDevice(id) }
+func (a *App) DeleteDevice(id string) error                       { return a.service.DeleteDevice(id) }
+func (a *App) StorageStats() (domain.StorageStats, error)         { return a.service.StorageStats() }
+func (a *App) MaintainStorage() (domain.MaintenanceResult, error) { return a.service.MaintainStorage() }
+func (a *App) SaveConnection(id, endpoint, fingerprint string, legacy bool, c *domain.Credentials) (domain.Device, error) {
+	if a.options.Review {
+		return domain.Device{}, fmt.Errorf("浏览器审阅服务不保存真实 SSH 连接设置")
+	}
+	return a.service.SaveConnection(id, endpoint, fingerprint, legacy, c)
+}
 func (a *App) StoreCredentials(c domain.Credentials) (string, error) {
 	return a.service.StoreCredentials(c)
 }
@@ -108,9 +118,6 @@ func (a *App) ResizeTerminal(id string, cols, rows int) error {
 	return a.service.ResizeTerminal(a.ctx, id, cols, rows)
 }
 func (a *App) CloseTerminal(id string) error { return a.service.CloseTerminal(id) }
-func (a *App) Probe(host string, port int) (string, error) {
-	return a.ProbeWithOptions(host, port, false)
-}
 func (a *App) ProbeWithOptions(host string, port int, legacy bool) (string, error) {
 	if a.options.Review {
 		return "", fmt.Errorf("浏览器审阅服务不访问真实网络")
@@ -146,10 +153,6 @@ func (a *App) ExportBackup(password string) (string, error) {
 	if a.options.Review {
 		return "", fmt.Errorf("加密备份导出请在桌面程序中操作")
 	}
-	data, err := a.store.Export(password)
-	if err != nil {
-		return "", err
-	}
 	path, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{Title: "导出加密恢复包（含凭据和历史配置）", DefaultFilename: "NetWorkbench-backup.nwbk", Filters: []runtime.FileFilter{{DisplayName: "NetWorkbench 加密备份", Pattern: "*.nwbk"}}})
 	if err != nil || path == "" {
 		return "", err
@@ -158,7 +161,14 @@ func (a *App) ExportBackup(password string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("请使用新文件名，避免覆盖现有备份: %w", err)
 	}
-	_, err = file.Write(data)
+	complete := false
+	defer func() {
+		file.Close()
+		if !complete {
+			os.Remove(path)
+		}
+	}()
+	err = a.store.ExportTo(a.ctx, file, password)
 	if err == nil {
 		err = file.Sync()
 	}
@@ -169,6 +179,7 @@ func (a *App) ExportBackup(password string) (string, error) {
 	if closeErr != nil {
 		return "", closeErr
 	}
+	complete = true
 	return "已导出加密恢复包", nil
 }
 func (a *App) ImportBackup(password string) (string, error) {
@@ -193,14 +204,14 @@ func (a *App) ImportBackup(password string) (string, error) {
 		return "", err
 	}
 	defer file.Close()
-	data, err := io.ReadAll(io.LimitReader(file, storage.MaxBackupFileSize+1))
+	stat, err := file.Stat()
 	if err != nil {
 		return "", err
 	}
-	if len(data) > storage.MaxBackupFileSize {
+	if stat.Size() > storage.MaxBackupFileSize {
 		return "", fmt.Errorf("备份超过大小限制")
 	}
-	if err = a.store.Import(data, password); err != nil {
+	if err = a.store.ImportFrom(a.ctx, file, password); err != nil {
 		return "", err
 	}
 	return "恢复完成；历史作业不会自动继续", nil

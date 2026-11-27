@@ -39,6 +39,11 @@ type machine struct {
 func New(repo ports.Repository) *Connector {
 	return &Connector{Repo: repo, machines: map[string]*machine{}}
 }
+func (c *Connector) Forget(id string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.machines, id)
+}
 func (c *Connector) Open(ctx context.Context, d domain.Device, e domain.Endpoint, credentials domain.Credentials) (ports.Session, error) {
 	if e.Kind != "sim" {
 		return nil, fmt.Errorf("模拟器只接受模拟端点")
@@ -111,6 +116,7 @@ type session struct {
 }
 
 func (s *session) Close() error { s.m.mu.Lock(); defer s.m.mu.Unlock(); s.closed = true; return nil }
+func (s *session) Closed() bool { s.m.mu.Lock(); defer s.m.mu.Unlock(); return s.closed }
 func (s *session) Execute(ctx context.Context, step domain.Step) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err

@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/json"
 	"reflect"
@@ -14,12 +15,24 @@ import (
 // Test-only encoder can construct authenticated malformed payloads. Production
 // export validates and seals its bounded record stream directly.
 func sealBackup(plain []byte, password string) ([]byte, error) {
-	header := make([]byte, backupHeaderSize, backupHeaderSize+len(plain)+16)
+	header := make([]byte, backupHeaderSize)
 	copy(header, backupMagic)
 	if _, err := rand.Read(header[5:]); err != nil {
 		return nil, err
 	}
-	return backupCipher(password, header[5:21]).Seal(header, header[21:33], plain, header), nil
+	aead := backupCipher(password, header[5:21])
+	out := bytes.NewBuffer(header)
+	var records []json.RawMessage
+	if err := json.Unmarshal(plain, &records); err != nil {
+		records = []json.RawMessage{plain}
+	}
+	for i, record := range records {
+		if _, err := writeBackupFrame(out, aead, header, uint32(i), record); err != nil {
+			return nil, err
+		}
+	}
+	_, err := writeBackupFrame(out, aead, header, uint32(len(records)), nil)
+	return out.Bytes(), err
 }
 
 func TestBackupInterruptedJobsAndAtomicRejection(t *testing.T) {
@@ -97,23 +110,39 @@ func TestBackupInterruptedJobsAndAtomicRejection(t *testing.T) {
 	}
 }
 
-func TestExportRejectsSerializedMetadataOverflow(t *testing.T) {
+func TestBackupStreamsBeyondFormer64MiBLimit(t *testing.T) {
 	s, err := New(t.TempDir(), key())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	// Bodies alone fit exactly; the old guard forgot wrappers and produced a
-	// backup larger than its own import limit. No KDF should run on rejection.
+	// Plaintext plus record envelopes exceeds the former aggregate limit.
 	body := json.RawMessage(`"` + strings.Repeat("x", maxRecord-2) + `"`)
 	for range 4 {
 		if err := s.Put("secret", domain.ID(), body); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if data, err := s.Export("Backup regression passphrase"); err == nil || len(data) != 0 {
-		t.Fatal("oversized archive emitted")
+	data, err := s.Export("Backup regression passphrase")
+	if err != nil {
+		t.Fatal(err)
 	}
+	if len(data) > 1<<20 {
+		t.Fatalf("record compression missing: %d", len(data))
+	}
+	dst, err := New(t.TempDir(), key())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dst.Close()
+	if err := dst.Import(data, "Backup regression passphrase"); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	if err := dst.db.QueryRow("SELECT count(*) FROM records").Scan(&count); err != nil || count != 4 {
+		t.Fatalf("lost records: %d %v", count, err)
+	}
+
 }
 
 func TestBackupPreservesHistoryAndCompletedOutcome(t *testing.T) {

@@ -24,11 +24,13 @@ export function useWorkspace(reportError: (error: unknown) => void) {
   const invalidated = ref(new Set<string>());
   let selectionSerial = 0;
   let refreshSerial = 0;
+  let sessionSerial = 0;
   let historySerial = 0;
   let snapshotSerial = 0;
   let polling = false;
   let disposed = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let sessionTimer: ReturnType<typeof setTimeout> | undefined;
 
   const device = computed(() =>
     devices.value.find((d) => d.id === selected.value),
@@ -56,11 +58,43 @@ export function useWorkspace(reportError: (error: unknown) => void) {
   }
   async function refresh() {
     const serial = ++refreshSerial;
+    const sessionRequest = ++sessionSerial;
     const [ds, ss] = await Promise.all([api.devices(), api.sessions()]);
     if (disposed || serial !== refreshSerial) return;
     devices.value = ds;
-    sessions.value = ss;
+    if (sessionRequest === sessionSerial) acceptSessions(ss);
   }
+  function acceptSessions(next: SessionInfo[]) {
+    for (const previous of sessions.value) {
+      if (
+        previous.connected &&
+        !next.some(
+          (item) => item.deviceId === previous.deviceId && item.connected,
+        )
+      )
+        invalidate(previous.deviceId);
+    }
+    sessions.value = next;
+  }
+  function scheduleSessionPoll() {
+    clearTimeout(sessionTimer);
+    if (!disposed && sessions.value.some((item) => item.connected))
+      sessionTimer = setTimeout(async () => {
+        const serial = ++sessionSerial;
+        try {
+          const next = await api.sessions();
+          if (!disposed && serial === sessionSerial) acceptSessions(next);
+        } catch (error) {
+          if (!disposed) reportError(error);
+        } finally {
+          scheduleSessionPoll();
+        }
+      }, 10000);
+  }
+  watch(
+    () => sessions.value.some((item) => item.connected),
+    scheduleSessionPoll,
+  );
   async function history(id = selected.value) {
     if (!id) return;
     const current = selectionGuard();
@@ -216,6 +250,7 @@ export function useWorkspace(reportError: (error: unknown) => void) {
   onUnmounted(() => {
     disposed = true;
     clearTimeout(timer);
+    clearTimeout(sessionTimer);
   });
 
   return {

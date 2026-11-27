@@ -155,6 +155,7 @@ export interface Plan {
   identity: Identity;
   profileVersion: string;
   epoch: number;
+  sessionId: string;
   kind: string;
   at: string;
   intent: Intent;
@@ -167,6 +168,7 @@ export interface Plan {
   digest: string;
 }
 export interface Job {
+  saveRequested: boolean;
   id: string;
   planId: string;
   deviceId: string;
@@ -181,6 +183,7 @@ export interface Job {
   error: string;
   recovery: string;
   afterSnapshotId: string;
+  evidenceSnapshotIds?: string[];
   events: {
     sequence: number;
     at: string;
@@ -195,6 +198,17 @@ export interface Credentials {
   password: string;
   privateKey: string;
   passphrase: string;
+}
+export interface StorageStats {
+  databaseBytes: number;
+  reclaimableBytes: number;
+  recordBytes: number;
+  records: Record<string, number>;
+}
+export interface MaintenanceResult {
+  before: StorageStats;
+  after: StorageStats;
+  deleted: Record<string, number>;
 }
 export const blankCredentials = (): Credentials => ({
   username: "",

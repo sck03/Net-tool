@@ -14,7 +14,7 @@ import (
 	"unicode"
 )
 
-const Version = "0.2.0-review.23"
+const Version = "0.2.0-review.24"
 
 func ID() string {
 	var b [16]byte
@@ -218,22 +218,23 @@ type Event struct {
 	Effect   string `json:"effect"`
 }
 type Job struct {
-	SaveRequested   bool    `json:"saveRequested"`
-	ID              string  `json:"id"`
-	PlanID          string  `json:"planId"`
-	DeviceID        string  `json:"deviceId"`
-	RequestID       string  `json:"requestId"`
-	Kind            string  `json:"kind"`
-	Status          string  `json:"status"`
-	Applied         string  `json:"applied"`
-	Verified        string  `json:"verified"`
-	Persisted       string  `json:"persisted"`
-	At              string  `json:"at"`
-	FinishedAt      string  `json:"finishedAt"`
-	Error           string  `json:"error"`
-	Recovery        string  `json:"recovery"`
-	AfterSnapshotID string  `json:"afterSnapshotId"`
-	Events          []Event `json:"events"`
+	SaveRequested       bool     `json:"saveRequested"`
+	ID                  string   `json:"id"`
+	PlanID              string   `json:"planId"`
+	DeviceID            string   `json:"deviceId"`
+	RequestID           string   `json:"requestId"`
+	Kind                string   `json:"kind"`
+	Status              string   `json:"status"`
+	Applied             string   `json:"applied"`
+	Verified            string   `json:"verified"`
+	Persisted           string   `json:"persisted"`
+	At                  string   `json:"at"`
+	FinishedAt          string   `json:"finishedAt"`
+	Error               string   `json:"error"`
+	Recovery            string   `json:"recovery"`
+	AfterSnapshotID     string   `json:"afterSnapshotId"`
+	EvidenceSnapshotIDs []string `json:"evidenceSnapshotIds,omitempty"`
+	Events              []Event  `json:"events"`
 }
 
 func (j *Job) Event(stage string, step int, message, effect string) {

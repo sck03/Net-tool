@@ -28,7 +28,7 @@ type discoveredFixture struct {
 func (f discoveredFixture) Open(ctx context.Context, d domain.Device, e domain.Endpoint, c domain.Credentials) (ports.Session, error) {
 	d.Platform = f.platform
 	e.Kind = "sim"
-	return f.connector.Open(ctx, d, e, c)
+	return f.connector.Open(ctx, d, e, domain.Credentials{})
 }
 
 func TestAutomaticDiscoverySelectsDriverAndPersistsFullVersion(t *testing.T) {
@@ -56,7 +56,7 @@ func TestAutomaticDiscoverySelectsDriverAndPersistsFullVersion(t *testing.T) {
 			if queries, err := s.ReadCommands(d.ID); err != nil || len(queries) != 0 {
 				t.Fatal("undetected platform inherited queries", queries, err)
 			}
-			snap, err := s.Connect(context.Background(), d.ID, d.Endpoints[0].ID, domain.Credentials{})
+			snap, err := s.Connect(context.Background(), d.ID, d.Endpoints[0].ID, domain.Credentials{Username: "fixture", Password: "fixture-password"})
 			if err != nil || snap.Identity.OS != family.ID || snap.Identity.Software == "" {
 				t.Fatalf("discovery: %+v %v", snap.Identity, err)
 			}
@@ -93,7 +93,7 @@ func TestManualFamilyMismatchStopsCollection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Connect(context.Background(), d.ID, d.Endpoints[0].ID, domain.Credentials{}); err == nil {
+	if _, err := s.Connect(context.Background(), d.ID, d.Endpoints[0].ID, domain.Credentials{Username: "fixture", Password: "fixture-password"}); err == nil {
 		t.Fatal("manual selection bypassed actual version")
 	}
 	infos, err := s.Sessions()

@@ -12,6 +12,8 @@ import Icon from "./shared/Icon.vue";
 import DeviceDialog from "./features/inventory/DeviceDialog.vue";
 import ConnectDialog from "./features/inventory/ConnectDialog.vue";
 import Resources from "./features/config/Resources.vue";
+import ConfigText from "./features/config/ConfigText.vue";
+import OverviewPanel from "./features/workspace/OverviewPanel.vue";
 import PlanDrawer from "./features/plans/PlanDrawer.vue";
 import BootstrapPanel from "./features/bootstrap/BootstrapPanel.vue";
 import HistoryPanel from "./features/history/HistoryPanel.vue";
@@ -129,8 +131,6 @@ async function terminalClosed() {
   await refresh();
   message.value = "手工终端已关闭；请重新连接并采集配置。";
 }
-const sysname = ref("");
-const configSource = ref("running");
 const fault = ref("");
 const info = ref({
   version: "读取中…",
@@ -168,25 +168,21 @@ const tabs = [
   { id: "terminal", label: "设备查询", icon: "terminal" },
   { id: "manual", label: "手工终端", icon: "terminal" },
 ];
-const raw = computed(() =>
-  !snapshot.value
-    ? ""
-    : configSource.value === "running"
-      ? snapshot.value.raw
-      : configSource.value === "main"
-        ? snapshot.value.main.raw
-        : snapshot.value.backup.raw,
-);
-const date = (v?: string) =>
-  v ? new Date(v).toLocaleString("zh-CN", { hour12: false }) : "尚未采集";
 async function action<T>(fn: () => Promise<T>) {
   const current = selectionGuard();
   busy.value = true;
   error.value = "";
+  message.value = "";
   try {
     return await fn();
   } catch (e) {
     if (current()) error.value = errorText(e);
+    // Fatal command/collection failures may have closed the transport.
+    try {
+      await refresh();
+    } catch {
+      /* Preserve the original operation error. */
+    }
   } finally {
     busy.value = false;
   }
@@ -201,12 +197,6 @@ async function select(id: string) {
   message.value = "";
   await selectDevice(id);
 }
-watch(
-  () => snapshot.value?.id,
-  () => {
-    sysname.value = snapshot.value?.state.sysname || "";
-  },
-);
 async function seed() {
   const current = selectionGuard();
   await action(async () => {
@@ -678,143 +668,16 @@ onMounted(async () => {
                 snapshot.problems.join("；")
               }}。在问题解决前不能生成写入计划。
             </div>
-            <template v-if="tab === 'overview'"
-              ><div class="metrics">
-                <div>
-                  <span>设备系统</span
-                  ><strong>{{ platformLabel(snapshot.identity.os) }}</strong
-                  ><small>{{ snapshot.identity.model || "型号未识别" }}</small>
-                </div>
-                <div>
-                  <span>接口与 VLAN</span
-                  ><strong v-if="readOnly">尚未解析</strong
-                  ><strong v-else
-                    >{{ Object.keys(snapshot.state.interfaces).length
-                    }}<small>接口</small><i>/</i
-                    >{{ Object.keys(snapshot.state.vlans).length
-                    }}<small>VLAN</small></strong
-                  ><small>{{
-                    readOnly ? "请查阅配置原文和设备查询" : "来自实际采集内容"
-                  }}</small>
-                </div>
-                <div>
-                  <span>配置采集</span
-                  ><strong
-                    :class="snapshot.complete ? 'teal-text' : 'danger-text'"
-                    >{{ snapshot.complete ? "完整" : "不完整" }}</strong
-                  ><small>{{ date(snapshot.at) }}</small>
-                </div>
-                <div>
-                  <span>启动配置</span
-                  ><strong>{{
-                    snapshot.main.status === "complete"
-                      ? "主配置可读"
-                      : snapshot.main.status === "absent"
-                        ? "无主配置"
-                        : "状态未知"
-                  }}</strong
-                  ><small>{{ snapshot.main.path || "尚未指定启动文件" }}</small>
-                </div>
-              </div>
-              <div class="overview-grid">
-                <section class="card">
-                  <div class="card-heading">
-                    <div>
-                      <h3>设备概况</h3>
-                      <p>身份依据和备份状态</p>
-                    </div>
-                    <span class="badge">{{
-                      snapshot.identity.mode === "standalone"
-                        ? "独立运行"
-                        : snapshot.identity.mode
-                    }}</span>
-                  </div>
-                  <div class="key-value">
-                    <span>系统名称</span
-                    ><strong>{{ snapshot.state.sysname }}</strong
-                    ><span>序列号</span
-                    ><code>{{ snapshot.identity.serial || "未识别" }}</code
-                    ><span>完整软件版本</span
-                    ><code class="wrap">{{
-                      snapshot.identity.software || "未识别"
-                    }}</code
-                    ><span>主启动配置</span
-                    ><strong>{{
-                      snapshot.main.path || snapshot.main.status
-                    }}</strong
-                    ><span>备用启动配置</span
-                    ><strong>{{
-                      snapshot.backup.path || snapshot.backup.status
-                    }}</strong
-                    ><span>备份范围</span
-                    ><strong>配置文本 · 不包含不可导出密钥/证书</strong>
-                  </div>
-                  <div class="card-bottom">
-                    <Icon name="shield" :size="17" /><span
-                      >原始配置已加密保存，界面显示脱敏副本。</span
-                    ><button class="text-button" @click="tab = 'config'">
-                      查看配置 <Icon name="arrow" :size="14" />
-                    </button>
-                  </div>
-                </section>
-                <section v-if="!readOnly" class="card editor-card">
-                  <div class="card-heading">
-                    <div>
-                      <h3>快速变更</h3>
-                      <p>先预览，再执行</p>
-                    </div>
-                    <Icon name="edit" />
-                  </div>
-                  <form @submit.prevent="preview({ sysname })">
-                    <label
-                      >系统名称<input
-                        v-model="sysname"
-                        placeholder="输入新的系统名称" /></label
-                    ><button
-                      class="primary full-width"
-                      :disabled="editingDisabled"
-                    >
-                      生成变更计划 <Icon name="arrow" :size="16" />
-                    </button>
-                  </form>
-                  <div class="quick-links">
-                    <button @click="tab = 'ports'">
-                      <Icon name="box" /><span>配置接口与端口</span
-                      ><Icon name="chevron" :size="15" /></button
-                    ><button @click="tab = 'bootstrap'">
-                      <Icon name="reset" /><span>清空与重新开局</span
-                      ><Icon name="chevron" :size="15" /></button
-                    ><button :disabled="editingDisabled" @click="preview({})">
-                      <Icon name="file" /><span>审阅并保存当前配置</span
-                      ><Icon name="chevron" :size="15" />
-                    </button>
-                  </div>
-                </section>
-              </div>
-              <section class="card capabilities">
-                <div class="card-heading">
-                  <div>
-                    <h3>能力与验证状态</h3>
-                    <p>按操作区分实现、模拟验证和实机认证</p>
-                  </div>
-                  <span class="badge neutral">实机认证 0</span>
-                </div>
-                <div class="capability-grid">
-                  <div v-for="c in session?.capabilities" :key="c.id">
-                    <Icon
-                      :name="c.enabled ? 'check' : 'shield'"
-                      :size="16"
-                    /><code>{{ c.id }}</code
-                    ><span>{{
-                      c.status === "simulation_verified"
-                        ? "模拟可用"
-                        : c.enabled
-                          ? "只读"
-                          : "待认证"
-                    }}</span>
-                  </div>
-                </div>
-              </section>
+            <template v-if="tab === 'overview'">
+              <OverviewPanel
+                :snapshot="snapshot"
+                :platform-name="platformLabel(snapshot.identity.os)"
+                :read-only="readOnly"
+                :editing-disabled="editingDisabled"
+                :capabilities="session?.capabilities || []"
+                @plan="preview"
+                @tab="tab = $event"
+              />
               <section v-if="simulation && !readOnly" class="simulation-tools">
                 <div>
                   <strong>故障演练</strong
@@ -854,25 +717,7 @@ onMounted(async () => {
               :busy="editingDisabled"
               @plan="preview"
             />
-            <section v-else-if="tab === 'config'" class="card">
-              <div class="card-heading">
-                <div>
-                  <h3>配置原文</h3>
-                  <p>
-                    {{ date(snapshot.at) }} · {{ snapshot.id.slice(0, 12) }} ·
-                    脱敏显示
-                  </p>
-                </div>
-                <select v-model="configSource" aria-label="配置来源">
-                  <option value="running">运行配置</option>
-                  <option value="main">主启动配置</option>
-                  <option value="backup">备用启动配置</option>
-                </select>
-              </div>
-              <pre class="config-output">{{
-                raw || "不存在可读配置；请查看对应启动文件的采集状态。"
-              }}</pre>
-            </section>
+            <ConfigText v-else-if="tab === 'config'" :snapshot="snapshot" />
             <BootstrapPanel
               v-else-if="tab === 'bootstrap'"
               :snapshot="snapshot"

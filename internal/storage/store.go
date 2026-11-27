@@ -99,6 +99,11 @@ func New(directory string, key []byte) (*Store, error) {
 	return s, nil
 }
 func (s *Store) encrypt(kind, id string, b []byte) ([]byte, error) {
+	var err error
+	b, err = packRecord(b)
+	if err != nil {
+		return nil, err
+	}
 	n := make([]byte, s.aead.NonceSize())
 	if _, err := rand.Read(n); err != nil {
 		return nil, err
@@ -114,7 +119,7 @@ func (s *Store) decrypt(kind, id string, b []byte) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("数据密钥不匹配或记录损坏")
 	}
-	return p, nil
+	return unpackRecord(p, maxRecord)
 }
 func (s *Store) Put(kind, id string, value any) error {
 	b, err := json.Marshal(value)

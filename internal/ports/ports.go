@@ -22,6 +22,15 @@ type Connector interface {
 	Open(context.Context, domain.Device, domain.Endpoint, domain.Credentials) (Session, error)
 }
 
+// Transport failure closes a session; command rejection at a valid prompt does not.
+type SessionState interface{ Closed() bool }
+type DeviceForgetter interface{ Forget(string) }
+
+// Commits the endpoint reference and its encrypted secret together.
+type CredentialRepository interface {
+	SaveDeviceCredentials(domain.Device, string, domain.Credentials) error
+}
+
 type PlatformDetector interface {
 	Detect(context.Context, Session) (string, error)
 }
@@ -76,4 +85,9 @@ type Repository interface {
 type Secrets interface {
 	Put(string, domain.Credentials) error
 	Get(string) (domain.Credentials, error)
+}
+
+type MaintenanceRepository interface {
+	StorageStats() (domain.StorageStats, error)
+	Maintain(context.Context, []string, []string) (domain.MaintenanceResult, error)
 }

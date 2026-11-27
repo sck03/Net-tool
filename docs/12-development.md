@@ -1,6 +1,6 @@
 # 开发、构建与扩展
 
-版本：0.2.0-review.23。工具链 Go 1.27.3 / Node 24.18.0 / npm 11.16.0 / Python 3.13.3。运行发行 EXE 不需要开发工具。架构和前端维护要求见 [项目维护规范](35-project-maintenance.md)。
+版本：0.2.0-review.24。工具链 Go 1.27.3 / Node 24.18.0 / npm 11.16.0 / Python 3.13.3。运行发行 EXE 不需要开发工具。架构和前端维护要求见 [项目维护规范](35-project-maintenance.md)。
 
 ## 构建和检查
 
@@ -14,7 +14,7 @@
 ./scripts/build.ps1 -OutputDirectory build/review9 -Package
 ```
 
-脚本使用 PATH 中的 Go，本工作区还可使用经官方摘要校验的 `work/toolchain/go` 引导 go.mod 中的工具链自动选择。源码和便携包不携带工具链。构建依次执行 npm ci、Prettier、类型检查、前端构建、模块校验、Go 测试/vet、架构/文档检查、Wails CLI 打包，最后生成 ZIP、SBOM 与校验和。CLI 版本从 go.mod 中的 Wails SDK 读取，CI 的 Go 版本同样读取 go.mod，升级只改依赖清单。
+脚本优先使用 PATH 中的 Go，也可通过参数指定；本机可复用 go.mod 指定的共享 toolchain 缓存，不再复制到工作区。源码和便携包不携带工具链。构建依次执行 npm ci、Prettier、类型检查、前端构建、模块校验、选定范围的 Go 测试/vet、架构/文档检查、Wails CLI 打包，最后生成 ZIP、SBOM 与校验和。CLI 版本从 go.mod 中的 Wails SDK 读取，CI 的 Go 版本同样读取 go.mod，升级只改依赖清单。
 
 便携 ZIP 仅保留程序、许可证/SBOM 与独立用户指南；完整审阅材料仍在源码 ZIP。用户指南由 docs/13-user-guide.md 派生，移除未打包材料的本地链接。打包检查 CRC 与逐项 SHA-256，不将历史截图和日志重复装入运行包。
 
@@ -84,7 +84,7 @@ Repository.Records 是有界驻留的读取迭代器；消费循环中不要再�
 
 ## 数据与恢复
 
-当前 `user_version=4`，只打开当前库或初始化真正空的新目录；无旧库迁移。records.revision 持久递增，History 按设备/类型/序号分页，快照列表直接解密摘要。Put/Import 从正文派生索引和摘要，Claim 直接写入已知设备 ID，不能另建绕过投影的写路径。Jobs/Snapshots 的桥接调用均需传入 id、cursor（首页为空字符串），返回 items/next。NWBK2 按旧到新恢复并重建投影；完成任务不改写，中断任务标记未知，冲突整体回滚。见 storage/history_test.go、records_test.go、backup_regression_test.go。
+当前 `user_version=5`，支持上一版 v4 无损布局升级；更早版本和非空无版本库仍拒绝。records.revision 持久递增，History 按设备/类型/序号分页，快照列表直接解密摘要。Put/Import 从正文派生索引和摘要，Claim 直接写入已知设备 ID，不能另建绕过投影的写路径。Jobs/Snapshots 的桥接调用均需传入 id、cursor（首页为空字符串），返回 items/next。NWBK3 逐记录压缩认证并按旧到新恢复并重建投影；完成任务不改写，中断任务标记未知，冲突整体回滚。见 storage/history_test.go、records_test.go、backup_regression_test.go。
 
 备份基准：`go test ./internal/storage -run '^$' -bench BenchmarkBackupExport -benchmem -benchtime=3x -count=3`。100 条各 64 KiB，包含加密存储读取和 Argon2id，不含建库。固定查询仅使用 RunQuery / api.runQuery，旧 Terminal 接口已移除；手工 Open/Read/WriteTerminal 契约独立。
 
@@ -107,3 +107,9 @@ review.17 采集基准：`go test ./internal/adapters/comware -run '^$' -bench '
 review.18 脱敏基准：`go test ./internal/bridge -run '^$' -bench BenchmarkRedactSharedConfiguration -benchmem -count=3`；约 232 KB running/main/backup 相同配置。等价策略模糊测试：`go test ./internal/session/cli -run '^$' -fuzz FuzzRedactMatchesLinePolicy -fuzztime=10s`。基线失效覆盖应用故障回归及 `frontend/tests/baseline.spec.ts` 刷新后恢复流程。
 
 review.19 终端基准：`go test ./internal/session/terminal -run '^$' -bench BenchmarkBufferedOutput -benchmem -count=3`，分别覆盖 32 KiB 和 1 MiB 积压，每轮确认/补入一页。TypeScript 7.0.2 与当前 vue-tsc 缺少 lib/tsc 导出而构建失败，锁定 6.0.3；Wails 3.1 已稳定但本轮未迁移桌面 API，详见 [技术评估](31-runtime-terminal-review.md)。
+
+## 定向验证与共享工具链
+
+`./scripts/build.ps1 -Package -Validation Targeted` 运行 application/storage/audit/cli/bridge 与架构回归和 vet，再检查文档/目录并构建。默认 Full 保留完整 Go 检查；Playwright 按变更选择文件。`-GoBinary` 可指定 Go，否则优先 PATH，再使用 go.mod 指定的共享 toolchain 缓存；构建不依赖 work/toolchain 副本，本机目录清理限制见 [验证记录](review.24-checks.md)。
+
+bridge/contract_test.go 对照前端方法/参数及 Plan、Job、Snapshot DTO；TypeScript 在调用点推断参数和结果。新增 API 同步修改 contract.ts、桥接和 review 允许表。

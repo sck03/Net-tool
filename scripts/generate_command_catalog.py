@@ -1,14 +1,14 @@
 """Generate/check review documentation from runtime queries and model candidates."""
 import argparse
 import json
-import shutil
 import subprocess
 from pathlib import Path
+from toolchain import find_go
 
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
 parser.add_argument('--check', action='store_true')
-parser.add_argument('--go', default=shutil.which('go') or str(root/'work/toolchain/go/bin/go.exe'))
+parser.add_argument('--go', default=find_go(root))
 args = parser.parse_args()
 result = subprocess.run([args.go, 'run', './cmd/catalog'], cwd=root, check=True, capture_output=True)
 families = json.loads(result.stdout)

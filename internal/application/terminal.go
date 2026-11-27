@@ -40,21 +40,9 @@ func (s *Service) OpenTerminal(ctx context.Context, id, endpointID string, crede
 	if err != nil {
 		return domain.TerminalInfo{}, err
 	}
-	var endpoint domain.Endpoint
-	for _, e := range d.Endpoints {
-		if e.ID == endpointID {
-			endpoint = e
-			break
-		}
-	}
-	if endpoint.ID == "" {
-		return domain.TerminalInfo{}, fmt.Errorf("端点不存在")
-	}
-	if endpoint.CredentialRef != "" && credentials.Username == "" {
-		credentials, err = s.secrets.Get(endpoint.CredentialRef)
-		if err != nil {
-			return domain.TerminalInfo{}, err
-		}
+	endpoint, credentials, err := s.resolveConnection(d, endpointID, credentials)
+	if err != nil {
+		return domain.TerminalInfo{}, err
 	}
 	// Taking over is an explicit user action. Never share a stream/read loop.
 	s.mu.Lock()

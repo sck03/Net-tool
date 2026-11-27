@@ -48,6 +48,7 @@ func New(stream io.ReadWriteCloser) *Session {
 }
 func (s *Session) read() {
 	defer close(s.chunks)
+	defer s.Close()
 	buffer := make([]byte, 4096)
 	for {
 		n, e := s.stream.Read(buffer)
@@ -82,6 +83,14 @@ func (s *Session) Close() error {
 func (s *Session) Sync(ctx context.Context) error {
 	_, err := s.Execute(ctx, domain.Step{Command: "", Purpose: "同步提示符"})
 	return err
+}
+func (s *Session) Closed() bool {
+	select {
+	case <-s.done:
+		return true
+	default:
+		return false
+	}
 }
 func (s *Session) Execute(parent context.Context, step domain.Step) (string, error) {
 	s.mu.Lock()

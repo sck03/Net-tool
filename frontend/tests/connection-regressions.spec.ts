@@ -1,0 +1,238 @@
+import { expect, test, type Page } from "@playwright/test";
+import { barrier, createDevice, endpoint } from "./helpers";
+
+test("failed collection refreshes the closed connection and storage maintenance reports its result", async ({
+  page,
+}) => {
+  const device = await createDevice(page, "UI-CLOSED-REGRESSION-" + Date.now());
+  await page.route("**/api/Collect", async (route) => {
+    await page.route("**/api/Sessions", (sessions) =>
+      sessions.fulfill({
+        json: {
+          result: [
+            {
+              deviceId: device.id,
+              connected: false,
+              endpointId: "",
+              latestSnapshotId: "",
+              capabilities: [],
+            },
+          ],
+        },
+      }),
+    );
+    await route.fulfill({ json: { error: "连接已断开" } });
+  });
+  await page.getByRole("button", { name: "读取配置", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "连接设备", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "生成变更计划", exact: true }),
+  ).toBeDisabled();
+  await page.getByRole("button", { name: "数据与帮助", exact: true }).click();
+  await page
+    .getByRole("button", { name: "整理过期数据并回收空间", exact: true })
+    .click();
+  await expect(
+    page.locator(".settings-layout").getByRole("status"),
+  ).toContainText("数据库页占用");
+});
+
+async function sshFixture(page: Page) {
+  const device = {
+    id: "ssh-regression",
+    name: "SSH Regression",
+    group: "UI",
+    platform: "comware5",
+    endpoints: [
+      {
+        ...endpoint,
+        id: "ssh-endpoint",
+        kind: "ssh",
+        host: "192.0.2.10",
+        fingerprint: "SHA256:fixture",
+        credentialRef: "saved-reference",
+      },
+    ],
+    protectedInterfaces: [],
+    createdAt: "",
+  };
+  await page.route("**/api/Devices", (route) =>
+    route.fulfill({ json: { result: [device] } }),
+  );
+  await page.route("**/api/Sessions", (route) =>
+    route.fulfill({ json: { result: [] } }),
+  );
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "进入真实设备环境", exact: true })
+    .click();
+  await page.getByRole("button", { name: /^SSH Regression UI/ }).click();
+  return device;
+}
+
+test("saved credentials stay intact and authentication payload contains only the selected method", async ({
+  page,
+}) => {
+  const device = await sshFixture(page);
+  const updates: unknown[][] = [];
+  const connections: {
+    username: string;
+    password: string;
+    privateKey: string;
+    passphrase: string;
+  }[] = [];
+  let secretCalls = 0;
+  await page.route("**/api/StoreCredentials", async (route) => {
+    secretCalls++;
+    await route.fulfill({
+      json: { error: "Unexpected standalone secret write" },
+    });
+  });
+  await page.route("**/api/SaveConnection", async (route) => {
+    updates.push(route.request().postDataJSON());
+    await route.fulfill({ json: { result: device } });
+  });
+  await page.route("**/api/Connect", async (route) => {
+    connections.push(route.request().postDataJSON()[2]);
+    await route.fulfill({ json: { error: "UI fixture: connection stopped" } });
+  });
+  await page.getByRole("button", { name: "连接设备", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  const save = dialog.getByLabel("使用当前 Windows 用户加密保存凭据");
+  await expect(save).toBeDisabled();
+  await dialog.getByRole("button", { name: "连接并读取", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toContainText("connection stopped");
+  expect(updates[0]![4]).toBeNull();
+  expect(connections[0]).toEqual({
+    username: "",
+    password: "",
+    privateKey: "",
+    passphrase: "",
+  });
+  await dialog.getByLabel("用户名", { exact: true }).fill("operator");
+  await dialog.getByLabel("认证方式").selectOption("key");
+  await dialog
+    .getByLabel("私钥内容", { exact: true })
+    .fill("fixture-key-that-must-be-cleared");
+  await dialog
+    .getByLabel("私钥口令", { exact: true })
+    .fill("fixture-passphrase");
+  await dialog.getByLabel("认证方式").selectOption("password");
+  await dialog.getByLabel("密码", { exact: true }).fill("fixture-password");
+  await save.check();
+  await dialog.getByRole("button", { name: "连接并读取", exact: true }).click();
+  await expect.poll(() => connections.length).toBe(2);
+  expect(connections[1]).toEqual({
+    username: "operator",
+    password: "fixture-password",
+    privateKey: "",
+    passphrase: "",
+  });
+  expect(updates[1]![4]).toEqual(connections[1]);
+  expect(secretCalls).toBe(0);
+});
+
+test("bootstrap submission freezes a coherent draft during credential storage", async ({
+  page,
+}) => {
+  await createDevice(page, "UI-BOOTSTRAP-REGRESSION-" + Date.now(), "comware7");
+  await page.getByRole("tab", { name: "重新开局", exact: true }).click();
+  await page.getByLabel("管理接口").selectOption("GigabitEthernet0/1");
+  await page
+    .getByLabel("管理 IPv4 / 前缀", { exact: true })
+    .fill("192.0.2.25/24");
+  await page.getByLabel("新 SSH 用户名", { exact: true }).fill("operator");
+  await page
+    .getByLabel("新密码", { exact: true })
+    .fill("Fixture-password-2026");
+  const entered = barrier();
+  const release = barrier();
+  await page.route("**/api/StoreCredentials", async (route) => {
+    entered.release();
+    await release.promise;
+    await route.continue();
+  });
+  const plan = page.waitForRequest("**/api/CreatePlan");
+  await page
+    .getByRole("button", { name: "预览新开局计划", exact: true })
+    .click();
+  await entered.promise;
+  await expect(
+    page.getByLabel("管理 IPv4 / 前缀", { exact: true }),
+  ).toBeDisabled();
+  await expect(
+    page.getByLabel("新 SSH 用户名", { exact: true }),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "生成清空与重启计划", exact: true }),
+  ).toBeDisabled();
+  release.release();
+  const intent = (await plan).postDataJSON()[2];
+  expect(intent.interfaces[0].ipv4).toBe("192.0.2.25/24");
+  expect(intent.ssh.managementHost).toBe("192.0.2.25");
+  expect(intent.ssh.username).toBe("operator");
+});
+
+test("read-only startup output and implementation status are visible", async ({
+  page,
+}) => {
+  await createDevice(page, "UI-STARTUP-REGRESSION-" + Date.now(), "rgos12");
+  await expect(page.locator(".capability-grid")).toContainText("尚未实现");
+  await expect(page.locator(".capability-grid")).toContainText(
+    "未实现保存与读回验证",
+  );
+  await page.getByRole("tab", { name: "配置原文", exact: true }).click();
+  await page.getByLabel("配置来源").selectOption("startup");
+  await expect(page.locator(".config-output")).not.toContainText(
+    "未取得此来源",
+  );
+  await expect(page.locator(".config-output")).not.toBeEmpty();
+  await page.getByRole("button", { name: "断开", exact: true }).click();
+  await page.getByRole("button", { name: "编辑设备", exact: true }).click();
+  await expect(page.getByRole("dialog").getByLabel("设备系统")).toBeDisabled();
+});
+
+test("serial detection offers all ports and preserves explicit selection", async ({
+  page,
+}) => {
+  const device = await sshFixture(page);
+  await page.route("**/api/SerialPorts", (route) =>
+    route.fulfill({
+      json: {
+        result: [
+          {
+            name: "COM3",
+            usb: true,
+            vid: "1111",
+            pid: "2222",
+            serialNumber: "fixture-A",
+          },
+          {
+            name: "COM9",
+            usb: true,
+            vid: "3333",
+            pid: "4444",
+            serialNumber: "fixture-B",
+          },
+        ],
+      },
+    }),
+  );
+  const saved: (typeof device)[] = [];
+  await page.route("**/api/SaveDevice", async (route) => {
+    saved.push(route.request().postDataJSON()[0]);
+    await route.fulfill({ json: { result: saved[0] } });
+  });
+  await page.getByRole("button", { name: "编辑设备", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("连接方式").selectOption("serial");
+  await dialog.getByRole("button", { name: "检测", exact: true }).click();
+  const choices = dialog.getByLabel("检测到的串口");
+  await expect(choices).toContainText("3333:4444 · fixture-B");
+  await choices.selectOption("COM9");
+  await dialog.getByRole("button", { name: "保存档案", exact: true }).click();
+  await expect.poll(() => saved.length).toBe(1);
+  expect(saved[0]!.endpoints[0]!.serialPort).toBe("COM9");
+});

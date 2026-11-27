@@ -37,7 +37,7 @@ func (s *Service) runReset(ctx context.Context, l *live, reset ports.ResetDriver
 			return
 		}
 	}
-	cleared, err := s.collect(ctx, d, l)
+	cleared, err := s.collectJobSnapshot(ctx, d, l, j)
 	if err != nil {
 		s.finish(j, "recovery_required", err)
 		return
@@ -64,7 +64,7 @@ func (s *Service) runReset(ctx context.Context, l *live, reset ports.ResetDriver
 		s.finish(j, "storage_failed", err)
 		return
 	}
-	after, err := s.collect(ctx, d, l)
+	after, err := s.collectJobSnapshot(ctx, d, l, j)
 	if err != nil {
 		s.finish(j, "recovery_required", err)
 		return

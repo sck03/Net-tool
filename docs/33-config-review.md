@@ -12,7 +12,7 @@ NAT 检查识别接口下单个 inside IPv4 目标，提示同一目标在多接
 
 ## 实现边界
 
-- 检查器位于 `internal/adapters/commands/audit.go`，由 Bridge 暴露纯计算方法；不连接设备、不保存输入、不编译或执行写命令。
+- 检查器位于 `internal/audit/`（types/parser/rules/review），由 Bridge 暴露纯计算方法；不连接设备、不保存输入、不编译或执行写命令。候选地址全局构建一次，解析/比较检查取消；Bridge 设置 10 秒预算。
 - frontend 负责导入、选择分支、结果呈现和导出；审阅服务器提供同一方法，仍受回环地址、Host/Origin 和访问令牌约束。
 - 浏览器审阅接口为该方法单独设置 JSON 传输上限，后端另验证解码后的配置和资源上限；最多返回 512 项发现和截断/范围说明。
 - 型号专属聚合规则只对明确的 S5120-28C-EI + Comware5 启用。V5 `dhcp-snooping trust` 是合法候选，不能误报成 V7。

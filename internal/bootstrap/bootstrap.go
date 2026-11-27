@@ -24,6 +24,12 @@ type Connector struct {
 	Review bool
 }
 
+func (c Connector) Forget(id string) {
+	if cache, ok := c.Sim.(ports.DeviceForgetter); ok {
+		cache.Forget(id)
+	}
+}
+
 func (c Connector) Open(ctx context.Context, d domain.Device, e domain.Endpoint, cred domain.Credentials) (ports.Session, error) {
 	if e.Kind == "sim" {
 		return c.Sim.Open(ctx, d, e, cred)

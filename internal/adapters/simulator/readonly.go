@@ -23,6 +23,7 @@ func (s *readonlySession) Close() error {
 	s.closed = true
 	return nil
 }
+func (s *readonlySession) Closed() bool { s.mu.Lock(); defer s.mu.Unlock(); return s.closed }
 func (s *readonlySession) Execute(ctx context.Context, step domain.Step) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -2,11 +2,11 @@
 
 本地优先的 Windows 网络工程师工具，通过 Console 串口或 SSH 读取设备。Comware 5/7 提供配置规划与模拟闭环；新增华为 VRP 5/8、锐捷 RGOS 11/12 只读试验适配。
 
-**当前版本：0.2.0-review.23，可构建的桌面审阅版。** 已实现应用程序、加密存储、连接层、Comware 资源规划、普通变更、清空重开局、模拟设备、界面与自动化测试。**真实设备认证组合仍为 0**：MSR3610-X1-DP、S5120-28C-EI 的完整固件与现场测试尚缺，真实设备自动写入、保存和清空保持关闭。模拟器可完整演练这些操作。
+**当前版本：0.2.0-review.24，可构建的桌面审阅版。** 已实现应用程序、加密存储、连接层、Comware 资源规划、普通变更、清空重开局、模拟设备、界面与自动化测试。**真实设备认证组合仍为 0**：MSR3610-X1-DP、S5120-28C-EI 的完整固件与现场测试尚缺，真实设备自动写入、保存和清空保持关闭。模拟器可完整演练这些操作。
 
 ## 运行与审阅
 
-双击根目录 `Build-Portable.cmd`，或执行 `./scripts/build-portable.ps1`，即可验证、编译并生成 Windows x64 绿色便携版（构建机器需要下述工具链）。输出 `build/release/NetWorkbench-0.2.0-review.23-windows-amd64-portable.zip`；同时保留含完整源码的审阅 ZIP。
+双击根目录 `Build-Portable.cmd`，或执行 `./scripts/build-portable.ps1`，即可验证、编译并生成 Windows x64 绿色便携版（构建机器需要下述工具链）。输出 `build/release/NetWorkbench-0.2.0-review.24-windows-amd64-portable.zip`；同时保留含完整源码的审阅 ZIP。
 
 解压便携 ZIP 到可写目录，双击 `NetWorkbench.exe`。随包 `portable.txt` 将数据和浏览器缓存定位到 EXE 旁的 `data/`；无需安装本程序或管理员权限。目标电脑需要 Microsoft Edge WebView2 Runtime，不需要 Go、Node、Python；本包不捆绑或自动安装运行时。跨电脑/用户迁移使用加密备份导出导入。
 
@@ -21,11 +21,11 @@
 
 真实设备默认“自动识别”：连接后读取版本，识别 Comware 5/7、VRP 5/8 或 RGOS 11/12，保存并显示版本信息。仍保留手动指定分支，实际版本不匹配时停止采集；未知版本不套用相近模板。模拟设备需指定场景分支。华为/锐捷的自动化仅采集原文、运行固定查询，尚无结构化修改/保存/清空；六分支均可独立使用手工终端。
 
-review.22 增加按端点启用的旧设备 SSH 兼容选项，指纹探测和连接使用同一配置，仍强制核对主机指纹；通用“配置检查”继续支持多台 Comware 5/7 的 IPv4/DHCP/路由和 NAT 回程风险检查，不绑定单位业务。六系统现有 542 项命令参考。SQLite v4 / NWBK2 策略继续有效，见 [SSH 兼容说明](docs/34-ssh-legacy-compatibility.md)与[配置检查](docs/33-config-review.md)。
+review.22 增加按端点启用的旧设备 SSH 兼容选项，指纹探测和连接使用同一配置，仍强制核对主机指纹；通用“配置检查”继续支持多台 Comware 5/7 的 IPv4/DHCP/路由和 NAT 回程风险检查，不绑定单位业务。六系统现有 542 项命令参考。当前存储与备份已更新为 SQLite v5 / NWBK3，见 [SSH 兼容说明](docs/34-ssh-legacy-compatibility.md)与[配置检查](docs/33-config-review.md)。
 
 **已内置基础手工终端。** 在“手工终端 → 打开手工终端”中通过 SSH/Console 直接登录并输入命令，支持控制键、ANSI/VT、搜索、复制及粘贴审阅。采用 xterm.js，参考 Tabby 等开源终端；无需安装 PuTTY。手工会话独占设备，关闭后重新连接并采集。真实手工输入已开放，自动化写入仍独立认证；功能、边界与验收见 [本轮交付](docs/18-manual-terminal.md)。
 
-review.23 统一了两个设备对话框的 SSH 兼容选项，并修复重复探测失败后遗留候选指纹的问题。源码收录、文档检查与发布打包共用文件清单，新增功能继续放在对应功能模块；见 [维护规范](docs/35-project-maintenance.md)和[本轮验证](docs/review.23-checks.md)。
+review.24 修复凭据覆盖、混合认证、表单异步取值、断线租约和模拟场景分支问题；拆分工作台展示与离线审计，增加启动信息原文、完整串口候选和准确的能力状态。数据支持压缩、保留策略、空间整理及 NWBK3 流式备份。见 [重构说明](docs/36-refactor-data-lifecycle.md)、[维护规范](docs/35-project-maintenance.md)和[定向验证](docs/review.24-checks.md)。
 
 ## 开发
 

@@ -31,23 +31,12 @@ func (s *Service) Connect(ctx context.Context, id, endpointID string, c domain.C
 	if driver == nil && !(d.Platform == domain.AutoPlatform && s.detector != nil) {
 		return domain.Snapshot{}, fmt.Errorf("平台未实现")
 	}
-	var endpoint domain.Endpoint
-	for _, e := range d.Endpoints {
-		if e.ID == endpointID {
-			endpoint = e
-		}
-	}
-	if endpoint.ID == "" {
-		return domain.Snapshot{}, fmt.Errorf("端点不存在")
+	endpoint, c, err := s.resolveConnection(d, endpointID, c)
+	if err != nil {
+		return domain.Snapshot{}, err
 	}
 	if _, e := s.liveFor(id); e == nil {
 		return domain.Snapshot{}, fmt.Errorf("设备已有连接，请先断开")
-	}
-	if endpoint.CredentialRef != "" && c.Username == "" {
-		c, err = s.secrets.Get(endpoint.CredentialRef)
-		if err != nil {
-			return domain.Snapshot{}, err
-		}
 	}
 	session, err := s.connector.Open(ctx, d, endpoint, c)
 	if err != nil {
@@ -106,7 +95,7 @@ func (s *Service) Sessions() ([]SessionInfo, error) {
 	out := []SessionInfo{}
 	for _, d := range devices {
 		s.mu.Lock()
-		l := s.live[d.ID]
+		l := s.liveLocked(d.ID)
 		info := SessionInfo{DeviceID: d.ID, Capabilities: []domain.Capability{}}
 		if m := s.manual[d.ID]; m != nil {
 			info.ManualID = m.info.ID

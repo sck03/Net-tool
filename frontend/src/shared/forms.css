@@ -342,3 +342,11 @@ summary {
 .drawer-body .notice {
   margin-top: 22px;
 }
+/* Fieldsets keep all values participating in an async submission consistent. */
+.form-fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: contents;
+}

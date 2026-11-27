@@ -1,8 +1,10 @@
-package commands
+package audit
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"networkworkbench/internal/adapters/commands"
 	"slices"
 	"strings"
 	"testing"
@@ -30,7 +32,7 @@ interface Bridge-Aggregation1
  dhcp-snooping trust
 #`},
 	}, Reserved: []string{"10.40.0.50", "10.40.1.220"}}
-	r, err := ReviewConfigs(input)
+	r, err := ReviewConfigs(context.Background(), input)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +48,7 @@ interface Bridge-Aggregation1
 		}
 	}
 	input.Devices[0].Config += "\ndhcp server forbidden-ip 10.40.1.201 10.40.1.240\n"
-	r, err = ReviewConfigs(input)
+	r, err = ReviewConfigs(context.Background(), input)
 	if err != nil || hasFinding(r, "dhcp-static-overlap") {
 		t.Fatalf("global exclusion: %v %+v", err, r.Findings)
 	}
@@ -64,7 +66,7 @@ quit
 link-aggregation global load-sharing mode source-ip source-mac
 broadcast-suppression 20
 undo info-center enable`}
-	r, e := ReviewConfigs(AuditInput{Devices: []AuditDevice{d}})
+	r, e := ReviewConfigs(context.Background(), AuditInput{Devices: []AuditDevice{d}})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -78,13 +80,13 @@ undo info-center enable`}
 		t.Fatal("raw credential leaked")
 	}
 	d.Platform = "comware7"
-	r, _ = ReviewConfigs(AuditInput{Devices: []AuditDevice{d}})
+	r, _ = ReviewConfigs(context.Background(), AuditInput{Devices: []AuditDevice{d}})
 	if hasFinding(r, "version-syntax") || hasFinding(r, "lag-hash-combination") {
 		t.Fatal("V5 rules leaked to V7")
 	}
 	d.Platform = "comware5"
 	d.Model = "other-model"
-	r, _ = ReviewConfigs(AuditInput{Devices: []AuditDevice{d}})
+	r, _ = ReviewConfigs(context.Background(), AuditInput{Devices: []AuditDevice{d}})
 	if hasFinding(r, "lag-hash-combination") {
 		t.Fatal("S5120 rule applied to unknown hardware")
 	}
@@ -102,27 +104,27 @@ func TestAuditInputLimitsAndMaskChecks(t *testing.T) {
 		{Devices: []AuditDevice{{Name: "x", Platform: "comware5", Config: "text"}}, Reserved: []string{"2001:db8::1"}},
 		{Devices: []AuditDevice{{Name: "x", Platform: "comware5", Config: "text"}, {Name: "x", Platform: "comware7", Config: "text"}}},
 	} {
-		if _, err := ReviewConfigs(in); err == nil {
+		if _, err := ReviewConfigs(context.Background(), in); err == nil {
 			t.Fatal("accepted invalid input")
 		}
 	}
 }
 
 func TestAuditDHCPAndOverlapAreNotTenantSpecific(t *testing.T) {
-	r, e := ReviewConfigs(AuditInput{Devices: []AuditDevice{
+	r, e := ReviewConfigs(context.Background(), AuditInput{Devices: []AuditDevice{
 		{Name: "a", Platform: "comware7", Config: "interface GigabitEthernet 0/0\n ip address 172.22.0.1 23\nquit\n"},
 		{Name: "b", Platform: "comware5", Config: "interface Vlan-interface 4\n ip address 172.22.1.1 24\nquit\n"},
 	}, Reserved: []string{"172.22.1.1", "10.0.0.5"}})
 	if e != nil || !hasFinding(r, "overlapping-masks") || !hasFinding(r, "reserved-in-use") || !hasFinding(r, "reserved-unmapped") {
 		t.Fatalf("%v %+v", e, r)
 	}
-	if slices.Contains(Queries("comware5"), "display pppoe-client session summary") || !slices.Contains(Queries("comware7"), "display pppoe-client session summary") {
+	if slices.Contains(commands.Queries("comware5"), "display pppoe-client session summary") || !slices.Contains(commands.Queries("comware7"), "display pppoe-client session summary") {
 		t.Fatal("PPPoE query branch mismatch")
 	}
 }
 
 func TestAuditNATPublicationAndReturnPaths(t *testing.T) {
-	r, err := ReviewConfigs(AuditInput{Devices: []AuditDevice{
+	r, err := ReviewConfigs(context.Background(), AuditInput{Devices: []AuditDevice{
 		{Name: "edge-a", Platform: "comware7", Config: `interface Dialer1
  nat server protocol tcp global current-interface 443 inside 10.60.0.20 443
 #
@@ -147,7 +149,7 @@ interface Dialer4
 }
 
 func TestAuditSeparateNATTargetsAndUndoDoNotWarnAsShared(t *testing.T) {
-	r, err := ReviewConfigs(AuditInput{Devices: []AuditDevice{
+	r, err := ReviewConfigs(context.Background(), AuditInput{Devices: []AuditDevice{
 		{Name: "one", Platform: "comware7", Config: "interface Dialer1\n nat server protocol tcp global current-interface 443 inside 172.30.0.10 443\nquit\n"},
 		{Name: "two", Platform: "comware7", Config: "interface Dialer2\n nat server protocol tcp global current-interface 443 inside 172.30.0.11 443\n undo nat server protocol tcp global current-interface 8443\nquit\n"},
 	}})
@@ -165,14 +167,14 @@ func TestAuditFindingsAreBounded(t *testing.T) {
 	for _, name := range []string{"a", "b", "c", "d", "e"} {
 		devices = append(devices, AuditDevice{Name: name, Platform: "comware7", Config: config.String()})
 	}
-	r, err := ReviewConfigs(AuditInput{Devices: devices})
+	r, err := ReviewConfigs(context.Background(), AuditInput{Devices: devices})
 	if err != nil || len(r.Findings) > 514 || !hasFinding(r, "findings-truncated") {
 		t.Fatalf("%v: %d", err, len(r.Findings))
 	}
 }
 
 func TestAuditClassRangeDoesNotHideImplicitOrdinaryPool(t *testing.T) {
-	r, err := ReviewConfigs(AuditInput{Devices: []AuditDevice{{Name: "router", Platform: "comware7", Config: "dhcp server ip-pool users\n network 10.44.0.0 mask 255.255.255.0\n class special range 10.44.0.200 10.44.0.220\nquit\n"}}, Reserved: []string{"10.44.0.10"}})
+	r, err := ReviewConfigs(context.Background(), AuditInput{Devices: []AuditDevice{{Name: "router", Platform: "comware7", Config: "dhcp server ip-pool users\n network 10.44.0.0 mask 255.255.255.0\n class special range 10.44.0.200 10.44.0.220\nquit\n"}}, Reserved: []string{"10.44.0.10"}})
 	if err != nil || !hasFinding(r, "dhcp-static-overlap") {
 		t.Fatalf("%v %+v", err, r.Findings)
 	}

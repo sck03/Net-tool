@@ -29,6 +29,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Frontend architecture check failed' }
           go test ./internal/architecture
           if ($LASTEXITCODE -ne 0) { throw 'Go architecture check failed' }
+          go test ./internal/application ./internal/storage ./internal/audit ./internal/session/cli ./internal/bridge
+          if ($LASTEXITCODE -ne 0) { throw 'Core regression checks failed' }
           python scripts/check_docs.py
           if ($LASTEXITCODE -ne 0) { throw 'Documentation check failed' }
       - name: Frontend formatting and build

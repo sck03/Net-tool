@@ -1,98 +1,91 @@
-import type {
-  Device,
-  Credentials,
-  SessionInfo,
-  Snapshot,
-  SnapshotSummary,
-  HistoryPage,
-  Intent,
-  Plan,
-  Job,
-  TerminalInfo,
-  TerminalOutput,
-  CommandReference,
-} from "./types";
+import type { Device, Credentials, Intent } from "./types";
+import type { AuditInput } from "./audit";
+import type { BridgeContract } from "./contract";
 declare global {
   interface Window {
-    go?: {
-      bridge?: {
-        App?: Record<string, (...args: unknown[]) => Promise<unknown>>;
-      };
-    };
+    go?: { bridge?: { App?: Partial<BridgeContract> } };
     runtime?: unknown;
   }
 }
 let token = "";
-async function call<T>(method: string, ...args: unknown[]): Promise<T> {
+async function call<K extends keyof BridgeContract>(
+  method: K,
+  ...args: Parameters<BridgeContract[K]>
+): Promise<Awaited<ReturnType<BridgeContract[K]>>> {
   const binding = window.go?.bridge?.App?.[method];
-  if (binding) return (await binding(...args)) as T;
-  // The browser review server is local, token protected and simulator-only.
-  if (!token) {
-    const r = await fetch("/review-token", { credentials: "same-origin" });
-    if (!r.ok)
-      throw new Error("请启动 NetWorkbench 桌面程序或本地模拟审阅服务");
-    token = await r.text();
+  let result: unknown;
+  if (binding)
+    result = await (binding as (...values: unknown[]) => Promise<unknown>)(
+      ...args,
+    );
+  else {
+    if (!token) {
+      const r = await fetch("/review-token", { credentials: "same-origin" });
+      if (!r.ok)
+        throw new Error("请启动 NetWorkbench 桌面程序或本地模拟审阅服务");
+      token = await r.text();
+    }
+    const r = await fetch("/api/" + method, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Review-Token": token },
+      body: JSON.stringify(args),
+    });
+    const data = await r.json();
+    if (!r.ok || data.error) throw new Error(data.error || "请求失败");
+    result = data.result;
   }
-  const r = await fetch("/api/" + method, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-Review-Token": token },
-    body: JSON.stringify(args),
-  });
-  const data = await r.json();
-  if (!r.ok || data.error) throw new Error(data.error || "请求失败");
-  return data.result as T;
+  return result as Awaited<ReturnType<BridgeContract[K]>>;
 }
 export const api = {
-  reviewConfigs: (input: import("./audit").AuditInput) =>
-    call<import("./audit").AuditReport>("ReviewConfigs", input),
-  platforms: () =>
-    call<{ id: string; label: string; vendor: string; readOnly: boolean }[]>(
-      "Platforms",
-    ),
-  readCommands: (id: string) => call<string[]>("ReadCommands", id),
-  devices: () => call<Device[]>("Devices"),
-  sessions: () => call<SessionInfo[]>("Sessions"),
-  saveDevice: (d: Device) => call<Device>("SaveDevice", d),
-  deleteDevice: (id: string) => call<void>("DeleteDevice", id),
-  connect: (id: string, endpoint: string, c: Credentials) =>
-    call<Snapshot>("Connect", id, endpoint, c),
-  disconnect: (id: string) => call<void>("Disconnect", id),
-  collect: (id: string) => call<Snapshot>("Collect", id),
-  snapshot: (id: string) => call<Snapshot>("Snapshot", id),
-  snapshots: (id: string, cursor = "") =>
-    call<HistoryPage<SnapshotSummary>>("Snapshots", id, cursor),
+  reviewConfigs: (input: AuditInput) => call("ReviewConfigs", input),
+  platforms: () => call("Platforms"),
+  readCommands: (id: string) => call("ReadCommands", id),
+  devices: () => call("Devices"),
+  sessions: () => call("Sessions"),
+  saveDevice: (device: Device) => call("SaveDevice", device),
+  saveConnection: (
+    id: string,
+    endpoint: string,
+    fingerprint: string,
+    legacy: boolean,
+    credential: Credentials | null,
+  ) => call("SaveConnection", id, endpoint, fingerprint, legacy, credential),
+  deleteDevice: (id: string) => call("DeleteDevice", id),
+  connect: (id: string, endpoint: string, credential: Credentials) =>
+    call("Connect", id, endpoint, credential),
+  disconnect: (id: string) => call("Disconnect", id),
+  collect: (id: string) => call("Collect", id),
+  snapshot: (id: string) => call("Snapshot", id),
+  snapshots: (id: string, cursor = "") => call("Snapshots", id, cursor),
   plan: (id: string, snapshot: string, intent: Intent, kind = "change") =>
-    call<Plan>("CreatePlan", id, snapshot, intent, kind),
+    call("CreatePlan", id, snapshot, intent, kind),
   execute: (id: string, digest: string, request: string, save: boolean) =>
-    call<Job>("Execute", id, digest, request, save),
-  jobs: (id: string, cursor = "") => call<HistoryPage<Job>>("Jobs", id, cursor),
-  job: (id: string) => call<Job>("Job", id),
-  cancel: (id: string) => call<void>("Cancel", id),
-  credentials: (c: Credentials) => call<string>("StoreCredentials", c),
-  probe: (host: string, port: number, legacySSH = false) =>
-    call<string>("ProbeWithOptions", host, port, legacySSH),
-  serialPorts: () =>
-    call<{ name: string; vid: string; pid: string; serialNumber: string }[]>(
-      "SerialPorts",
-    ),
-  runQuery: (id: string, q: string) => call<string>("RunQuery", id, q),
-  openTerminal: (id: string, endpoint: string, credentials: Credentials) =>
-    call<TerminalInfo>("OpenTerminal", id, endpoint, credentials, 100, 30),
+    call("Execute", id, digest, request, save),
+  jobs: (id: string, cursor = "") => call("Jobs", id, cursor),
+  job: (id: string) => call("Job", id),
+  cancel: (id: string) => call("Cancel", id),
+  credentials: (credential: Credentials) =>
+    call("StoreCredentials", credential),
+  probe: (host: string, port: number, legacy = false) =>
+    call("ProbeWithOptions", host, port, legacy),
+  serialPorts: () => call("SerialPorts"),
+  runQuery: (id: string, query: string) => call("RunQuery", id, query),
+  openTerminal: (id: string, endpoint: string, credential: Credentials) =>
+    call("OpenTerminal", id, endpoint, credential, 100, 30),
   readTerminal: (id: string, cursor: number) =>
-    call<TerminalOutput>("ReadTerminal", id, cursor),
+    call("ReadTerminal", id, cursor),
   writeTerminal: (id: string, sequence: number, data: string) =>
-    call<void>("WriteTerminal", id, sequence, data),
+    call("WriteTerminal", id, sequence, data),
   resizeTerminal: (id: string, cols: number, rows: number) =>
-    call<void>("ResizeTerminal", id, cols, rows),
-  closeTerminal: (id: string) => call<void>("CloseTerminal", id),
-  commandReference: (platform: string) =>
-    call<CommandReference[]>("CommandReference", platform),
-  fault: (id: string, value: string) =>
-    call<void>("SimulationFault", id, value),
-  exportBackup: (password: string) => call<string>("ExportBackup", password),
-  importBackup: (password: string) => call<string>("ImportBackup", password),
-  info: () =>
-    call<{ version: string; mode: string; dataDirectory: string }>("Info"),
+    call("ResizeTerminal", id, cols, rows),
+  closeTerminal: (id: string) => call("CloseTerminal", id),
+  commandReference: (platform: string) => call("CommandReference", platform),
+  fault: (id: string, value: string) => call("SimulationFault", id, value),
+  exportBackup: (password: string) => call("ExportBackup", password),
+  importBackup: (password: string) => call("ImportBackup", password),
+  storageStats: () => call("StorageStats"),
+  maintainStorage: () => call("MaintainStorage"),
+  info: () => call("Info"),
 };
 export const errorText = (e: unknown) =>
   e instanceof Error ? e.message : String(e);

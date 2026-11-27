@@ -7,11 +7,11 @@ import (
 	"networkworkbench/internal/domain"
 )
 
-const schemaVersion = 4
+const schemaVersion = 5
 const maxRecord = 16 << 20
 
-// Pre-production builds only open their current schema. No upgrade/downgrade
-// path or destructive reset is hidden in startup.
+// Only the immediately preceding v4 layout has a lossless upgrade. Earlier
+// experimental layouts and downgrades are rejected; startup never deletes data.
 func initializeSchema(db *sql.DB) error {
 	var version int
 	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
@@ -19,6 +19,10 @@ func initializeSchema(db *sql.DB) error {
 	}
 	if version == schemaVersion {
 		return nil
+	}
+	if version == 4 {
+		_, err := db.Exec("PRAGMA user_version=5")
+		return err
 	}
 	if version != 0 {
 		return fmt.Errorf("数据库版本 %d 不受支持；本审阅版仅使用版本 %d，请选择新的空数据目录", version, schemaVersion)
@@ -39,7 +43,7 @@ func initializeSchema(db *sql.DB) error {
 		CREATE TABLE claims (plan TEXT PRIMARY KEY,request TEXT UNIQUE NOT NULL,job TEXT NOT NULL);
 		CREATE INDEX records_recent ON records(kind,revision DESC);
 		CREATE INDEX records_history ON records(kind,device,revision DESC);
-		PRAGMA user_version=4;`)
+		PRAGMA user_version=5;`)
 	if err != nil {
 		return err
 	}

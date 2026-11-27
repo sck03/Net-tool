@@ -68,6 +68,9 @@ func (s *Service) gate(id string) (func(), error) {
 	if s.closing {
 		return nil, fmt.Errorf("程序正在关闭")
 	}
+	if _, busy := s.gates["maintenance"]; busy {
+		return nil, fmt.Errorf("正在整理本地数据，请稍后重试")
+	}
 	if _, busy := s.gates[id]; busy {
 		return nil, fmt.Errorf("设备正在执行另一项操作，请等待完成或取消作业")
 	}
@@ -84,11 +87,23 @@ func (s *Service) gate(id string) (func(), error) {
 func (s *Service) liveFor(id string) (*live, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	l := s.live[id]
+	l := s.liveLocked(id)
 	if l == nil {
 		return nil, fmt.Errorf("请先连接设备")
 	}
 	return l, nil
+}
+
+// Caller holds mu. A dead lease cannot authorize a snapshot or plan.
+func (s *Service) liveLocked(id string) *live {
+	l := s.live[id]
+	if l != nil {
+		if state, ok := l.session.(ports.SessionState); ok && state.Closed() {
+			delete(s.live, id)
+			return nil
+		}
+	}
+	return l
 }
 
 func (s *Service) Close() {
