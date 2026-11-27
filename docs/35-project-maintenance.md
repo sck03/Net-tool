@@ -1,6 +1,6 @@
 # 项目维护与界面规范
 
-版本：0.2.0-review.25。项目采用模块化单体，后续功能沿现有端口和功能目录扩展。本文补充[架构](03-architecture.md)、[需求](02-requirements.md)和[开发指南](12-development.md)，不增加新的运行服务或配置框架。
+版本：0.2.0-review.26。项目采用模块化单体，后续功能沿现有端口和功能目录扩展。本文补充[架构](03-architecture.md)、[需求](02-requirements.md)和[开发指南](12-development.md)，不增加新的运行服务或配置框架。
 
 ## 模块职责
 
@@ -33,7 +33,7 @@ SSHCompatibility 是 inventory 内部展示组件：仅接收端点开关和禁�
 
 ## 验证与产物保留
 
-日常修改只运行受影响模块的测试、必要的类型/构建检查和架构、文档检查。涉及连接信任或打包边界时，补充能复现具体风险的回归；不为文本和样式机械变化增加重复测试。推送/PR 执行 `verify-source.yml` 的基础检查及连接/存储/审计/CLI/桥接回归，完整发布构建和 `verify.yml` 的全量验证保留为手动流程；正式发布前另行执行。
+日常修改只运行受影响模块的测试、必要的类型/构建检查和架构、文档检查。涉及连接信任或打包边界时，补充能复现具体风险的回归；不为文本和样式机械变化增加重复测试。推送/PR 执行 `verify-source.yml` 的基础检查及业务/存储/审计/CLI/桥接回归，按路径补 Comware、模拟器、终端、传输和组装模块，并运行 3 项关键 UI 生命周期场景。完整发布构建和 `verify.yml` 的全量验证保留为手动流程；正式发布前另行执行。
 
 Playwright 截图默认进入 `frontend/test-results/evidence/`，失败轨迹和 HTML 报告也留在被忽略的测试目录；需要临时留存时显式指定 `REVIEW_EVIDENCE_DIR`。源码只保留简洁的验证摘要，不累计历轮截图、日志或数据库。
 
@@ -41,4 +41,6 @@ Playwright 截图默认进入 `frontend/test-results/evidence/`，失败轨迹�
 
 桥接契约由 `cmd/contract` 生成，禁止手工修改 generated-contract.ts；修改 Go 签名后生成并检查。历史列表使用摘要，原文和事件详情按需加载。Full 构建也限定源码包范围，工作区工具链不参与测试。
 
-本轮设计见 [重构说明](37-contract-events-performance.md)，实际范围见 [review.25 验证记录](review.25-checks.md)。
+作业归档必须通过 ArchiveSnapshot，同一事务完成证据及引用。状态响应按作业身份合并，选择代次只隔离设备展示；不得因切换页面丢弃终态。提交重试复用同一计划、摘要与保存选项的 requestID，不自动重新发送设备命令。
+
+本轮设计见 [证据与读模型](38-atomic-evidence-read-models.md)，实际范围见 [review.26 验证记录](review.26-checks.md)。

@@ -66,40 +66,26 @@ func (a *App) SaveConnection(id, endpoint, fingerprint string, legacy bool, c *d
 func (a *App) StoreCredentials(c domain.Credentials) (string, error) {
 	return a.service.StoreCredentials(c)
 }
-func (a *App) Connect(id, endpoint string, c domain.Credentials) (domain.Snapshot, error) {
+func (a *App) Connect(id, endpoint string, c domain.Credentials) (domain.SnapshotView, error) {
 	ctx, cancel := context.WithTimeout(a.ctx, 2*time.Minute)
 	defer cancel()
 	snap, err := a.service.Connect(ctx, id, endpoint, c)
-	return snapshotView(snap), err
+	return redactSnapshot(snap.View()), err
 }
 func (a *App) Disconnect(id string) error { return a.service.Disconnect(id) }
-func (a *App) Collect(id string) (domain.Snapshot, error) {
+func (a *App) Collect(id string) (domain.SnapshotView, error) {
 	ctx, cancel := context.WithTimeout(a.ctx, 2*time.Minute)
 	defer cancel()
 	snap, err := a.service.Collect(ctx, id)
-	return snapshotView(snap), err
+	return redactSnapshot(snap.View()), err
 }
-func (a *App) Snapshot(id string) (domain.Snapshot, error) {
-	snap, err := a.service.Snapshot(id)
-	return snapshotView(snap), err
+func (a *App) Snapshot(id string) (domain.SnapshotView, error) {
+	snap, err := a.service.SnapshotView(id)
+	return redactSnapshot(snap), err
 }
 func (a *App) SnapshotSource(id, source string) (string, error) {
-	snap, err := a.service.Snapshot(id)
-	if err != nil {
-		return "", err
-	}
-	switch source {
-	case "running":
-		return cli.Redact(snap.Raw), nil
-	case "startup":
-		return cli.Redact(snap.StartupRaw), nil
-	case "main":
-		return cli.Redact(snap.Main.Raw), nil
-	case "backup":
-		return cli.Redact(snap.Backup.Raw), nil
-	default:
-		return "", fmt.Errorf("未知配置来源")
-	}
+	text, err := a.service.SnapshotSource(id, source)
+	return cli.Redact(text), err
 }
 func (a *App) Snapshots(id, cursor string) (domain.Page[domain.SnapshotSummary], error) {
 	return a.service.Snapshots(id, cursor)
@@ -112,24 +98,28 @@ func (a *App) Plan(id string) (domain.Plan, error) {
 	p, err := a.service.Plan(id)
 	return redactPlan(p), err
 }
-func (a *App) Execute(id, digest, request string, save bool) (domain.Job, error) {
+func (a *App) Execute(id, digest, request string, save bool) (domain.JobSummary, error) {
 	j, err := a.service.Execute(id, digest, request, save)
-	return redactJob(j), err
+	return redactJob(j.Summary()), err
 }
-func (a *App) Jobs(id, cursor string) (domain.Page[domain.Job], error) {
+func (a *App) Jobs(id, cursor string) (domain.Page[domain.JobSummary], error) {
 	page, err := a.service.Jobs(id, cursor)
+	view := domain.Page[domain.JobSummary]{Items: make([]domain.JobSummary, len(page.Items)), Next: page.Next}
 	for i := range page.Items {
-		page.Items[i] = redactJob(page.Items[i])
+		view.Items[i] = redactJob(page.Items[i].Summary())
+	}
+	return view, err
+}
+func (a *App) JobEvents(id string, after int) (domain.EventPage, error) {
+	page, err := a.service.JobEvents(id, after)
+	for i := range page.Items {
+		page.Items[i].Message = cli.Redact(page.Items[i].Message)
 	}
 	return page, err
 }
-func (a *App) Job(id string) (domain.Job, error) {
-	j, err := a.service.Job(id)
-	return redactJob(j), err
-}
-func (a *App) JobStatus(id string) (domain.Job, error) {
+func (a *App) JobStatus(id string) (domain.JobSummary, error) {
 	j, err := a.service.JobStatus(id)
-	return redactJob(j), err
+	return redactJob(j.Summary()), err
 }
 func (a *App) Cancel(id string) error { return a.service.Cancel(id) }
 func (a *App) RunQuery(id, q string) (string, error) {
@@ -249,7 +239,7 @@ func (a *App) ImportBackup(password string) (string, error) {
 	}
 	return "恢复完成；历史作业不会自动继续", nil
 }
-func redactSnapshot(s domain.Snapshot) domain.Snapshot {
+func redactSnapshot(s domain.SnapshotView) domain.SnapshotView {
 	clone := s
 	clone.State.Interfaces = maps.Clone(s.State.Interfaces)
 	clone.State.VLANs = maps.Clone(s.State.VLANs)
@@ -257,17 +247,6 @@ func redactSnapshot(s domain.Snapshot) domain.Snapshot {
 	clone.State.Unknown = slices.Clone(s.State.Unknown)
 	clone.State.SSHUsers = slices.Clone(s.State.SSHUsers)
 	clone.Problems = slices.Clone(s.Problems)
-	// Running/main/backup often share identical text. Cache only within this
-	// response; immutable strings can share storage and the cache never escapes.
-	redacted := make(map[string]string, 4)
-	for _, raw := range []*string{&clone.Raw, &clone.Main.Raw, &clone.Backup.Raw, &clone.StartupRaw} {
-		value, ok := redacted[*raw]
-		if !ok {
-			value = cli.Redact(*raw)
-			redacted[*raw] = value
-		}
-		*raw = value
-	}
 	for i, v := range clone.State.Unknown {
 		clone.State.Unknown[i] = cli.Redact(v)
 	}

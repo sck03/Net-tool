@@ -3,12 +3,12 @@ import { computed, onBeforeUnmount, ref } from "vue";
 import { api, errorText } from "../../shared/api";
 import {
   blankCredentials,
-  type Snapshot,
+  type SnapshotView,
   type Intent,
 } from "../../shared/types";
 import Icon from "../../shared/Icon.vue";
 const props = defineProps<{
-  snapshot: Snapshot;
+  snapshot: SnapshotView;
   busy: boolean;
   simulation: boolean;
 }>();

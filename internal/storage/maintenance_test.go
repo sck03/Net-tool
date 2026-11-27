@@ -194,6 +194,10 @@ func TestMaintenancePreservesInterruptedJobWindow(t *testing.T) {
 	}
 	defer s.Close()
 	device, snapshot := domain.ID(), domain.ID()
+	registered := domain.ID()
+	if err := s.Put("snapshot", registered, domain.Snapshot{ID: registered, DeviceID: device}); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.Put("snapshot", snapshot, domain.Snapshot{ID: snapshot, DeviceID: device}); err != nil {
 		t.Fatal(err)
 	}
@@ -201,6 +205,8 @@ func TestMaintenancePreservesInterruptedJobWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	j := domain.Job{ID: domain.ID(), PlanID: domain.ID(), DeviceID: device, RequestID: domain.ID(), At: "2000-01-01T11:00:00.000000000Z", FinishedAt: "2000-01-01T13:00:00.000000000Z"}
+	j.EvidenceSnapshotIDs = []string{registered}
+	j.Status = "recovery_required"
 	if _, err := s.Claim(j); err != nil {
 		t.Fatal(err)
 	}
@@ -209,6 +215,6 @@ func TestMaintenancePreservesInterruptedJobWindow(t *testing.T) {
 	}
 	var got domain.Snapshot
 	if err := s.Get("snapshot", snapshot, &got); err != nil {
-		t.Fatal("legacy intermediate evidence removed", err)
+		t.Fatal("partially registered intermediate evidence removed", err)
 	}
 }

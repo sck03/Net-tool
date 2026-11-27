@@ -40,11 +40,11 @@ type snapshotFailureRepository struct {
 	fail atomic.Bool
 }
 
-func (r *snapshotFailureRepository) Put(kind, id string, value any) error {
-	if kind == "snapshot" && r.fail.Load() {
+func (r *snapshotFailureRepository) ArchiveSnapshot(snapshot domain.Snapshot, device domain.Device, job *domain.Job) error {
+	if r.fail.Load() {
 		return errors.New("test: snapshot archive unavailable")
 	}
-	return r.Repository.Put(kind, id, value)
+	return r.Repository.ArchiveSnapshot(snapshot, device, job)
 }
 
 func TestVerifiedSaveSnapshotIsReusedAndArchiveFailureIsVisible(t *testing.T) {
@@ -68,6 +68,11 @@ func TestVerifiedSaveSnapshotIsReusedAndArchiveFailureIsVisible(t *testing.T) {
 			}
 			if j.Persisted != "confirmed" || j.Verified != "configuration_passed" {
 				t.Fatalf("lost confirmed outcome: %+v", j)
+			}
+			for _, id := range j.EvidenceSnapshotIDs {
+				if _, err := f.s.Snapshot(id); err != nil {
+					t.Fatalf("dangling evidence %s: %v", id, err)
+				}
 			}
 			if fail {
 				if j.Status != "storage_failed" || j.Error == "" || j.AfterSnapshotID == driver.savedID {

@@ -93,10 +93,7 @@ func TestBackupInterruptedJobsAndAtomicRejection(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var got domain.Job
-			if err := dst.Get("job", j.ID, &got); err != nil {
-				t.Fatal(err)
-			}
+			got := readJobEvents(t, dst, j.ID)
 			if got.FinishedAt == "" || got.Status != "recovery_required" || got.Applied != "unknown" || got.Persisted != "unknown" || got.Verified != "not_checked" || len(got.Events) != 1 {
 				t.Fatalf("unsafe restored job: %+v", got)
 			}

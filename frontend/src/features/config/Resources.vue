@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import type { Snapshot, Intent, InterfaceChange } from "../../shared/types";
+import type { SnapshotView, Intent, InterfaceChange } from "../../shared/types";
 import Icon from "../../shared/Icon.vue";
-import ResourcePager from "./ResourcePager.vue";
+import ResourcePager from "../../shared/ResourcePager.vue";
 import { validateText, utf8Length } from "../../shared/validation";
 const props = defineProps<{
-  snapshot: Snapshot;
+  snapshot: SnapshotView;
   tab: string;
   busy: boolean;
   batch?: boolean;

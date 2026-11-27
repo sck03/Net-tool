@@ -69,13 +69,14 @@ func New(directory string, key []byte) (*Store, error) {
 			return nil, err
 		}
 	}
-	// Backup readers hold their own WAL snapshot, leaving the writer available.
+	// Bounded WAL readers leave the serialized writer available during history,
+	// source reads and streaming backup.
 	s.readDB, err = sql.Open("sqlite", filepath.Join(directory, "metadata.db")+"?mode=ro&_pragma=busy_timeout(5000)")
 	if err != nil {
 		s.Close()
 		return nil, err
 	}
-	s.readDB.SetMaxOpenConns(1)
+	s.readDB.SetMaxOpenConns(2)
 	if err = s.recoverJobs(); err != nil {
 		s.Close()
 		return nil, err
@@ -106,6 +107,21 @@ func (s *Store) decrypt(kind, id string, b []byte) ([]byte, error) {
 	return unpackRecord(p, maxRecord)
 }
 func (s *Store) Put(kind, id string, value any) error {
+	if kind == "snapshot" {
+		snap, ok := value.(domain.Snapshot)
+		if !ok || snap.ID != id {
+			return fmt.Errorf("快照记录类型或标识无效")
+		}
+		tx, err := s.db.Begin()
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback()
+		if err = s.writeSnapshot(tx, snap); err != nil {
+			return err
+		}
+		return tx.Commit()
+	}
 	if kind == "job" {
 		j, ok := value.(domain.Job)
 		if !ok || j.ID != id {
@@ -121,6 +137,15 @@ func (s *Store) Put(kind, id string, value any) error {
 		}
 		return tx.Commit()
 	}
+	return s.putRecord(s.db, kind, id, value)
+}
+
+type recordWriter interface {
+	Exec(string, ...any) (sql.Result, error)
+}
+type recordReader interface{ QueryRow(string, ...any) *sql.Row }
+
+func (s *Store) putRecord(db recordWriter, kind, id string, value any) error {
 	b, err := json.Marshal(value)
 	if err != nil {
 		return err
@@ -136,12 +161,19 @@ func (s *Store) Put(kind, id string, value any) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.db.Exec("INSERT INTO records(kind,id,body,updated,device,summary) VALUES(?,?,?,?,?,?) ON CONFLICT(kind,id) DO UPDATE SET revision=excluded.revision,body=excluded.body,updated=excluded.updated,device=excluded.device,summary=excluded.summary", kind, id, b, domain.Now(), device, summary)
+	_, err = db.Exec("INSERT INTO records(kind,id,body,updated,device,summary) VALUES(?,?,?,?,?,?) ON CONFLICT(kind,id) DO UPDATE SET revision=excluded.revision,body=excluded.body,updated=excluded.updated,device=excluded.device,summary=excluded.summary", kind, id, b, domain.Now(), device, summary)
 	return err
 }
 func (s *Store) Get(kind, id string, value any) error {
+	if snap, ok := value.(*domain.Snapshot); kind == "snapshot" && ok {
+		return s.loadSnapshot(id, snap)
+	}
+	return s.getRecord(s.readDB, kind, id, value)
+}
+
+func (s *Store) getRecord(db recordReader, kind, id string, value any) error {
 	var b []byte
-	err := s.db.QueryRow("SELECT body FROM records WHERE kind=? AND id=?", kind, id).Scan(&b)
+	err := db.QueryRow("SELECT body FROM records WHERE kind=? AND id=?", kind, id).Scan(&b)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
 	}
@@ -152,17 +184,11 @@ func (s *Store) Get(kind, id string, value any) error {
 	if err != nil {
 		return err
 	}
-	if err = json.Unmarshal(b, value); err != nil {
-		return err
-	}
-	if j, ok := value.(*domain.Job); kind == "job" && ok {
-		return s.loadEvents(j)
-	}
-	return nil
+	return json.Unmarshal(b, value)
 }
 func (s *Store) Records(kind string) iter.Seq2[[]byte, error] {
 	return func(yield func([]byte, error) bool) {
-		rows, err := s.db.Query("SELECT id,body FROM records WHERE kind=? ORDER BY revision DESC", kind)
+		rows, err := s.readDB.Query("SELECT id,body FROM records WHERE kind=? ORDER BY revision DESC", kind)
 		if err != nil {
 			yield(nil, err)
 			return
@@ -195,6 +221,10 @@ func (s *Store) ClaimedJob(requestID string) (string, error) {
 	return id, err
 }
 func (s *Store) Delete(kind, id string) error {
+	if kind == "snapshot" {
+		_, err := s.db.Exec("DELETE FROM records WHERE (kind='snapshot' AND id=?) OR (kind='source' AND device=?)", id, id)
+		return err
+	}
 	_, err := s.db.Exec("DELETE FROM records WHERE kind=? AND id=?", kind, id)
 	return err
 }

@@ -29,7 +29,7 @@ func (s *Service) Execute(planID, digest, requestID string, save bool) (domain.J
 	// Idempotent retrieval works while a job owns the device lock.
 	id, err := s.repo.ClaimedJob(requestID)
 	if err == nil {
-		j, err := s.Job(id)
+		j, err := s.JobStatus(id)
 		if err != nil {
 			return domain.Job{}, err
 		}
@@ -74,7 +74,7 @@ func (s *Service) Execute(planID, digest, requestID string, save bool) (domain.J
 	}
 	if id != j.ID {
 		release()
-		claimed, err := s.Job(id)
+		claimed, err := s.JobStatus(id)
 		if err == nil && claimed.SaveRequested != save {
 			return domain.Job{}, fmt.Errorf("请求编号已用于另一保存选项")
 		}
@@ -142,28 +142,6 @@ func (s *Service) Jobs(device, cursor string) (domain.Page[domain.Job], error) {
 	return page, nil
 }
 
-func (s *Service) Job(id string) (domain.Job, error) {
-	s.mu.Lock()
-	live, ok := s.volatile[id]
-	s.mu.Unlock()
-	if ok {
-		var durable domain.Job
-		if err := s.repo.Get("job", id, &durable); err == nil {
-			events := durable.Events
-			for _, event := range live.Events {
-				if event.Sequence > durable.EventCount {
-					events = append(events, event)
-				}
-			}
-			live.Events = events
-		}
-		return live, nil
-	}
-	var j domain.Job
-	err := s.repo.Get("job", id, &j)
-	return j, err
-}
-
 // Status polls and history never load the event stream.
 func (s *Service) JobStatus(id string) (domain.Job, error) {
 	s.mu.Lock()
@@ -185,4 +163,33 @@ func (s *Service) Cancel(id string) error {
 	}
 	cancel()
 	return nil
+}
+
+func (s *Service) JobEvents(id string, after int) (domain.EventPage, error) {
+	const limit = 50
+	page, err := s.repo.JobEvents(id, after, limit)
+	if err != nil {
+		return page, err
+	}
+	s.mu.Lock()
+	live, ok := s.volatile[id]
+	s.mu.Unlock()
+	if !ok {
+		return page, nil
+	}
+	page.Total = live.EventCount
+	for _, event := range live.Events {
+		if event.Sequence <= page.Next {
+			continue
+		}
+		if len(page.Items) == limit {
+			break
+		}
+		if event.Sequence != page.Next+1 {
+			return page, fmt.Errorf("作业事件不完整")
+		}
+		page.Items = append(page.Items, event)
+		page.Next = event.Sequence
+	}
+	return page, nil
 }

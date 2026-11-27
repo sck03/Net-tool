@@ -1,6 +1,6 @@
 # 实现与需求对照
 
-版本：0.2.0-review.25。本文描述实际源码；设计中尚未落实的内容以本表和 [STATUS](STATUS.md)为准。最近的 SSH 组件复用、候选指纹失效和发布边界整理见 [维护规范](35-project-maintenance.md)。
+版本：0.2.0-review.26。本文描述实际源码；设计中尚未落实的内容以本表和 [STATUS](STATUS.md)为准。最近的 SSH 组件复用、候选指纹失效和发布边界整理见 [维护规范](35-project-maintenance.md)。
 
 ## 需求到代码
 
@@ -17,7 +17,7 @@
 | FR-09 执行/验证/保存 | [jobs.go](../internal/application/jobs.go)、[changes.go](../internal/application/changes.go)、[快照归档](../internal/application/snapshots.go) | 保存应答/身份/运行及启动资源校验；复用验证快照，归档失败与设备保存状态分别呈现；防重、取消、未知不重放 |
 | FR-10 新开局 | [BootstrapPanel](../frontend/src/features/bootstrap/BootstrapPanel.vue)、verifyManagement | 名称、已有管理接口、默认路由、SSH 账户、新会话身份验证后保存；实机密钥/AAA/ACL 待完善认证 |
 | FR-11 清空重开局 | ResetDriver、[reset.go](../internal/application/reset.go) | 独立计划，主备清除后核对，不保存旧 running；默认态拒绝 Hybrid/未知模式及 VLAN 名称/列表非默认值；现场默认基线和串口重枚举未完成 |
-| FR-12 历史/恢复 | [HistoryBrowser](../frontend/src/features/history/HistoryBrowser.vue)、[历史存储](../internal/storage/history.go)、[备份模块](../internal/storage/backup.go) | SQLite v6 摘要分页/事件追加；全部历史含已删除设备，关联计划及证据可查；NWBK4 保持顺序/时间/完成结果，只使用当前格式，不自动续发 |
+| FR-12 历史/恢复 | [HistoryBrowser](../frontend/src/features/history/HistoryBrowser.vue)、[历史存储](../internal/storage/history.go)、[备份模块](../internal/storage/backup.go) | SQLite v7 摘要分页/事件追加；全部历史含已删除设备，关联计划及证据可查；NWBK5 保持顺序/时间/完成结果，只使用当前格式，不自动续发 |
 | FR-13a 查询 | [TerminalPanel](../frontend/src/features/terminal/TerminalPanel.vue)、[查询状态](../frontend/src/features/terminal/useDeviceQueries.ts)、[queries.go](../internal/application/queries.go) | 固定只读查询、脱敏纯文本、互斥、失败失效、跨标签/设备隔离；可选择文本复制 |
 | FR-13b 手工终端 | [ManualTerminal](../frontend/src/features/terminal/ManualTerminal.vue)、[用例](../internal/application/terminal.go)、[字节会话](../internal/session/terminal/session.go) | 自由输入、交互登录、ANSI/VT、尺寸/搜索/复制/粘贴、独占、背压/顺序/取消；实机与原生窗口待验收 |
 

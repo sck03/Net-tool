@@ -51,10 +51,7 @@ func TestCheckpointsAppendEventsAndRecoverOnlyPending(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	var recovered domain.Job
-	if err = s.Get("job", j.ID, &recovered); err != nil {
-		t.Fatal(err)
-	}
+	recovered := readJobEvents(t, s, j.ID)
 	if recovered.Status != "recovery_required" || len(recovered.Events) != 81 {
 		t.Fatalf("recovery lost events: %+v", recovered)
 	}
@@ -70,13 +67,26 @@ func TestCheckpointsAppendEventsAndRecoverOnlyPending(t *testing.T) {
 	if err = restored.Import(archive, "Event stream backup passphrase"); err != nil {
 		t.Fatal(err)
 	}
-	var copy domain.Job
-	if err = restored.Get("job", j.ID, &copy); err != nil {
-		t.Fatal(err)
-	}
+	copy := readJobEvents(t, restored, j.ID)
 	if copy.EventCount != 81 || len(copy.Events) != 81 || copy.Status != recovered.Status {
 		t.Fatal("archive lost job events or rewrote a finished result")
 	}
+}
+
+func readJobEvents(t *testing.T, s *Store, id string) domain.Job {
+	t.Helper()
+	j, err := s.JobStatus(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for len(j.Events) < j.EventCount {
+		page, err := s.JobEvents(id, len(j.Events), 50)
+		if err != nil || len(page.Items) == 0 {
+			t.Fatalf("incomplete events: %+v %v", page, err)
+		}
+		j.Events = append(j.Events, page.Items...)
+	}
+	return j
 }
 
 type pausedBackup struct {

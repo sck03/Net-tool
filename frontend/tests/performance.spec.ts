@@ -21,7 +21,7 @@ test("idle workspace stops scanning history and terminal code loads on demand", 
   await page.waitForLoadState("networkidle");
   const requests: string[] = [];
   page.on("request", (request) => {
-    if (/\/api\/(Jobs|Snapshots|Job)$/.test(request.url()))
+    if (/\/api\/(Jobs|Snapshots|JobEvents)$/.test(request.url()))
       requests.push(request.url());
   });
   await page.waitForTimeout(2600);

@@ -1,6 +1,6 @@
 # 开发、构建与扩展
 
-版本：0.2.0-review.25。工具链 Go 1.27.3 / Node 24.18.0 / npm 11.16.0 / Python 3.13.3。运行发行 EXE 不需要开发工具。架构和前端维护要求见 [项目维护规范](35-project-maintenance.md)。
+版本：0.2.0-review.26。工具链 Go 1.27.3 / Node 24.18.0 / npm 11.16.0 / Python 3.13.3。运行发行 EXE 不需要开发工具。架构和前端维护要求见 [项目维护规范](35-project-maintenance.md)。
 
 ## 构建和检查
 
@@ -79,13 +79,13 @@ review.11 的分片基准：`go test ./internal/session/cli -run '^$' -bench '^B
 
 历史读取基准：`go test ./internal/application -run '^$' -bench '^BenchmarkSnapshotHistory$' -benchmem -benchtime=3x -count=3`。使用 120 条、每条 128 KiB 原文的加密快照，排除建库/写入，包含 SQLite、解密及 JSON 摘要投影。当前列表最多 30 条，完整历史仍保存在库中；不要把累计分配当作常驻内存。
 
-Repository.Records 是有界驻留的读取迭代器；消费循环中不要再次调用仓库，单连接 SQLite 会等待尚未释放的游标。需要写回时先结束迭代。Snapshots 的返回值已改为 SnapshotSummary；扩展列表字段需同步 Go、TypeScript 与隐私回归，不恢复整份 Snapshot 作为列表 DTO。
+Repository.Records 是有界驻留的读取迭代器；消费循环中不要再次调用仓库，有限的只读连接池可能等待尚未释放的游标。需要写回时先结束迭代。Snapshots 返回 SnapshotSummary；扩展列表字段需同步 Go、TypeScript 与隐私回归，不恢复整份 Snapshot 作为列表 DTO。
 
 `go test ./internal/architecture` 用语法解析检查所有生产 Go 文件的依赖，含非当前平台文件；新增模块或依赖时同步显式规则并审阅方向。`python scripts/check_architecture.py` 单独只检查前端命令与审阅认证范围，完整架构检查需两者一起运行。应用职责文件和现存外围耦合见 [架构](03-architecture.md)。
 
 ## 数据与恢复
 
-当前 `user_version=6`，只接受当前格式或新空目录。History 按类型/设备/序号分页；id 为空表示全部设备（含已删除档案），cursor 首页为空，返回 items/next。快照与作业列表只读摘要，Job 详情按需读取加密事件，JobStatus 不加载事件。Connect/Collect/Snapshot 的原文字段为空，由 SnapshotSource 按来源加载。NWBK4 逐记录导出并验证事件顺序；恢复仅进入空库，完成结果保留、中断结果未知。见 [当前契约](37-contract-events-performance.md)。
+当前 `user_version=7`，只接受当前格式或新空目录。History 按类型/设备/序号分页；id 为空表示全部设备（含已删除档案），cursor 首页为空，返回 items/next。JobSummary 不含事件字段，JobEvents(id, after) 返回最多 50 条事件及 next/total，after 为已读取序号。Connect/Collect/Snapshot 返回 SnapshotView，不含原文字段；SnapshotSource 单独解密指定来源。Sessions 只返回活动连接或手工租约，缺席表示未连接。NWBK5 验证事件顺序和完整快照来源；恢复仅进入空库，完成结果保留、中断结果未知。见 [当前契约](38-atomic-evidence-read-models.md)。
 
 备份基准：`go test ./internal/storage -run '^$' -bench BenchmarkBackupExport -benchmem -benchtime=3x -count=3`。100 条各 64 KiB，包含加密存储读取和 Argon2id，不含建库。固定查询仅使用 RunQuery / api.runQuery，旧 Terminal 接口已移除；手工 Open/Read/WriteTerminal 契约独立。
 

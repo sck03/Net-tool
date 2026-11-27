@@ -136,8 +136,7 @@ func (s *Service) run(ctx context.Context, l *live, driver executionDriver, p do
 		return
 	}
 	j.Persisted = "confirmed"
-	j.EvidenceSnapshotIDs = append(j.EvidenceSnapshotIDs, saved.ID)
-	if _, err = s.storeSnapshot(d, l, saved); err != nil {
+	if _, err = s.storeSnapshot(d, l, saved, &j); err != nil {
 		s.finish(&j, "storage_failed", fmt.Errorf("设备保存已确认，但保存后快照未能归档: %w", err))
 		return
 	}

@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import type { Job, SnapshotSummary, Plan } from "../../shared/types";
+import type { JobSummary, SnapshotSummary, Plan } from "../../shared/types";
 import { api, errorText } from "../../shared/api";
 import JobDetails from "./JobDetails.vue";
 import PlanDrawer from "../plans/PlanDrawer.vue";
 import Icon from "../../shared/Icon.vue";
 defineProps<{
-  jobs: Job[];
+  jobs: JobSummary[];
   snapshots: SnapshotSummary[];
   jobsNext: boolean;
   snapshotsNext: boolean;
@@ -31,7 +31,7 @@ async function showPlan(id: string) {
     if (request === planRequest) error.value = errorText(e);
   }
 }
-const succeeded = (job: Job) =>
+const succeeded = (job: JobSummary) =>
   !job.error &&
   ["persisted", "applied_unsaved", "awaiting_bootstrap"].includes(job.status);
 const statusText: Record<string, string> = {

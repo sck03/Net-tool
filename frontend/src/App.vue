@@ -1,12 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, ref } from "vue";
 import { api, errorText } from "./shared/api";
-import {
-  blankCredentials,
-  type Device,
-  type Snapshot,
-  type TerminalInfo,
-} from "./shared/types";
+import { blankCredentials, type Device } from "./shared/types";
 import Icon from "./shared/Icon.vue";
 import DeviceDialog from "./features/inventory/DeviceDialog.vue";
 import ConnectDialog from "./features/inventory/ConnectDialog.vue";
@@ -23,6 +18,7 @@ import TerminalPanel from "./features/terminal/TerminalPanel.vue";
 import SettingsPanel from "./features/settings/SettingsPanel.vue";
 import ConfigAudit from "./features/audit/ConfigAudit.vue";
 import { useWorkspace } from "./features/workspace/useWorkspace";
+import { useConnections } from "./features/workspace/useConnections";
 import { useDeviceQueries } from "./features/terminal/useDeviceQueries";
 import {
   useEnvironment,
@@ -37,6 +33,9 @@ const ManualTerminal = defineAsyncComponent(
 );
 
 const error = ref("");
+const workspace = useWorkspace((e) => {
+  error.value = errorText(e);
+});
 const {
   devices,
   sessions,
@@ -62,9 +61,7 @@ const {
   acceptJob,
   invalidate,
   selectDevice,
-} = useWorkspace((e) => {
-  error.value = errorText(e);
-});
+} = workspace;
 const {
   commands: queryCommands,
   output: queryOutput,
@@ -104,35 +101,24 @@ async function enterEnvironment(target: Environment) {
   await select(target === "all" ? "" : id);
   if (target === "all") page.value = "home";
 }
-const showConnect = ref(false);
-const manualConnect = ref(false);
-const manualActive = computed(() => !!session.value?.manualId);
-const manualSessions = computed(() =>
-  sessions.value
-    .filter((s) => s.manualId)
-    .map((s) => ({
-      info: { id: s.manualId!, deviceId: s.deviceId, endpointId: s.endpointId },
-      platform: devicePlatform(devices.value.find((d) => d.id === s.deviceId)),
-    })),
-);
-function startConnection(manual = false) {
-  manualConnect.value = manual;
-  showConnect.value = true;
-}
-async function terminalConnected(info: TerminalInfo) {
-  showConnect.value = false;
-  invalidate(info.deviceId);
-  await refresh();
-  if (selected.value === info.deviceId) {
-    tab.value = "manual";
-    message.value =
-      "已打开手工终端；命令直接发送到设备，关闭后请重新连接并采集。";
-  }
-}
-async function terminalClosed() {
-  await refresh();
-  message.value = "手工终端已关闭；请重新连接并采集配置。";
-}
+const {
+  showConnect,
+  manualConnect,
+  manualActive,
+  manualSessions,
+  activeEndpoint,
+  startConnection,
+  terminalConnected,
+  terminalClosed,
+  connectedResult,
+  collect,
+  disconnect,
+} = useConnections(workspace, {
+  action,
+  message,
+  tab,
+  platformOf: devicePlatform,
+});
 const fault = ref("");
 const info = ref({
   version: "读取中…",
@@ -146,11 +132,6 @@ const editingDisabled = computed(
   () => operationBusy.value || !snapshotCurrent.value,
 );
 const simulation = computed(() => device.value?.endpoints[0]?.kind === "sim");
-const activeEndpoint = computed(
-  () =>
-    device.value?.endpoints.find((e) => e.id === session.value?.endpointId) ||
-    device.value?.endpoints[0],
-);
 const readOnly = computed(
   () =>
     platforms.value.find((p) => p.id === devicePlatform(device.value))
@@ -224,48 +205,12 @@ async function seed() {
     message.value = "已载入两台模拟设备；所有操作仅发生在本机。";
   });
 }
-async function connectedResult(s: Snapshot) {
-  showConnect.value = false;
-  if (s.deviceId !== selected.value) {
-    await refresh();
-    return;
-  }
-  acceptSnapshot(s);
-  await refresh();
-  await history();
-  message.value = s.complete
-    ? "已连接，配置已加密备份。"
-    : "已连接；部分采集信息不完整。";
-}
 async function saved(d: Device) {
   showDevice.value = false;
   editing.value = undefined;
   await refresh();
   enter(deviceEnvironment(d));
   await select(d.id);
-}
-async function collect() {
-  const id = selected.value;
-  const current = selectionGuard();
-  await action(async () => {
-    invalidate(id);
-    const result = await api.collect(id);
-    if (!current()) return;
-    acceptSnapshot(result);
-    await refresh();
-    await history();
-    if (current()) message.value = "已重新采集并保存快照。";
-  });
-}
-async function disconnect() {
-  const id = selected.value;
-  const current = selectionGuard();
-  await action(async () => {
-    await api.disconnect(id);
-    invalidate(id);
-    await refresh();
-    if (current()) message.value = "连接已断开。";
-  });
 }
 const {
   batch,

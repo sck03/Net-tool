@@ -7,7 +7,7 @@ import (
 	"networkworkbench/internal/domain"
 )
 
-const schemaVersion = 6
+const schemaVersion = 7
 const maxRecord = 16 << 20
 
 // Pre-production layouts are deliberately not migrated. Never delete user data.
@@ -38,8 +38,9 @@ func initializeSchema(db *sql.DB) error {
 		CREATE TABLE claims (plan TEXT PRIMARY KEY,request TEXT UNIQUE NOT NULL,job TEXT NOT NULL);
 		CREATE INDEX records_recent ON records(kind,revision DESC);
 		CREATE INDEX records_history ON records(kind,device,revision DESC);
+		CREATE INDEX snapshot_observed ON records(device,updated) WHERE kind='snapshot';
 		CREATE INDEX unfinished_jobs ON records(id) WHERE kind='job' AND pending=1;
-		PRAGMA user_version=6;`)
+		PRAGMA user_version=7;`)
 	if err != nil {
 		return err
 	}

@@ -1,11 +1,12 @@
 import { computed, onUnmounted, ref, shallowRef, watch } from "vue";
 import { api } from "../../shared/api";
+import { useJobTracker } from "./useJobTracker";
 import type {
   Device,
   SessionInfo,
-  Snapshot,
+  SnapshotView,
   SnapshotSummary,
-  Job,
+  JobSummary,
   Plan,
 } from "../../shared/types";
 
@@ -14,23 +15,20 @@ export function useWorkspace(reportError: (error: unknown) => void) {
   const devices = ref<Device[]>([]);
   const sessions = ref<SessionInfo[]>([]);
   const selected = ref("");
-  const snapshot = shallowRef<Snapshot>();
+  const snapshot = shallowRef<SnapshotView>();
   const snapshots = shallowRef<SnapshotSummary[]>([]);
-  const jobs = ref<Job[]>([]);
+  const jobs = ref<JobSummary[]>([]);
   const jobsNext = ref("");
   const snapshotsNext = ref("");
   const moreLoading = ref({ jobs: false, snapshots: false });
   const plan = ref<Plan>();
   const invalidated = ref(new Set<string>());
-  const activeJobs = ref(new Map<string, Job>());
   let selectionSerial = 0;
   let refreshSerial = 0;
   let sessionSerial = 0;
   let historySerial = 0;
   let snapshotSerial = 0;
-  let polling = false;
   let disposed = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
   let sessionTimer: ReturnType<typeof setTimeout> | undefined;
 
   const device = computed(() =>
@@ -40,7 +38,27 @@ export function useWorkspace(reportError: (error: unknown) => void) {
     sessions.value.find((s) => s.deviceId === selected.value),
   );
   const connected = computed(() => !!session.value?.connected);
-  const running = computed(() => jobs.value.some((j) => !j.finishedAt));
+  const tracker = useJobTracker({
+    updated(updates) {
+      const byId = new Map(updates.map((job) => [job.id, job]));
+      jobs.value = jobs.value.map((job) => byId.get(job.id) || job);
+    },
+    async completed(completed) {
+      const current = selectionGuard();
+      const version = snapshotSerial;
+      const id = selected.value;
+      await refresh();
+      if (!current() || !completed.some((job) => job.deviceId === id)) return;
+      await history(id);
+      if (!current() || running.value || version !== snapshotSerial) return;
+      const latest = session.value?.latestSnapshotId;
+      if (latest) await loadSnapshot(latest, true);
+    },
+    error: reportError,
+  });
+  const running = computed(() =>
+    tracker.active.value.some((job) => job.deviceId === selected.value),
+  );
   const snapshotCurrent = computed(
     () =>
       connected.value &&
@@ -102,10 +120,10 @@ export function useWorkspace(reportError: (error: unknown) => void) {
     const serial = ++historySerial;
     try {
       const [js, snaps] = await Promise.all([api.jobs(id), api.snapshots(id)]);
+      if (disposed) return;
+      const statuses = tracker.observe(js.items);
       if (id === selected.value && current() && serial === historySerial) {
-        jobs.value = js.items;
-        for (const job of js.items)
-          if (!job.finishedAt) activeJobs.value.set(job.id, job);
+        jobs.value = statuses;
         snapshots.value = snaps.items;
         jobsNext.value = js.next;
         snapshotsNext.value = snaps.next;
@@ -130,7 +148,9 @@ export function useWorkspace(reportError: (error: unknown) => void) {
       if (kind === "jobs") {
         const ids = new Set(jobs.value.map((item) => item.id));
         jobs.value.push(
-          ...(page.items as Job[]).filter((item) => !ids.has(item.id)),
+          ...tracker
+            .observe(page.items as JobSummary[])
+            .filter((item) => !ids.has(item.id)),
         );
       } else {
         const ids = new Set(snapshots.value.map((item) => item.id));
@@ -148,14 +168,14 @@ export function useWorkspace(reportError: (error: unknown) => void) {
       pending[kind] = false;
     }
   }
-  function acceptJob(job: Job) {
+  function acceptJob(job: JobSummary) {
     invalidate(job.deviceId);
-    if (!job.finishedAt) activeJobs.value.set(job.id, job);
+    job = tracker.submitted(job);
     if (job.deviceId !== selected.value) return;
     ++historySerial;
     jobs.value = [job, ...jobs.value.filter((item) => item.id !== job.id)];
   }
-  function acceptSnapshot(value: Snapshot) {
+  function acceptSnapshot(value: SnapshotView) {
     if (value.deviceId !== selected.value) return;
     ++snapshotSerial;
     snapshot.value = value;
@@ -209,58 +229,8 @@ export function useWorkspace(reportError: (error: unknown) => void) {
       if (current()) reportError(error);
     }
   }
-  async function poll() {
-    if (polling || disposed || !activeJobs.value.size) return;
-    polling = true;
-    const id = selected.value;
-    const current = selectionGuard();
-    const snapshotVersion = snapshotSerial;
-    try {
-      // Poll only unfinished jobs. Full history can contain many encrypted
-      // configurations and is refreshed once on completion or a user action.
-      const updates = await Promise.all(
-        [...activeJobs.value.values()].map((job) => api.jobStatus(job.id)),
-      );
-      if (disposed) return;
-      for (const job of updates) {
-        if (job.finishedAt) activeJobs.value.delete(job.id);
-        else activeJobs.value.set(job.id, job);
-      }
-      const byId = new Map(updates.map((job) => [job.id, job]));
-      if (current())
-        jobs.value = jobs.value.map((job) => byId.get(job.id) || job);
-      if (updates.some((job) => job.finishedAt)) await refresh();
-      if (
-        current() &&
-        !running.value &&
-        updates.some((job) => job.deviceId === id && job.finishedAt)
-      ) {
-        await history(id);
-        if (!current()) return;
-        if (!current() || snapshotVersion !== snapshotSerial) return;
-        const latest = sessions.value.find(
-          (s) => s.deviceId === id,
-        )?.latestSnapshotId;
-        if (latest) {
-          await loadSnapshot(latest, true);
-        }
-      }
-    } catch (error) {
-      if (current()) reportError(error);
-    } finally {
-      polling = false;
-      schedulePoll();
-    }
-  }
-  function schedulePoll() {
-    clearTimeout(timer);
-    if (!disposed && activeJobs.value.size && !polling)
-      timer = setTimeout(poll, 1200);
-  }
-  watch(() => activeJobs.value.size, schedulePoll);
   onUnmounted(() => {
     disposed = true;
-    clearTimeout(timer);
     clearTimeout(sessionTimer);
   });
 

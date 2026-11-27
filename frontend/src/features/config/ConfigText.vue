@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { api, errorText } from "../../shared/api";
-import type { Snapshot } from "../../shared/types";
-const props = defineProps<{ snapshot: Snapshot }>();
+import type { SnapshotView } from "../../shared/types";
+const props = defineProps<{ snapshot: SnapshotView }>();
 const source = ref<"running" | "startup" | "main" | "backup">("running");
 const raw = ref("");
 const error = ref("");

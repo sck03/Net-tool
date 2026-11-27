@@ -8,6 +8,7 @@ import (
 	"net"
 	"strings"
 	"sync"
+	"unicode"
 	"unicode/utf8"
 
 	"networkworkbench/internal/adapters/commands"
@@ -73,9 +74,12 @@ func emulateTerminal(stream io.ReadWriter, deviceSession ports.Session, platform
 	line, last, escape, pending := "", "", "", ""
 	previousCR := false
 	for {
-		b, err := reader.ReadByte()
+		b, size, err := reader.ReadRune()
 		if err != nil {
 			return
+		}
+		if b == utf8.RuneError && size == 1 {
+			continue
 		}
 		if escape != "" {
 			escape += string(b)
@@ -114,7 +118,7 @@ func emulateTerminal(stream io.ReadWriter, deviceSession ports.Session, platform
 			if len(line) > 0 {
 				_, size := utf8.DecodeLastRuneInString(line)
 				line = line[:len(line)-size]
-				if !write("\b \b") {
+				if !write("\r\x1b[2K" + prompt() + line) {
 					return
 				}
 			}
@@ -177,7 +181,7 @@ func emulateTerminal(stream io.ReadWriter, deviceSession ports.Session, platform
 				return
 			}
 		default:
-			if b >= 32 && len(line) < 4096 {
+			if !unicode.IsControl(b) && len(line)+size <= 4096 {
 				line += string(b)
 				if !write(string(b)) {
 					return

@@ -49,10 +49,9 @@ export interface CommandReference {
   source: string;
   evidence: string;
 }
-export interface ConfigFile {
+export interface ConfigFileInfo {
   path: string;
   status: string;
-  raw: string;
 }
 export interface Credentials {
   username: string;
@@ -98,6 +97,11 @@ export interface Event {
   message: string;
   effect: string;
 }
+export interface EventPage {
+  items: Event[];
+  next: number;
+  total: number;
+}
 export interface Identity {
   vendor: string;
   model: string;
@@ -124,7 +128,7 @@ export interface InterfaceChange {
   removeVlans?: number[];
   ipv4?: string;
 }
-export interface Job {
+export interface JobSummary {
   saveRequested: boolean;
   id: string;
   planId: string;
@@ -141,7 +145,6 @@ export interface Job {
   recovery: string;
   afterSnapshotId: string;
   evidenceSnapshotIds?: string[];
-  events: Event[];
   eventCount: number;
 }
 export interface MaintenanceResult {
@@ -149,8 +152,8 @@ export interface MaintenanceResult {
   after: StorageStats;
   deleted: Record<string, number>;
 }
-export interface PageJob {
-  items: Job[];
+export interface PageJobSummary {
+  items: JobSummary[];
   next: string;
 }
 export interface PageSnapshotSummary {
@@ -228,26 +231,24 @@ export interface SessionInfo {
   latestSnapshotId: string;
   capabilities: Capability[];
 }
-export interface Snapshot {
-  id: string;
-  deviceId: string;
-  identity: Identity;
-  at: string;
-  raw: string;
-  startupRaw: string;
-  main: ConfigFile;
-  backup: ConfigFile;
-  state: State;
-  complete: boolean;
-  problems: string[];
-  fingerprint: string;
-  restoreScope: string;
-}
 export interface SnapshotSummary {
   id: string;
   deviceId: string;
   at: string;
   complete: boolean;
+}
+export interface SnapshotView {
+  id: string;
+  deviceId: string;
+  identity: Identity;
+  at: string;
+  main: ConfigFileInfo;
+  backup: ConfigFileInfo;
+  state: State;
+  complete: boolean;
+  problems: string[];
+  fingerprint: string;
+  restoreScope: string;
 }
 export interface State {
   sysname: string;
@@ -290,9 +291,9 @@ export interface VLANChange {
 export interface BridgeContract {
   Cancel(arg1: string): Promise<void>;
   CloseTerminal(arg1: string): Promise<void>;
-  Collect(arg1: string): Promise<Snapshot>;
+  Collect(arg1: string): Promise<SnapshotView>;
   CommandReference(arg1: string): Promise<CommandReference[]>;
-  Connect(arg1: string, arg2: string, arg3: Credentials): Promise<Snapshot>;
+  Connect(arg1: string, arg2: string, arg3: Credentials): Promise<SnapshotView>;
   CreatePlan(
     arg1: string,
     arg2: string,
@@ -307,13 +308,13 @@ export interface BridgeContract {
     arg2: string,
     arg3: string,
     arg4: boolean,
-  ): Promise<Job>;
+  ): Promise<JobSummary>;
   ExportBackup(arg1: string): Promise<string>;
   ImportBackup(arg1: string): Promise<string>;
   Info(): Promise<AppInfo>;
-  Job(arg1: string): Promise<Job>;
-  JobStatus(arg1: string): Promise<Job>;
-  Jobs(arg1: string, arg2: string): Promise<PageJob>;
+  JobEvents(arg1: string, arg2: number): Promise<EventPage>;
+  JobStatus(arg1: string): Promise<JobSummary>;
+  Jobs(arg1: string, arg2: string): Promise<PageJobSummary>;
   MaintainStorage(): Promise<MaintenanceResult>;
   OpenTerminal(
     arg1: string,
@@ -341,7 +342,7 @@ export interface BridgeContract {
   SerialPorts(): Promise<SerialPort[]>;
   Sessions(): Promise<SessionInfo[]>;
   SimulationFault(arg1: string, arg2: string): Promise<void>;
-  Snapshot(arg1: string): Promise<Snapshot>;
+  Snapshot(arg1: string): Promise<SnapshotView>;
   SnapshotSource(arg1: string, arg2: string): Promise<string>;
   Snapshots(arg1: string, arg2: string): Promise<PageSnapshotSummary>;
   StorageStats(): Promise<StorageStats>;
@@ -367,6 +368,7 @@ const models: Record<string, Shape> = {
     "object",
     { endpoints: ["array", null], protectedInterfaces: ["array", null] },
   ],
+  EventPage: ["object", { items: ["array", null] }],
   Intent: [
     "object",
     {
@@ -379,15 +381,12 @@ const models: Record<string, Shape> = {
     "object",
     { addVlans: ["array", null], removeVlans: ["array", null] },
   ],
-  Job: [
-    "object",
-    { evidenceSnapshotIds: ["array", null], events: ["array", null] },
-  ],
+  JobSummary: ["object", { evidenceSnapshotIds: ["array", null] }],
   MaintenanceResult: [
     "object",
     { before: "StorageStats", after: "StorageStats", deleted: ["map", null] },
   ],
-  PageJob: ["object", { items: ["array", "Job"] }],
+  PageJobSummary: ["object", { items: ["array", "JobSummary"] }],
   PageSnapshotSummary: ["object", { items: ["array", null] }],
   Plan: [
     "object",
@@ -401,7 +400,7 @@ const models: Record<string, Shape> = {
   ],
   Port: ["object", { allowed: ["array", null], unknown: ["array", null] }],
   SessionInfo: ["object", { capabilities: ["array", null] }],
-  Snapshot: ["object", { state: "State", problems: ["array", null] }],
+  SnapshotView: ["object", { state: "State", problems: ["array", null] }],
   State: [
     "object",
     {
@@ -419,20 +418,20 @@ const models: Record<string, Shape> = {
 const shapes: Record<keyof BridgeContract, Shape> = {
   Cancel: null,
   CloseTerminal: null,
-  Collect: "Snapshot",
+  Collect: "SnapshotView",
   CommandReference: ["array", null],
-  Connect: "Snapshot",
+  Connect: "SnapshotView",
   CreatePlan: "Plan",
   DeleteDevice: null,
   Devices: ["array", "Device"],
   Disconnect: null,
-  Execute: "Job",
+  Execute: "JobSummary",
   ExportBackup: null,
   ImportBackup: null,
   Info: null,
-  Job: "Job",
-  JobStatus: "Job",
-  Jobs: "PageJob",
+  JobEvents: "EventPage",
+  JobStatus: "JobSummary",
+  Jobs: "PageJobSummary",
   MaintainStorage: "MaintenanceResult",
   OpenTerminal: null,
   Plan: "Plan",
@@ -448,7 +447,7 @@ const shapes: Record<keyof BridgeContract, Shape> = {
   SerialPorts: ["array", null],
   Sessions: ["array", "SessionInfo"],
   SimulationFault: null,
-  Snapshot: "Snapshot",
+  Snapshot: "SnapshotView",
   SnapshotSource: null,
   Snapshots: "PageSnapshotSummary",
   StorageStats: "StorageStats",

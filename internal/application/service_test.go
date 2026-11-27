@@ -62,11 +62,18 @@ func wait(t *testing.T, s *application.Service, j domain.Job) domain.Job {
 	until := time.Now().Add(10 * time.Second)
 	for time.Now().Before(until) {
 		var err error
-		j, err = s.Job(j.ID)
+		j, err = s.JobStatus(j.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if j.FinishedAt != "" {
+			for len(j.Events) < j.EventCount {
+				page, err := s.JobEvents(j.ID, len(j.Events))
+				if err != nil || len(page.Items) == 0 {
+					t.Fatalf("incomplete event stream: %+v %v", page, err)
+				}
+				j.Events = append(j.Events, page.Items...)
+			}
 			return j
 		}
 		time.Sleep(5 * time.Millisecond)

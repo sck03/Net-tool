@@ -110,7 +110,7 @@ portable['START-HERE.txt'] = (f'NetWorkbench {version} Windows x64 绿色便携�
     '需要已安装 Microsoft Edge WebView2 Runtime；本包不捆绑或自动下载运行时。\r\n'
     'portable.txt 启用便携模式：数据库、密钥和浏览器缓存位于 EXE 旁 data 目录。\r\n'
     '退出后可移动整个目录；密钥绑定当前 Windows 用户，跨电脑/用户请用加密备份导出导入。\r\n'
-    '本版使用 SQLite v6 / NWBK4，不兼容旧应用数据库和恢复包；首次使用选择新空 data 目录，已有旧数据不会自动删除。\r\n'
+    '本版使用 SQLite v7 / NWBK5，不兼容旧应用数据库和恢复包；首次使用选择新空 data 目录，已有旧数据不会自动删除。\r\n'
     '真实设备自动写入、保存和清空保持关闭；可使用模拟实验室演练。\r\n'
     '使用说明：docs/13-user-guide.md；架构、版本与证据位于同版本源码审阅 ZIP。\r\n').encode('utf-8-sig')
 portable['SHA256SUMS.txt'] = ''.join(hashlib.sha256(body).hexdigest()+'  '+name+'\n'

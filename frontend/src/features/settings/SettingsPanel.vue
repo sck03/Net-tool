@@ -83,7 +83,7 @@ async function archive(importing = false) {
           placeholder="至少 12 字节，请自行妥善保存"
       /></label>
       <p class="muted">
-        恢复包包含设备凭据、配置和历史，采用 NWBK4
+        恢复包包含设备凭据、配置和历史，采用 NWBK5
         流式压缩加密，仅支持当前格式。恢复必须使用空数据目录，历史作业不会自动继续。
       </p>
       <div class="row">

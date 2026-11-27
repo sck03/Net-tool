@@ -2,12 +2,33 @@
 import { computed, ref, watch } from "vue";
 import { api, errorText } from "../../shared/api";
 import type { AuditDevice, AuditReport } from "../../shared/audit";
+import ResourcePager from "../../shared/ResourcePager.vue";
 
 const devices = ref<AuditDevice[]>([
   { name: "设备 1", platform: "comware5", model: "", config: "" },
 ]);
 const reserved = ref("");
 const report = ref<AuditReport>();
+const addressPage = ref(1);
+const findingPage = ref(1);
+const addresses = computed(
+  () =>
+    report.value?.addresses.slice(
+      (addressPage.value - 1) * 50,
+      addressPage.value * 50,
+    ) || [],
+);
+const findings = computed(
+  () =>
+    report.value?.findings.slice(
+      (findingPage.value - 1) * 50,
+      findingPage.value * 50,
+    ) || [],
+);
+watch(report, () => {
+  addressPage.value = 1;
+  findingPage.value = 1;
+});
 const error = ref("");
 const busy = ref(false);
 let revision = 0;
@@ -207,7 +228,7 @@ function download() {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="(item, index) in report.addresses" :key="index">
+            <tr v-for="(item, index) in addresses" :key="index">
               <td>{{ item.device }}</td>
               <td>{{ item.interface }}</td>
               <td>{{ item.address }}</td>
@@ -216,8 +237,13 @@ function download() {
           </tbody>
         </table>
       </div>
+      <ResourcePager
+        v-model="addressPage"
+        :total="report.addresses.length"
+        :page-size="50"
+      />
       <article
-        v-for="(finding, index) in report.findings"
+        v-for="(finding, index) in findings"
         :key="index"
         class="audit-finding"
         :class="finding.severity"
@@ -228,6 +254,11 @@ function download() {
         >
         <p>{{ finding.message }}</p>
       </article>
+      <ResourcePager
+        v-model="findingPage"
+        :total="report.findings.length"
+        :page-size="50"
+      />
       <details>
         <summary>检查范围与限制</summary>
         <ul>

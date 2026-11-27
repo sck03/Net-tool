@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
-import type { Snapshot, Capability, Intent } from "../../shared/types";
+import type { SnapshotView, Capability, Intent } from "../../shared/types";
 import Icon from "../../shared/Icon.vue";
 import CapabilityPanel from "./CapabilityPanel.vue";
 const props = defineProps<{
-  snapshot: Snapshot;
+  snapshot: SnapshotView;
   platformName: string;
   readOnly: boolean;
   editingDisabled: boolean;

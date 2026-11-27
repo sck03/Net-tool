@@ -33,8 +33,8 @@ func TestRedactedSnapshotOwnsMutableFields(t *testing.T) {
 			Interfaces: map[string]domain.Interface{"GE1": {Description: "password SECRET", Unknown: []string{"secret SECRET"}, Allowed: []int{10}}},
 		},
 	}
-	redacted := redactSnapshot(original)
-	for _, value := range []string{redacted.Raw, redacted.Main.Raw, redacted.Backup.Raw, redacted.StartupRaw, redacted.Problems[0], redacted.State.Unknown[0], redacted.State.Interfaces["GE1"].Unknown[0], redacted.State.Interfaces["GE1"].Description} {
+	redacted := redactSnapshot(original.View())
+	for _, value := range []string{redacted.Problems[0], redacted.State.Unknown[0], redacted.State.Interfaces["GE1"].Unknown[0], redacted.State.Interfaces["GE1"].Description} {
 		if strings.Contains(value, "SECRET") {
 			t.Fatal("secret reached the UI", value)
 		}
@@ -48,15 +48,10 @@ func TestRedactedSnapshotOwnsMutableFields(t *testing.T) {
 	}
 }
 
-func BenchmarkRedactSharedConfiguration(b *testing.B) {
-	raw := "sysname CORE\n" + strings.Repeat("interface GigabitEthernet1/0/1\n description Office East\n#\n", 4000) + "password cipher SECRET\nreturn\n"
-	snapshot := domain.Snapshot{Raw: raw, Main: domain.ConfigFile{Raw: raw}, Backup: domain.ConfigFile{Raw: raw}}
-	b.ReportAllocs()
-	b.SetBytes(int64(len(raw)))
-	for b.Loop() {
-		redacted := redactSnapshot(snapshot)
-		if strings.Contains(redacted.Main.Raw, "SECRET") || redacted.Raw != redacted.Backup.Raw {
-			b.Fatal("invalid redaction")
-		}
+func TestSnapshotViewDoesNotExposeRawFields(t *testing.T) {
+	snapshot := domain.Snapshot{Raw: "PRIVATE", Main: domain.ConfigFile{Raw: "PRIVATE"}, StartupRaw: "PRIVATE"}
+	body, err := json.Marshal(redactSnapshot(snapshot.View()))
+	if err != nil || strings.Contains(string(body), "PRIVATE") || strings.Contains(string(body), `"raw"`) || strings.Contains(string(body), `"startupRaw"`) {
+		t.Fatalf("configuration leaked into structured view: %s %v", body, err)
 	}
 }

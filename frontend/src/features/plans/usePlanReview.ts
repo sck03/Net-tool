@@ -1,15 +1,20 @@
 import { computed, ref, watch, type Ref } from "vue";
 import { api } from "../../shared/api";
-import type { Intent, Job, Plan, Snapshot } from "../../shared/types";
+import type {
+  Intent,
+  JobSummary,
+  Plan,
+  SnapshotView,
+} from "../../shared/types";
 
 type Context = {
   selected: Ref<string>;
-  snapshot: Ref<Snapshot | undefined>;
+  snapshot: Ref<SnapshotView | undefined>;
   plan: Ref<Plan | undefined>;
   disabled: Readonly<Ref<boolean>>;
   guard: () => () => boolean;
   action: <T>(fn: () => Promise<T>) => Promise<T | undefined>;
-  acceptJob: (job: Job) => void;
+  acceptJob: (job: JobSummary) => void;
   submitted: () => void;
 };
 
@@ -19,6 +24,13 @@ export function usePlanReview(ctx: Context) {
   const batch = ref(false);
   const draft = ref<Intent>({});
   const saveRequested = ref(false);
+  const submitting = ref(false);
+  const requests = new Map<boolean, string>();
+  watch(
+    () => ctx.plan.value?.id,
+    () => requests.clear(),
+    { flush: "sync" },
+  );
   const count = computed(
     () =>
       (draft.value.sysname === undefined ? 0 : 1) +
@@ -80,22 +92,26 @@ export function usePlanReview(ctx: Context) {
   }
   async function execute(save: boolean) {
     const plan = ctx.plan.value;
-    if (!plan) return;
+    if (!plan || submitting.value) return;
+    const persist = saveRequested.value || save;
+    const request = requests.get(persist) || crypto.randomUUID();
+    requests.set(persist, request);
     const current = ctx.guard();
-    await ctx.action(async () => {
-      const job = await api.execute(
-        plan.id,
-        plan.digest,
-        crypto.randomUUID(),
-        saveRequested.value || save,
-      );
-      ctx.acceptJob(job);
-      if (!current()) return;
-      ctx.plan.value = undefined;
-      draft.value = {};
-      batch.value = false;
-      ctx.submitted();
-    });
+    submitting.value = true;
+    try {
+      await ctx.action(async () => {
+        const job = await api.execute(plan.id, plan.digest, request, persist);
+        ctx.acceptJob(job);
+        if (!current() || (ctx.plan.value && ctx.plan.value.id !== plan.id))
+          return;
+        ctx.plan.value = undefined;
+        draft.value = {};
+        batch.value = false;
+        ctx.submitted();
+      });
+    } finally {
+      submitting.value = false;
+    }
   }
   return {
     batch,

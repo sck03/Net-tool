@@ -124,7 +124,6 @@ test("composite draft shares one backend plan and recovered jobs never display s
               at: new Date().toISOString(),
               finishedAt: new Date().toISOString(),
               error: "",
-              events: [],
               eventCount: 0,
             },
           ],

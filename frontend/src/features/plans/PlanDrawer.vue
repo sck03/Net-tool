@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import ResourcePager from "../config/ResourcePager.vue";
+import ResourcePager from "../../shared/ResourcePager.vue";
 import type { Plan } from "../../shared/types";
 import Icon from "../../shared/Icon.vue";
 const props = defineProps<{

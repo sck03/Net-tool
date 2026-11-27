@@ -19,7 +19,7 @@ import (
 
 const (
 	maxBackupRecords        = 10000000
-	backupMagic             = "NWBK4"
+	backupMagic             = "NWBK5"
 	backupHeaderSize        = 5 + 16 + 12
 	maxBackupRecord         = maxRecord + 1024
 	MaxBackupFileSize int64 = 64 << 30
@@ -152,7 +152,7 @@ func (s *Store) ImportFrom(ctx context.Context, reader io.Reader, password strin
 	source := &io.LimitedReader{R: reader, N: MaxBackupFileSize + 1}
 	header := make([]byte, backupHeaderSize)
 	if _, err := io.ReadFull(source, header); err != nil || string(header[:5]) != backupMagic {
-		return fmt.Errorf("备份格式无效；仅支持当前 NWBK4 格式")
+		return fmt.Errorf("备份格式无效；仅支持当前 NWBK5 格式")
 	}
 	aead := backupCipher(password, header[5:21])
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -199,6 +199,9 @@ func (s *Store) ImportFrom(ctx context.Context, reader io.Reader, password strin
 				return fmt.Errorf("备份尾部或大小无效")
 			}
 			if err := s.validateJobEvents(tx); err != nil {
+				return err
+			}
+			if err := s.validateSnapshotSources(tx); err != nil {
 				return err
 			}
 			if err := s.recoverJobsTx(tx); err != nil {
@@ -277,7 +280,7 @@ func validRecordID(id string) bool {
 
 func validateBackupRecord(r backupRecord) error {
 	switch r.Kind {
-	case "device", "snapshot", "plan", "job", "event", "secret", "sim":
+	case "device", "snapshot", "source", "plan", "job", "event", "secret", "sim":
 	default:
 		return fmt.Errorf("备份记录类型无效")
 	}

@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -13,6 +14,16 @@ import (
 // Index only opaque device IDs; names, addresses and summary fields stay encrypted.
 // Both normal writes and restore derive these columns from the authenticated body.
 func (s *Store) historyMetadata(kind, id string, body []byte) (string, []byte, error) {
+	if kind == "source" {
+		var source snapshotSource
+		if err := json.Unmarshal(body, &source); err != nil {
+			return "", nil, err
+		}
+		if source.SnapshotID == "" || !slices.Contains(snapshotSources[:], source.Source) || id != sourceID(source.SnapshotID, source.Source) {
+			return "", nil, fmt.Errorf("快照来源标识无效")
+		}
+		return source.SnapshotID, nil, nil
+	}
 	if kind == "event" {
 		var event jobEvent
 		if err := json.Unmarshal(body, &event); err != nil {
@@ -77,7 +88,7 @@ func (s *Store) History(kind, device, cursor string, limit int) (domain.Page[jso
 	}
 	query += " ORDER BY revision DESC LIMIT ?"
 	args = append(args, limit+1)
-	rows, err := s.db.Query(query, args...)
+	rows, err := s.readDB.Query(query, args...)
 	if err != nil {
 		return page, err
 	}

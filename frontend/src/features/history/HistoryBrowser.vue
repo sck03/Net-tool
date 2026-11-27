@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { api, errorText } from "../../shared/api";
-import type { Job, Snapshot, SnapshotSummary } from "../../shared/types";
+import type {
+  JobSummary,
+  SnapshotView,
+  SnapshotSummary,
+} from "../../shared/types";
 import HistoryPanel from "./HistoryPanel.vue";
 import ConfigText from "../config/ConfigText.vue";
-const jobs = ref<Job[]>([]);
+const jobs = ref<JobSummary[]>([]);
 const snapshots = ref<SnapshotSummary[]>([]);
 const next = ref({ jobs: "", snapshots: "" });
 const loading = ref({ jobs: false, snapshots: false });
-const snapshot = ref<Snapshot>();
+const snapshot = ref<SnapshotView>();
 const error = ref("");
 const unique = <T extends { id: string }>(items: T[]) => [
   ...new Map(items.map((item) => [item.id, item])).values(),
@@ -22,7 +26,7 @@ async function load(kind: "jobs" | "snapshots", more = false) {
     if (kind === "jobs")
       jobs.value = unique([
         ...(more ? jobs.value : []),
-        ...(page.items as Job[]),
+        ...(page.items as JobSummary[]),
       ]);
     else
       snapshots.value = unique([

@@ -67,7 +67,7 @@ export const api = {
   execute: (id: string, digest: string, request: string, save: boolean) =>
     call("Execute", id, digest, request, save),
   jobs: (id: string, cursor = "") => call("Jobs", id, cursor),
-  job: (id: string) => call("Job", id),
+  jobEvents: (id: string, after: number) => call("JobEvents", id, after),
   jobStatus: (id: string) => call("JobStatus", id),
   storedPlan: (id: string) => call("Plan", id),
   cancel: (id: string) => call("Cancel", id),

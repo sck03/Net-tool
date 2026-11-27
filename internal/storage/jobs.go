@@ -17,19 +17,7 @@ type jobEvent struct {
 
 func (s *Store) JobStatus(id string) (domain.Job, error) {
 	var j domain.Job
-	var body []byte
-	err := s.db.QueryRow("SELECT body FROM records WHERE kind='job' AND id=?", id).Scan(&body)
-	if errors.Is(err, sql.ErrNoRows) {
-		return j, ErrNotFound
-	}
-	if err != nil {
-		return j, err
-	}
-	plain, err := s.decrypt("job", id, body)
-	if err != nil {
-		return j, err
-	}
-	err = json.Unmarshal(plain, &j)
+	err := s.getRecord(s.readDB, "job", id, &j)
 	return j, err
 }
 
@@ -84,44 +72,6 @@ func (s *Store) writeJob(tx *sql.Tx, j domain.Job, updated string) error {
 	}
 	_, err = tx.Exec("INSERT INTO records(kind,id,body,updated,device,pending) VALUES('job',?,?,?,?,?) ON CONFLICT(kind,id) DO UPDATE SET revision=excluded.revision,body=excluded.body,updated=excluded.updated,device=excluded.device,pending=excluded.pending", j.ID, body, updated, j.DeviceID, j.FinishedAt == "")
 	return err
-}
-
-func (s *Store) loadEvents(j *domain.Job) error {
-	rows, err := s.db.Query("SELECT id,body FROM records WHERE kind='event' AND device=? ORDER BY revision", j.ID)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	j.Events = make([]domain.Event, 0)
-	for rows.Next() {
-		var id string
-		var body []byte
-		if err = rows.Scan(&id, &body); err != nil {
-			return err
-		}
-		plain, err := s.decrypt("event", id, body)
-		if err != nil {
-			return err
-		}
-		var e jobEvent
-		if err = json.Unmarshal(plain, &e); err != nil {
-			return err
-		}
-		if e.Event.Sequence > j.EventCount {
-			break
-		} // summary was read before a concurrent checkpoint
-		if e.JobID != j.ID || e.Event.Sequence != len(j.Events)+1 {
-			return fmt.Errorf("作业事件损坏")
-		}
-		j.Events = append(j.Events, e.Event)
-	}
-	if err = rows.Err(); err != nil {
-		return err
-	}
-	if len(j.Events) != j.EventCount {
-		return fmt.Errorf("作业事件不完整")
-	}
-	return nil
 }
 
 func (s *Store) recoverJobs() error {

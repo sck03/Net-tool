@@ -1,20 +1,26 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { api, errorText } from "../../shared/api";
-import type { Job } from "../../shared/types";
-import ResourcePager from "../config/ResourcePager.vue";
-const props = defineProps<{ job: Job }>();
+import type { Event, JobSummary } from "../../shared/types";
+import ResourcePager from "../../shared/ResourcePager.vue";
+const props = defineProps<{ job: JobSummary }>();
 const emit = defineEmits<{
   snapshot: [string];
   plan: [string];
   cancel: [string];
 }>();
-const detail = ref<Job>();
+const events = ref<Event[]>([]);
 const error = ref("");
 const page = ref(1);
-const events = computed(() => detail.value?.events || []);
-const visible = computed(() =>
-  events.value.slice((page.value - 1) * 50, page.value * 50),
+const retry = ref(0);
+const loading = ref(false);
+let loadedKey = "";
+watch(
+  () => props.job.id,
+  () => {
+    page.value = 1;
+  },
+  { flush: "sync" },
 );
 const evidence = computed(() => [
   ...new Set(
@@ -25,18 +31,39 @@ const evidence = computed(() => [
   ),
 ]);
 watch(
-  () => [props.job.id, props.job.eventCount, props.job.finishedAt],
+  () => [
+    props.job.id,
+    page.value,
+    Math.min(50, Math.max(0, props.job.eventCount - (page.value - 1) * 50)),
+    props.job.finishedAt,
+    retry.value,
+  ],
   async (_, __, cleanup) => {
     let current = true;
     cleanup(() => {
       current = false;
     });
     error.value = "";
+    const key = props.job.id + "/" + page.value;
+    if (key !== loadedKey) {
+      events.value = [];
+      loadedKey = key;
+    }
+    const offset = (page.value - 1) * 50;
+    const after = offset + events.value.length;
+    if (events.value.length === 50 || after >= props.job.eventCount) {
+      loading.value = false;
+      return;
+    }
+    loading.value = true;
     try {
-      const value = await api.job(props.job.id);
-      if (current) detail.value = value;
+      const value = await api.jobEvents(props.job.id, after);
+      if (current)
+        events.value = [...events.value, ...value.items].slice(0, 50);
     } catch (e) {
       if (current) error.value = errorText(e);
+    } finally {
+      if (current) loading.value = false;
     }
   },
   { immediate: true },
@@ -44,7 +71,10 @@ watch(
 </script>
 <template>
   <div class="job-detail">
-    <p v-if="job.error || error" class="error-box">{{ job.error || error }}</p>
+    <p v-if="job.error" class="error-box">{{ job.error }}</p>
+    <p v-if="error" class="error-box">
+      {{ error }} <button @click="retry++">重试读取事件</button>
+    </p>
     <p v-if="job.recovery" class="notice">{{ job.recovery }}</p>
     <div class="row">
       <button class="text-button" @click="emit('plan', job.planId)">
@@ -73,14 +103,15 @@ watch(
       </button>
     </div>
     <ol class="timeline">
-      <li v-for="e in visible" :key="e.sequence">
+      <li v-for="e in events" :key="e.sequence">
         <span>{{
           new Date(e.at).toLocaleString("zh-CN", { hour12: false })
         }}</span>
         <p>{{ e.message }}</p>
       </li>
     </ol>
-    <ResourcePager v-model="page" :total="events.length" :page-size="50" />
+    <p v-if="loading" class="muted" role="status">读取事件中…</p>
+    <ResourcePager v-model="page" :total="job.eventCount" :page-size="50" />
     <p class="muted mono">作业 {{ job.id }} · 设备 {{ job.deviceId }}</p>
   </div>
 </template>

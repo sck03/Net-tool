@@ -81,7 +81,7 @@ func TestClosedTransportInvalidatesLeaseAndAllowsReconnect(t *testing.T) {
 		time.Sleep(time.Millisecond)
 	}
 	infos, err := s.Sessions()
-	if err != nil || len(infos) != 1 || infos[0].Connected || infos[0].LatestSnapshotID != "" {
+	if err != nil || len(infos) != 0 {
 		t.Fatalf("stale lease: %+v %v", infos, err)
 	}
 	if _, err := s.CreatePlan(d.ID, "old-snapshot", domain.Intent{}, "change"); err == nil {

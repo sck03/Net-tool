@@ -78,8 +78,14 @@ type Repository interface {
 	// History returns snapshot/job summaries; an empty device selects all devices.
 	// Newest first. The cursor belongs to this kind/device and is not a timestamp.
 	History(kind, device, cursor string, limit int) (domain.Page[json.RawMessage], error)
-	// JobStatus excludes event bodies; Get into *domain.Job includes the stream.
+	// JobStatus and Get exclude event bodies. Read events through bounded pages.
 	JobStatus(id string) (domain.Job, error)
+	JobEvents(id string, after, limit int) (domain.EventPage, error)
+	// ArchiveSnapshot commits the observation, device identity and optional job
+	// evidence together. It updates job only after a successful commit.
+	ArchiveSnapshot(domain.Snapshot, domain.Device, *domain.Job) error
+	SnapshotView(id string) (domain.SnapshotView, error)
+	SnapshotSource(id, source string) (string, error)
 	ClaimedJob(requestID string) (string, error)
 	Delete(kind, id string) error
 	Claim(domain.Job) (string, error)

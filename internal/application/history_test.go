@@ -83,11 +83,11 @@ type failIdentityRepo struct {
 	fail atomic.Bool
 }
 
-func (r *failIdentityRepo) Put(kind, id string, value any) error {
-	if kind == "device" && r.fail.Load() {
+func (r *failIdentityRepo) ArchiveSnapshot(snapshot domain.Snapshot, device domain.Device, job *domain.Job) error {
+	if r.fail.Load() {
 		return errors.New("identity write failed")
 	}
-	return r.Repository.Put(kind, id, value)
+	return r.Repository.ArchiveSnapshot(snapshot, device, job)
 }
 
 func TestFailedIdentityWriteDoesNotPublishSnapshot(t *testing.T) {

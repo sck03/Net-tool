@@ -10,4 +10,14 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   reporter: [["list"], ["html", { open: "never" }]],
+  webServer:
+    process.env.REVIEW_MANAGED_SERVER === "1"
+      ? {
+          command:
+            '"..\\build\\bin\\NetWorkbench-review.exe" -listen 127.0.0.1:47839 -data-dir ../work/ci-review',
+          url: "http://127.0.0.1:47839/review-token",
+          timeout: 30000,
+          reuseExistingServer: false,
+        }
+      : undefined,
 });

@@ -1,8 +1,8 @@
 # 系统架构与设计决策
 
-状态：0.2.0-review.25 已实现审阅版。本文列出当前目录和契约；源码以 [ports.go](../internal/ports/ports.go) 为准。本轮维护边界见 [项目维护规范](35-project-maintenance.md)，需求映射见 [实现对照](11-implementation.md)。
+状态：0.2.0-review.26 已实现审阅版。本文列出当前目录和契约；源码以 [ports.go](../internal/ports/ports.go) 为准。本轮维护边界见 [项目维护规范](35-project-maintenance.md)，需求映射见 [实现对照](11-implementation.md)。
 
-review.25 增加 BackupRepository，将备份生命周期放到 application，bridge 不再依赖 storage。作业摘要与追加事件分别存储；历史与状态轮询只读摘要。usePlanReview、DraftBar、HistoryBrowser、JobDetails 分别管理计划编排、组合草稿、跨设备历史与证据详情；generated-contract.ts 由 Go 实际签名生成。见 [契约与性能重构](37-contract-events-performance.md)。review.24 的独立离线审计、CredentialRepository 原子连接保存和 SessionState 仍有效。
+review.26 通过 Repository.ArchiveSnapshot 原子提交快照来源、结构、设备身份和作业证据关联。SnapshotView、JobSummary 为明确的展示读模型；SnapshotSource 单来源读取，JobEvents 按序号每页最多 50 条。useConnections 管理连接转换，useJobTracker 跨选择跟踪作业；通用分页位于 shared，generated-contract.ts 从 Go 签名生成。见 [当前契约](38-atomic-evidence-read-models.md)。既有 BackupRepository、CredentialRepository、SessionState 和独立离线审计保持各自职责。
 
 review.23 将 SSH 兼容展示收敛到 inventory 内组件，候选指纹生命周期仍由连接用例负责。通用产品与现场部署资料分开；源码收录、文档和发布规则共享单一清单，避免多个脚本各自递归打包整个工作区。未新增运行依赖或变更领域、端口、存储契约。
 
@@ -12,7 +12,7 @@ review.19 保持现有端口边界，终端输出采用按需增长、最多 1 M
 
 review.18 将当前快照失效集中在 application/snapshots.go：每次内部采集开始即撤销旧基线；普通执行/清空开始前、重启前及保存前分别失效。历史记录不删除，只有成功归档的最新观测才能重新用于规划。取消、写失败与重启未知不能把 preflight/cleared 快照冒充操作后状态。
 
-脱敏算法位于 session/cli/redaction.go，与 I/O 循环分开；Normalize 对普通 UTF-8 文本直接复用，只有控制字节才进入状态机。bridge 在一次响应内按相同原文复用脱敏字符串，仍复制可变资源字段以防止污染原快照；缓存不跨请求、不新增全局配置缓存。上述 review.18 变化未改数据库；当前存储契约以本页 SQLite v6 / NWBK4 说明为准。
+脱敏算法位于 session/cli/redaction.go，与 I/O 循环分开；Normalize 对普通 UTF-8 文本直接复用，只有控制字节才进入状态机。bridge 复制结构化资源的可变字段后脱敏，配置原文仅在 SnapshotSource 返回时脱敏；没有跨请求原文缓存。当前存储契约为 SQLite v7 / NWBK5。
 
 ## 1. 架构形态
 
@@ -118,7 +118,7 @@ CLI 的 normalizer 保留跨分片 ANSI/CRLF/UTF-8 状态，只扫描新内容�
 
 Repository.Records 使用 Go 迭代器逐条返回解密记录；review.13 按持久写入序号 revision 降序，避免时钟同值和回拨造成乱序。停止或报错均释放数据库游标。应用迭代时不可嵌套调用仓库，启动恢复先收集未完成作业、结束扫描后再写检查点。SQLite 使用 `(kind,revision DESC)` 索引；request 唯一索引通过 ClaimedJob 提供直接防重查询，核心不接触 SQL。旧 List 和 Terminal 查询接口均已删除。
 
-review.14 的 Repository.History 使用 `(kind,device,revision DESC)` 索引，在数据库内筛选和限制数量。快照摘要与原文同一行原子写入，但用独立 AAD 加密，只含 id/deviceId/at/complete；列表不再解密完整配置。device 是不透明档案 ID 的明文索引，地址/名称/凭据不进入索引。导入从认证正文重新派生索引与摘要，不备份冗余列。Jobs/Snapshots 改为 `(id,cursor) → {items,next}`，应用每页 30 条，不保留旧数组接口。游标绑定设备和类型，以字符串传输 revision，避免 JavaScript 整数精度损失。
+Repository.History 使用 `(kind,device,revision DESC)` 索引，在数据库内筛选和限制数量。快照摘要与结构同一行写入，用独立 AAD 加密，只含 id/deviceId/at/complete；四来源原文在同一事务内分别写入 source 记录。device 是不透明的档案、作业或所属快照 ID 索引，地址/名称/凭据不进入索引。导入从认证正文重新派生索引与摘要，不备份冗余列。Jobs/Snapshots 为 `(id,cursor) → {items,next}`，应用每页 30 条；游标绑定设备和类型，以字符串传输 revision，避免 JavaScript 整数精度损失。
 
 前端历史按需追加、按 ID 去重；设备选择代次和历史刷新代次共同拒绝迟到页。刷新或作业结束重新读取第一页，追加请求失败保留原列表和游标。分页是实时历史，不是跨请求数据库快照：翻页期间被更新的旧作业可能移到第一页，刷新后查看。loadSnapshot 保持独立代次保护，后端仅在快照和身份档案持久化均成功后发布可规划基线。
 
@@ -128,7 +128,7 @@ review.10 的 Comware 解析器在适配层验证独立结束行和 VLAN 范围�
 
 review.12 将 VLAN 集合运算和命令分批分别放在 Comware 的 vlan_sets.go、vlan_commands.go；领域只验证 ID、数量、重复及冲突，不携带厂商命令上限。规划器保留资源级 diff，发送步骤按手册最多 10 组压缩范围，保持增加/PVID/移除顺序。Comware 驱动为 /0.3.2。旧 SQLite 升级逻辑已在 review.13 删除。
 
-schema.go 仅初始化 SQLite v6 空库，拒绝旧格式且不自动删除数据。jobs.go 在同一事务追加加密事件并写入轻量作业摘要；pending 索引供启动恢复使用。maintenance.go 按引用保护删除记录，保留正文不重写，有可回收页才 VACUUM。BackupRepository 协调导出/恢复；独立只读连接以 WAL 一致视图导出 NWBK4，避免占住单写连接。归档逐帧认证与有界压缩，导入验证结束帧、事件连续性及所属作业；仅空库单事务恢复，完成结果保留，中断标记未知。
+schema.go 仅初始化 SQLite v7 空库，拒绝旧格式且不自动删除数据。jobs.go 在同一事务追加加密事件并写入轻量作业摘要；pending 索引供启动恢复使用。maintenance.go 按引用保护删除记录，保留正文不重写，有可回收页才 VACUUM。BackupRepository 协调导出/恢复；独立只读连接以 WAL 一致视图导出 NWBK5，避免占住单写连接。归档逐帧认证与有界压缩，导入验证结束帧、事件连续性及所属作业；仅空库单事务恢复，完成结果保留，中断标记未知。
 
 Comware 当前驱动为 /0.3.6。静态路由目的前缀统一掩码化；Unknown 中存在未建模 ip route-static 属性或缺省策略时，只拒绝路由规划，避免把 preference/description/VRF 配置误当为空。不相关的系统名修改仍可独立规划。复杂路由参考不自动升级为执行能力。
 
@@ -169,7 +169,7 @@ type ResetDriver interface {
 }
 ```
 
-内部 driver_api_major=3；配置目录 schema_version=1，恢复包 NWBK4，SQLite user_version=6。Driver 是注册所需的只读契约，其余接口按实现能力组合。接口存在表示实现可调用，不表示设备已认证：创建计划和执行前仍核对身份、通道和 Required 能力。执行支持在 Claim 前解析，缺少规划、保存或重置实现时返回错误，不能靠空方法、零值重启步骤或 panic 兜底。构造服务时复制注册表；驱动实例须保持不可变或自行保障并发安全。
+内部 driver_api_major=3；配置目录 schema_version=1，恢复包 NWBK5，SQLite user_version=7。Driver 是注册所需的只读契约，其余接口按实现能力组合。接口存在表示实现可调用，不表示设备已认证：创建计划和执行前仍核对身份、通道和 Required 能力。执行支持在 Claim 前解析，缺少规划、保存或重置实现时返回错误，不能靠空方法、零值重启步骤或 panic 兜底。构造服务时复制注册表；驱动实例须保持不可变或自行保障并发安全。
 
 接口参数不出现具体 SSH/串口类型。设备适配器将规划结果编译成步骤，当前执行模型仍面向 CLI。NETCONF 事务执行器尚未实现，届时需设计协议适用的业务端口，不能把现有字符串步骤描述为通用协议支持。
 

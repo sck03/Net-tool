@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"networkworkbench/internal/domain"
+	"slices"
 )
 
 type SessionInfo struct {
@@ -88,16 +89,23 @@ func (s *Service) Disconnect(id string) error {
 }
 
 func (s *Service) Sessions() ([]SessionInfo, error) {
-	devices, err := s.Devices()
-	if err != nil {
-		return nil, err
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ids := make([]string, 0, len(s.live)+len(s.manual))
+	for id := range s.live {
+		ids = append(ids, id)
 	}
+	for id := range s.manual {
+		if s.live[id] == nil {
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
 	out := []SessionInfo{}
-	for _, d := range devices {
-		s.mu.Lock()
-		l := s.liveLocked(d.ID)
-		info := SessionInfo{DeviceID: d.ID, Capabilities: []domain.Capability{}}
-		if m := s.manual[d.ID]; m != nil {
+	for _, id := range ids {
+		l := s.liveLocked(id)
+		info := SessionInfo{DeviceID: id, Capabilities: []domain.Capability{}}
+		if m := s.manual[id]; m != nil {
 			info.ManualID = m.info.ID
 			info.EndpointID = m.info.EndpointID
 		}
@@ -107,8 +115,9 @@ func (s *Service) Sessions() ([]SessionInfo, error) {
 			info.LatestSnapshotID = l.latest
 			info.Capabilities = l.driver.Capabilities(l.identity, l.endpoint.Kind)
 		}
-		s.mu.Unlock()
-		out = append(out, info)
+		if info.Connected || info.ManualID != "" {
+			out = append(out, info)
+		}
 	}
 	return out, nil
 }

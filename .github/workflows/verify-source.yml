@@ -7,6 +7,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -19,6 +21,8 @@ jobs:
         with:
           python-version: '3.13'
       - name: Repository, architecture and documentation
+        env:
+          DIFF_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         shell: pwsh
         run: |
           python scripts/check_repository.py
@@ -29,7 +33,19 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Frontend architecture check failed' }
           go test ./internal/architecture
           if ($LASTEXITCODE -ne 0) { throw 'Go architecture check failed' }
-          go test ./internal/application ./internal/storage ./internal/audit ./internal/session/cli ./internal/bridge
+          $packages = @('./internal/application','./internal/storage','./internal/audit','./internal/session/cli','./internal/bridge')
+          $base = $env:DIFF_BASE
+          git cat-file -e "$base^{commit}" 2>$null
+          $changed = if ($LASTEXITCODE -eq 0) { (git diff --name-only $base HEAD) -join "`n" } else { '*' }
+          $rules = @{
+            './internal/adapters/comware' = 'internal/(adapters/comware|domain|ports)/'
+            './internal/adapters/simulator' = 'internal/(adapters/simulator|domain|ports|storage)/'
+            './internal/session/terminal' = 'internal/(session/terminal|ports)/'
+            './internal/transport' = 'internal/(transport|session/|ports)/'
+            './internal/bootstrap' = 'internal/(bootstrap|application|ports|storage)/'
+          }
+          foreach ($package in $rules.Keys) { if ($changed -eq '*' -or $changed -match $rules[$package]) { $packages += $package } }
+          go test @packages
           if ($LASTEXITCODE -ne 0) { throw 'Core regression checks failed' }
           python scripts/check_docs.py
           if ($LASTEXITCODE -ne 0) { throw 'Documentation check failed' }
@@ -53,3 +69,14 @@ jobs:
         run: |
           go build -trimpath -o build/bin/NetWorkbench-review.exe ./cmd/review
           if ($LASTEXITCODE -ne 0) { throw 'Review server build failed' }
+      - name: Critical UI lifecycle regressions
+        working-directory: frontend
+        env:
+          REVIEW_URL: http://127.0.0.1:47839
+          REVIEW_MANAGED_SERVER: '1'
+        shell: pwsh
+        run: |
+          npx playwright install chromium
+          if ($LASTEXITCODE -ne 0) { throw 'Browser install failed' }
+          npm test -- tests/lifecycle.spec.ts
+          if ($LASTEXITCODE -ne 0) { throw 'UI lifecycle regression failed' }

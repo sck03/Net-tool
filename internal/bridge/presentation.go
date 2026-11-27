@@ -39,16 +39,7 @@ func redactPlan(p domain.Plan) domain.Plan {
 	return p
 }
 
-func redactJob(j domain.Job) domain.Job {
+func redactJob(j domain.JobSummary) domain.JobSummary {
 	j.Error, j.Recovery = cli.Redact(j.Error), cli.Redact(j.Recovery)
-	j.Events = slices.Clone(j.Events)
-	for i := range j.Events {
-		j.Events[i].Message = cli.Redact(j.Events[i].Message)
-	}
 	return j
-}
-
-func snapshotView(s domain.Snapshot) domain.Snapshot {
-	s.Raw, s.StartupRaw, s.Main.Raw, s.Backup.Raw = "", "", "", ""
-	return redactSnapshot(s)
 }

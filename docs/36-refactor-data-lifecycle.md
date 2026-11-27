@@ -2,7 +2,7 @@
 
 日期：2026-11-27（Asia/Shanghai）；版本：0.2.0-review.24。
 
-本文保留 review.24 的历史设计。当前存储、备份、契约及维护规则已由 [review.25 重构](37-contract-events-performance.md)替代，使用 SQLite v6 / NWBK4，不再保留旧库升级分支。
+本文保留 review.24 的历史设计。当前存储、备份、契约及维护规则已由 [review.26 重构](38-atomic-evidence-read-models.md)替代，使用 SQLite v7 / NWBK5，不再保留旧库升级分支。
 
 ## 连接与输入一致性
 

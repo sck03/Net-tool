@@ -4,7 +4,7 @@ import { api, errorText } from "../../shared/api";
 import {
   blankCredentials,
   type Device,
-  type Snapshot,
+  type SnapshotView,
   type TerminalInfo,
 } from "../../shared/types";
 import Icon from "../../shared/Icon.vue";
@@ -17,7 +17,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   changed: [];
   close: [];
-  connected: [Snapshot];
+  connected: [SnapshotView];
   terminal: [TerminalInfo];
 }>();
 const form = ref<Device>(JSON.parse(JSON.stringify(props.device)));

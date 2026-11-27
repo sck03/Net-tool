@@ -1,5 +1,50 @@
 import { test, expect } from "@playwright/test";
 
+test("large audit results bound rendered rows while exporting the complete report", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "配置检查", exact: true }).click();
+  await page.getByLabel("配置文本 1", { exact: true }).fill("sysname audit");
+  const report = {
+    addresses: Array.from({ length: 121 }, (_, index) => ({
+      device: "fixture",
+      interface: "GE" + (index + 1),
+      address: "192.0.2.1/24",
+      network: "192.0.2.0/24",
+    })),
+    findings: Array.from({ length: 121 }, (_, index) => ({
+      device: "fixture",
+      severity: "warning",
+      code: "fixture",
+      message: "发现 " + (index + 1),
+    })),
+    limitations: [],
+  };
+  await page.route("**/api/ReviewConfigs", (route) =>
+    route.fulfill({ json: { result: report } }),
+  );
+  await page.getByRole("button", { name: "检查配置", exact: true }).click();
+  const result = page.getByRole("region", { name: "检查结果", exact: true });
+  await expect(result.locator("tbody tr")).toHaveCount(50);
+  await expect(result.locator(".audit-finding")).toHaveCount(50);
+  await result
+    .getByRole("navigation")
+    .first()
+    .getByRole("button", { name: "下一页" })
+    .click();
+  await expect(result.locator("tbody tr").first()).toContainText("GE51");
+  const download = page.waitForEvent("download");
+  await result.getByRole("button", { name: "导出报告" }).click();
+  const stream = await (await download).createReadStream();
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream!) chunks.push(Buffer.from(chunk));
+  const exported = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  expect(exported.addresses).toHaveLength(121);
+  expect(exported.findings).toHaveLength(121);
+  await page.unrouteAll({ behavior: "wait" });
+});
+
 test("offline configuration review keeps V5 separate and invalidates edited results", async ({
   page,
 }) => {

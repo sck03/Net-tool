@@ -82,7 +82,7 @@ func (s *Store) Maintain(ctx context.Context, protectedSnapshots, protectedSessi
 
 func (s *Store) pruneRecords(ctx context.Context, tx *sql.Tx, snapshots, sessions []string, deleted map[string]int) error {
 	type meta struct{ kind, id, device, updated string }
-	rows, err := tx.Query("SELECT kind,id,device,updated FROM records WHERE kind!='event' ORDER BY revision DESC")
+	rows, err := tx.Query("SELECT kind,id,device,updated FROM records WHERE kind NOT IN ('event','source') ORDER BY revision DESC")
 	if err != nil {
 		return err
 	}
@@ -141,9 +141,10 @@ func (s *Store) pruneRecords(ctx context.Context, tx *sql.Tx, snapshots, session
 			for _, id := range j.EvidenceSnapshotIDs {
 				keepSnapshots[id] = true
 			}
-			// A crash between saving a snapshot and its next job checkpoint can
-			// leave evidence outside the list. Protect that execution window.
-			if len(j.EvidenceSnapshotIDs) == 0 && j.DeviceID != "" && j.At != "" {
+			// Keep the full observation window when recovering an interrupted job,
+			// including partially registered evidence. Completed atomic archives
+			// are fully described by their references and need no interval scan.
+			if (j.FinishedAt == "" || j.Status == "recovery_required") && j.DeviceID != "" && j.At != "" {
 				end := j.FinishedAt
 				if end == "" {
 					end = domain.Now()
@@ -228,6 +229,17 @@ func (s *Store) pruneRecords(ctx context.Context, tx *sql.Tx, snapshots, session
 	}
 	for _, m := range records {
 		if drop[m.kind+"/"+m.id] {
+			if m.kind == "snapshot" {
+				result, err := tx.Exec("DELETE FROM records WHERE kind='source' AND device=?", m.id)
+				if err != nil {
+					return err
+				}
+				count, err := result.RowsAffected()
+				if err != nil {
+					return err
+				}
+				deleted["source"] += int(count)
+			}
 			if _, err := tx.Exec("DELETE FROM records WHERE kind=? AND id=?", m.kind, m.id); err != nil {
 				return err
 			}

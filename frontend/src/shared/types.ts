@@ -1,6 +1,5 @@
 export type * from "./generated-contract";
 import type { Credentials, Endpoint } from "./generated-contract";
-export type HistoryPage<T> = { items: T[]; next: string };
 export const blankCredentials = (): Credentials => ({
   username: "",
   password: "",
