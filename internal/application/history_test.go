@@ -55,7 +55,7 @@ func TestExecuteDoesNotReadUnrelatedJobHistory(t *testing.T) {
 	p := plan(t, f, domain.Intent{Sysname: ptr("INDEXED")})
 	// Another device's historical job must not interfere with this request.
 	other := domain.Job{ID: domain.ID(), DeviceID: "another-device", FinishedAt: domain.Now()}
-	if err := f.db.Put("job", other.ID, other); err != nil {
+	if err := f.db.SaveJob(other); err != nil {
 		t.Fatal(err)
 	}
 	request := domain.ID()

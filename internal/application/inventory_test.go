@@ -7,6 +7,7 @@ import (
 
 	"networkworkbench/internal/adapters/comware"
 	"networkworkbench/internal/application"
+	"networkworkbench/internal/domain"
 	"networkworkbench/internal/ports"
 	"networkworkbench/internal/storage"
 )
@@ -55,5 +56,27 @@ func TestDeleteCannotRaceWithDeviceUpdate(t *testing.T) {
 	}
 	if _, err := s.Device(f.d.ID); err == nil {
 		t.Fatal("deleted device still exists")
+	}
+}
+
+func TestSaveDeviceRejectsDuplicateEndpointIDs(t *testing.T) {
+	f := setup(t, "comware5")
+	d := domain.Device{Name: "duplicate", Platform: "comware5", Endpoints: []domain.Endpoint{
+		{ID: "same", Kind: "ssh", Host: "192.0.2.1", Port: 22},
+		{ID: "same", Kind: "ssh", Host: "192.0.2.2", Port: 22},
+	}}
+	if _, err := f.s.SaveDevice(d); err == nil {
+		t.Fatal("ambiguous endpoint identifiers accepted")
+	}
+	d.Endpoints[0].ID, d.Endpoints[1].ID = "", ""
+	saved, err := f.s.SaveDevice(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Endpoints[0].ID == "" || saved.Endpoints[0].ID == saved.Endpoints[1].ID {
+		t.Fatal("missing unique IDs", saved)
+	}
+	if d.Endpoints[0].ID != "" {
+		t.Fatal("save mutated input endpoints")
 	}
 }

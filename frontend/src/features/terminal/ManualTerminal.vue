@@ -23,7 +23,7 @@ const props = defineProps<{
   platforms: { id: string; label: string }[];
   visible: boolean;
 }>();
-const emit = defineEmits<{ closed: [] }>();
+const emit = defineEmits<{ closed: []; ended: [] }>();
 const host = ref<HTMLDivElement>();
 const notice = ref("");
 const search = ref("");
@@ -57,6 +57,7 @@ term.loadAddon(finder);
 term.parser.registerOscHandler(52, () => true);
 const {
   failure,
+  ready,
   closing,
   unavailable,
   send,
@@ -68,6 +69,7 @@ const {
   props.session.id,
   (bytes, consumed) => term.write(bytes, consumed),
   () => props.visible,
+  () => emit("ended"),
 );
 const encoder = new TextEncoder();
 const pasteTooLarge = computed(
@@ -144,6 +146,9 @@ watch(
     }
   },
 );
+watch(ready, (value) => {
+  if (value) resize();
+});
 watch(fontSize, (value) => {
   if (!Number.isFinite(value) || value < 10 || value > 24) return;
   term.options.fontSize = value;

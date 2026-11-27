@@ -386,11 +386,11 @@ type failRepo struct {
 	fail atomic.Bool
 }
 
-func (f *failRepo) Put(kind, id string, v any) error {
-	if f.fail.Load() && kind == "job" {
+func (f *failRepo) SaveJob(j domain.Job) error {
+	if f.fail.Load() {
 		return errors.New("disk full")
 	}
-	return f.Repository.Put(kind, id, v)
+	return f.Repository.SaveJob(j)
 }
 func TestCheckpointStorageFailureStopsBeforeMutation(t *testing.T) {
 	f := setup(t, "comware5")

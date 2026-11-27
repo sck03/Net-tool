@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from "vue";
-import type { StorageStats } from "../../shared/types";
+import type { StorageStats, MaintenancePreview } from "../../shared/types";
 import { api, errorText } from "../../shared/api";
 import Icon from "../../shared/Icon.vue";
 import { utf8Length } from "../../shared/validation";
@@ -12,6 +12,20 @@ const password = ref("");
 const busy = ref(false);
 const message = ref("");
 const stats = ref<StorageStats>();
+const preview = ref<MaintenancePreview>();
+async function previewCleanup() {
+  if (busy.value) return;
+  busy.value = true;
+  message.value = "";
+  preview.value = undefined;
+  try {
+    preview.value = await api.previewMaintenance();
+  } catch (error) {
+    message.value = errorText(error);
+  } finally {
+    busy.value = false;
+  }
+}
 const mib = (bytes: number) => (bytes / 1048576).toFixed(2) + " MiB";
 let statsRequest = 0;
 let disposed = false;
@@ -36,6 +50,7 @@ async function maintain() {
   message.value = "";
   try {
     const result = await api.maintainStorage();
+    preview.value = undefined;
     ++statsRequest;
     stats.value = result.after;
     const count = Object.values(result.deleted).reduce((a, b) => a + b, 0);
@@ -57,7 +72,10 @@ async function archive(importing = false) {
       : await api.exportBackup(password.value);
     password.value = "";
     emit("changed");
-    if (importing) await refreshStats();
+    if (importing) {
+      preview.value = undefined;
+      await refreshStats();
+    }
   } catch (e) {
     message.value = errorText(e);
   } finally {
@@ -123,7 +141,21 @@ async function archive(importing = false) {
       <p class="muted">
         整理时保留所有作业证据、当前会话和有效计划引用；普通快照保留每台最近 20
         份及最近 30 天记录。 清理 7 天前未执行的草稿、超过 24
-        小时且无引用的凭据，并回收数据库空间；保留记录不会被重复改写。
+        小时且无引用的凭据，并按空间阈值回收数据库空闲页；保留记录不会被重复改写。
+      </p>
+      <button :disabled="busy" @click="previewCleanup">预览可清理记录</button>
+      <p v-if="preview" class="notice">
+        可清理
+        {{
+          Object.values(preview.candidates).reduce(
+            (sum, count) => sum + count,
+            0,
+          )
+        }}
+        条记录，加密内容约
+        {{
+          mib(preview.recordBytes)
+        }}。实际清理时重新核对引用；此值不等于文件缩减量。
       </p>
       <button :disabled="busy" @click="maintain">
         {{ busy ? "处理中…" : "整理过期数据并回收空间" }}

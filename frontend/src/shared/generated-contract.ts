@@ -33,11 +33,31 @@ export interface AuditReport {
 }
 export interface Capability {
   implemented: boolean;
-  id: string;
-  status: string;
+  id: CapabilityID;
+  status: CapabilityStatus;
   enabled: boolean;
   reason: string;
 }
+export type CapabilityID =
+  | "facts.read"
+  | "config.running.read"
+  | "config.startup.read"
+  | "system.name"
+  | "interface.description"
+  | "interface.admin_state"
+  | "interface.ipv4"
+  | "vlan.ensure"
+  | "vlan.delete"
+  | "switchport.access"
+  | "switchport.trunk"
+  | "route.static.ipv4"
+  | "bootstrap.ssh"
+  | "config.apply"
+  | "config.persist"
+  | "reset.startup"
+  | "system.reboot";
+export type CapabilityStatus =
+  "implemented" | "simulation_verified" | "experimental" | "not_implemented";
 export interface CommandReference {
   id: string;
   category: string;
@@ -93,7 +113,7 @@ export interface Endpoint {
 export interface Event {
   sequence: number;
   at: string;
-  stage: string;
+  stage: JobStatus;
   step: number;
   message: string;
   effect: string;
@@ -129,6 +149,27 @@ export interface InterfaceChange {
   removeVlans?: number[];
   ipv4?: string;
 }
+export type JobStatus =
+  | "queued"
+  | "preflight"
+  | "not_started"
+  | "stale"
+  | "applying"
+  | "interrupted"
+  | "verifying"
+  | "management_verifying"
+  | "applied_unsaved"
+  | "persisting"
+  | "persisted"
+  | "save_uncertain"
+  | "storage_failed"
+  | "verification_failed"
+  | "clearing_startup"
+  | "startup_cleared"
+  | "rebooting"
+  | "reidentifying"
+  | "awaiting_bootstrap"
+  | "recovery_required";
 export interface JobSummary {
   saveRequested: boolean;
   id: string;
@@ -136,7 +177,7 @@ export interface JobSummary {
   deviceId: string;
   requestId: string;
   kind: string;
-  status: string;
+  status: JobStatus;
   applied: string;
   verified: string;
   persisted: string;
@@ -147,6 +188,10 @@ export interface JobSummary {
   afterSnapshotId: string;
   evidenceSnapshotIds?: string[];
   eventCount: number;
+}
+export interface MaintenancePreview {
+  candidates: Record<string, number>;
+  recordBytes: number;
 }
 export interface MaintenanceResult {
   before: StorageStats;
@@ -228,6 +273,7 @@ export interface SessionInfo {
   deviceId: string;
   connected: boolean;
   manualId?: string;
+  manualClosed: boolean;
   endpointId: string;
   latestSnapshotId: string;
   capabilities: Capability[];
@@ -274,6 +320,11 @@ export interface StorageStats {
   recordBytes: number;
   records: Record<string, number>;
 }
+export interface TerminalAttachment {
+  epoch: number;
+  cursor: number;
+  sequence: number;
+}
 export interface TerminalInfo {
   id: string;
   deviceId: string;
@@ -291,8 +342,9 @@ export interface VLANChange {
   delete: boolean;
 }
 export interface BridgeContract {
+  AttachTerminal(arg1: string): Promise<TerminalAttachment>;
   Cancel(arg1: string): Promise<void>;
-  CloseTerminal(arg1: string): Promise<void>;
+  CloseTerminal(arg1: string, arg2: number): Promise<void>;
   Collect(arg1: string): Promise<SnapshotView>;
   CommandReference(arg1: string): Promise<CommandReference[]>;
   Connect(arg1: string, arg2: string, arg3: Credentials): Promise<SnapshotView>;
@@ -327,10 +379,20 @@ export interface BridgeContract {
   ): Promise<TerminalInfo>;
   Plan(arg1: string): Promise<Plan>;
   Platforms(): Promise<Platform[]>;
+  PreviewMaintenance(): Promise<MaintenancePreview>;
   ProbeWithOptions(arg1: string, arg2: number, arg3: boolean): Promise<string>;
   ReadCommands(arg1: string): Promise<string[]>;
-  ReadTerminal(arg1: string, arg2: number): Promise<TerminalOutput>;
-  ResizeTerminal(arg1: string, arg2: number, arg3: number): Promise<void>;
+  ReadTerminal(
+    arg1: string,
+    arg2: number,
+    arg3: number,
+  ): Promise<TerminalOutput>;
+  ResizeTerminal(
+    arg1: string,
+    arg2: number,
+    arg3: number,
+    arg4: number,
+  ): Promise<void>;
   ReviewConfigs(arg1: AuditInput): Promise<AuditReport>;
   RunQuery(arg1: string, arg2: string): Promise<string>;
   SaveConnection(
@@ -349,7 +411,12 @@ export interface BridgeContract {
   Snapshots(arg1: string, arg2: string): Promise<PageSnapshotSummary>;
   StorageStats(): Promise<StorageStats>;
   StoreCredentials(arg1: Credentials): Promise<string>;
-  WriteTerminal(arg1: string, arg2: number, arg3: string): Promise<void>;
+  WriteTerminal(
+    arg1: string,
+    arg2: number,
+    arg3: number,
+    arg4: string,
+  ): Promise<void>;
 }
 type Shape =
   | null
@@ -384,6 +451,7 @@ const models: Record<string, Shape> = {
     { addVlans: ["array", null], removeVlans: ["array", null] },
   ],
   JobSummary: ["object", { evidenceSnapshotIds: ["array", null] }],
+  MaintenancePreview: ["object", { candidates: ["map", null] }],
   MaintenanceResult: [
     "object",
     { before: "StorageStats", after: "StorageStats", deleted: ["map", null] },
@@ -419,6 +487,7 @@ const models: Record<string, Shape> = {
   TerminalOutput: ["object", { data: ["bytes"] }],
 };
 const shapes: Record<keyof BridgeContract, Shape> = {
+  AttachTerminal: null,
   Cancel: null,
   CloseTerminal: null,
   Collect: "SnapshotView",
@@ -439,6 +508,7 @@ const shapes: Record<keyof BridgeContract, Shape> = {
   OpenTerminal: null,
   Plan: "Plan",
   Platforms: ["array", "Platform"],
+  PreviewMaintenance: "MaintenancePreview",
   ProbeWithOptions: null,
   ReadCommands: ["array", null],
   ReadTerminal: "TerminalOutput",

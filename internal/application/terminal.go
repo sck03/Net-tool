@@ -4,16 +4,21 @@ import (
 	"context"
 	"fmt"
 	"sync"
+	"time"
 
 	"networkworkbench/internal/domain"
 	"networkworkbench/internal/ports"
 )
 
 type manualLive struct {
-	info    domain.TerminalInfo
-	session ports.InteractiveSession
-	release func()
-	once    sync.Once
+	info        domain.TerminalInfo
+	session     ports.InteractiveSession
+	release     func()
+	once        sync.Once
+	releaseOnce sync.Once
+	client      sync.RWMutex
+	epoch       uint64
+	done        chan struct{}
 }
 
 func (s *Service) OpenTerminal(ctx context.Context, id, endpointID string, credentials domain.Credentials, cols, rows int) (domain.TerminalInfo, error) {
@@ -63,10 +68,31 @@ func (s *Service) OpenTerminal(ctx context.Context, id, endpointID string, crede
 		session.Close()
 		return domain.TerminalInfo{}, fmt.Errorf("终端连接已取消或程序正在关闭")
 	}
-	s.manual[id] = &manualLive{info: info, session: session, release: release}
+	m := &manualLive{info: info, session: session, release: release, done: make(chan struct{})}
+	s.manual[id] = m
 	transferred = true
+	s.workers.Add(1)
 	s.mu.Unlock()
+	go s.watchTerminal(m)
 	return info, nil
+}
+
+// Release device ownership as soon as the stream ends. Retain its bounded tail
+// briefly for the renderer, then reclaim it even if the frontend disappeared.
+func (s *Service) watchTerminal(m *manualLive) {
+	defer s.workers.Done()
+	<-m.session.Done()
+	m.session.Close() // Wait for transport teardown before releasing ownership.
+	m.releaseOnce.Do(m.release)
+	timer := time.NewTimer(30 * time.Second)
+	defer timer.Stop()
+	select {
+	case <-s.ctx.Done():
+	case <-m.done:
+		return
+	case <-timer.C:
+	}
+	s.closeTerminal(m)
 }
 
 func (s *Service) terminal(id string) (*manualLive, error) {
@@ -80,28 +106,76 @@ func (s *Service) terminal(id string) (*manualLive, error) {
 	return nil, fmt.Errorf("手工会话已关闭或标识已过期")
 }
 
-func (s *Service) ReadTerminal(id string, cursor uint64) (domain.TerminalOutput, error) {
+func (s *Service) AttachTerminal(id string) (domain.TerminalAttachment, error) {
 	m, err := s.terminal(id)
 	if err != nil {
+		return domain.TerminalAttachment{}, err
+	}
+	m.client.Lock() // Existing writes/resize finish or hit the transport deadline.
+	defer m.client.Unlock()
+	m.epoch++
+	cursor, sequence := m.session.Position()
+	return domain.TerminalAttachment{Epoch: m.epoch, Cursor: cursor, Sequence: sequence}, nil
+}
+
+func (m *manualLive) checkClient(epoch uint64) error {
+	if epoch == 0 || epoch != m.epoch {
+		return fmt.Errorf("终端已由新界面接管，旧界面不能继续读写")
+	}
+	return nil
+}
+
+func (s *Service) ReadTerminal(id string, epoch, cursor uint64) (domain.TerminalOutput, error) {
+	m, err := s.terminal(id)
+	if err != nil {
+		return domain.TerminalOutput{}, err
+	}
+	m.client.RLock()
+	defer m.client.RUnlock()
+	if err := m.checkClient(epoch); err != nil {
 		return domain.TerminalOutput{}, err
 	}
 	return m.session.Read(cursor)
 }
 
-func (s *Service) WriteTerminal(ctx context.Context, id string, sequence uint64, data []byte) error {
+func (s *Service) WriteTerminal(ctx context.Context, id string, epoch, sequence uint64, data []byte) error {
 	m, err := s.terminal(id)
 	if err != nil {
+		return err
+	}
+	m.client.RLock()
+	defer m.client.RUnlock()
+	if err := m.checkClient(epoch); err != nil {
 		return err
 	}
 	return m.session.Write(ctx, sequence, data)
 }
 
-func (s *Service) ResizeTerminal(ctx context.Context, id string, cols, rows int) error {
+func (s *Service) ResizeTerminal(ctx context.Context, id string, epoch uint64, cols, rows int) error {
 	m, err := s.terminal(id)
 	if err != nil {
 		return err
 	}
+	m.client.RLock()
+	defer m.client.RUnlock()
+	if err := m.checkClient(epoch); err != nil {
+		return err
+	}
 	return m.session.Resize(ctx, cols, rows)
+}
+
+func (s *Service) CloseAttachedTerminal(id string, epoch uint64) error {
+	m, err := s.terminal(id)
+	if err != nil {
+		return nil
+	}
+	m.client.RLock()
+	defer m.client.RUnlock()
+	if err := m.checkClient(epoch); err != nil {
+		return err
+	}
+	s.closeTerminal(m)
+	return nil
 }
 
 func (s *Service) CloseTerminal(id string) error {
@@ -109,12 +183,19 @@ func (s *Service) CloseTerminal(id string) error {
 	if err != nil {
 		return nil
 	} // Closing an old ID must never close its replacement.
+	s.closeTerminal(m)
+	return nil
+}
+
+func (s *Service) closeTerminal(m *manualLive) {
 	m.once.Do(func() {
 		m.session.Close()
 		s.mu.Lock()
-		delete(s.manual, m.info.DeviceID)
+		if s.manual[m.info.DeviceID] == m {
+			delete(s.manual, m.info.DeviceID)
+		}
 		s.mu.Unlock()
-		m.release()
+		m.releaseOnce.Do(m.release)
+		close(m.done)
 	})
-	return nil
 }

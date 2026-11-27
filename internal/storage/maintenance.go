@@ -3,7 +3,6 @@ package storage
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"fmt"
 	"time"
 
@@ -68,7 +67,7 @@ func (s *Store) Maintain(ctx context.Context, protectedSnapshots, protectedSessi
 	if err != nil {
 		return r, err
 	}
-	if stats.ReclaimableBytes > 0 {
+	if stats.ReclaimableBytes >= 64<<20 || (stats.ReclaimableBytes >= 4<<20 && stats.ReclaimableBytes >= stats.DatabaseBytes/10) {
 		if _, err = s.db.ExecContext(ctx, "VACUUM"); err != nil {
 			return r, fmt.Errorf("记录已整理，数据库空间回收失败: %w", err)
 		}
@@ -80,171 +79,100 @@ func (s *Store) Maintain(ctx context.Context, protectedSnapshots, protectedSessi
 	return r, err
 }
 
-func (s *Store) pruneRecords(ctx context.Context, tx *sql.Tx, snapshots, sessions []string, deleted map[string]int) error {
-	type meta struct{ kind, id, device, updated string }
-	rows, err := tx.Query("SELECT kind,id,device,updated FROM records WHERE kind NOT IN ('event','source') ORDER BY revision DESC")
-	if err != nil {
-		return err
-	}
-	var records []meta
-	for rows.Next() {
-		var m meta
-		if err = rows.Scan(&m.kind, &m.id, &m.device, &m.updated); err != nil {
-			rows.Close()
-			return err
+// Candidate IDs stay in transaction-local SQLite tables; Go never loads the
+// whole history or decrypts job/plan bodies to resolve their references.
+func (s *Store) maintenancePlan(ctx context.Context, tx *sql.Tx, snapshots, sessions []string) (domain.MaintenancePreview, error) {
+	result := domain.MaintenancePreview{Candidates: map[string]int{}}
+	for _, query := range []string{
+		"CREATE TEMP TABLE protected_records(kind TEXT,id TEXT,PRIMARY KEY(kind,id)) WITHOUT ROWID",
+		"CREATE TEMP TABLE prune_records(kind TEXT,id TEXT,PRIMARY KEY(kind,id)) WITHOUT ROWID",
+	} {
+		if _, err := tx.ExecContext(ctx, query); err != nil {
+			return result, err
 		}
-		records = append(records, m)
 	}
-	err = rows.Err()
-	rows.Close()
-	if err != nil {
-		return err
-	}
-	load := func(m meta, value any) error {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		var body []byte
-		if err := tx.QueryRow("SELECT body FROM records WHERE kind=? AND id=?", m.kind, m.id).Scan(&body); err != nil {
-			return err
-		}
-		plain, err := s.decrypt(m.kind, m.id, body)
-		if err != nil {
-			return err
-		}
-		return json.Unmarshal(plain, value)
-	}
-	devices, keepPlans, keepSnapshots, keepSessions, keepSecrets := map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
-	for _, id := range snapshots {
-		keepSnapshots[id] = true
-	}
-	for _, id := range sessions {
-		keepSessions[id] = true
-	}
-	for _, m := range records {
-		switch m.kind {
-		case "device":
-			var d domain.Device
-			if err := load(m, &d); err != nil {
-				return err
-			}
-			devices[m.id] = true
-			for _, e := range d.Endpoints {
-				keepSecrets[e.CredentialRef] = true
-			}
-		case "job":
-			var j domain.Job
-			if err := load(m, &j); err != nil {
-				return err
-			}
-			keepPlans[j.PlanID], keepSnapshots[j.AfterSnapshotID] = true, true
-			for _, id := range j.EvidenceSnapshotIDs {
-				keepSnapshots[id] = true
-			}
-			// Keep the full observation window when recovering an interrupted job,
-			// including partially registered evidence. Completed atomic archives
-			// are fully described by their references and need no interval scan.
-			if (j.FinishedAt == "" || j.Status == "recovery_required") && j.DeviceID != "" && j.At != "" {
-				end := j.FinishedAt
-				if end == "" {
-					end = domain.Now()
-				}
-				evidence, err := tx.QueryContext(ctx, "SELECT id FROM records WHERE kind='snapshot' AND device=? AND updated>=? AND updated<=?", j.DeviceID, j.At, end)
-				if err != nil {
-					return err
-				}
-				for evidence.Next() {
-					var id string
-					if err = evidence.Scan(&id); err != nil {
-						evidence.Close()
-						return err
-					}
-					keepSnapshots[id] = true
-				}
-				err = evidence.Err()
-				evidence.Close()
-				if err != nil {
-					return err
-				}
+	for kind, ids := range map[string][]string{"snapshot": snapshots, "session": sessions} {
+		for _, id := range ids {
+			if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO protected_records VALUES(?,?)", kind, id); err != nil {
+				return result, err
 			}
 		}
-	}
-	claims, err := tx.Query("SELECT plan FROM claims")
-	if err != nil {
-		return err
-	}
-	for claims.Next() {
-		var id string
-		if err = claims.Scan(&id); err != nil {
-			claims.Close()
-			return err
-		}
-		keepPlans[id] = true
-	}
-	err = claims.Err()
-	claims.Close()
-	if err != nil {
-		return err
 	}
 	now := time.Now().UTC()
 	cutoff := func(days int) string { return now.AddDate(0, 0, -days).Format("2006-01-02T15:04:05.000000000Z") }
-	drop := map[string]bool{}
-	for _, m := range records {
-		if m.kind != "plan" {
-			continue
+	// Claims and jobs protect plans; live sessions protect their current drafts.
+	if _, err := tx.ExecContext(ctx, `INSERT INTO prune_records
+  SELECT 'plan',p.id FROM records p WHERE p.kind='plan' AND p.updated<?
+  AND NOT EXISTS(SELECT 1 FROM claims c WHERE c.plan=p.id)
+  AND NOT EXISTS(SELECT 1 FROM record_refs r WHERE r.target_kind='plan' AND r.target_id=p.id)
+  AND NOT EXISTS(SELECT 1 FROM record_refs r JOIN protected_records x ON x.kind=r.target_kind AND x.id=r.target_id WHERE r.kind='plan' AND r.id=p.id)`, cutoff(7)); err != nil {
+		return result, err
+	}
+	// Evidence survives ordinary retention, including interrupted job windows.
+	if _, err := tx.ExecContext(ctx, `INSERT INTO prune_records
+  SELECT 'snapshot',p.id FROM (SELECT id,device,updated,row_number() OVER(PARTITION BY device ORDER BY revision DESC) AS position FROM records WHERE kind='snapshot') p
+  WHERE p.updated<? AND (p.position>20 OR NOT EXISTS(SELECT 1 FROM records d WHERE d.kind='device' AND d.id=p.device))
+  AND NOT EXISTS(SELECT 1 FROM protected_records x WHERE x.kind='snapshot' AND x.id=p.id)
+  AND NOT EXISTS(SELECT 1 FROM record_refs r WHERE r.target_kind='snapshot' AND r.target_id=p.id
+   AND NOT EXISTS(SELECT 1 FROM prune_records x WHERE x.kind=r.kind AND x.id=r.id))
+  AND NOT EXISTS(SELECT 1 FROM records j WHERE j.kind='job' AND j.device=p.device AND j.observed_from!='' AND p.updated>=j.observed_from AND (j.observed_until='' OR p.updated<=j.observed_until))`, cutoff(30)); err != nil {
+		return result, err
+	}
+	for _, query := range []struct {
+		sql  string
+		args []any
+	}{
+		{`INSERT INTO prune_records SELECT 'source',s.id FROM records s JOIN prune_records p ON p.kind='snapshot' AND p.id=s.device WHERE s.kind='source'`, nil},
+		{`INSERT INTO prune_records SELECT 'secret',s.id FROM records s WHERE s.kind='secret' AND s.updated<?
+   AND NOT EXISTS(SELECT 1 FROM record_refs r WHERE r.target_kind='secret' AND r.target_id=s.id
+    AND NOT EXISTS(SELECT 1 FROM prune_records p WHERE p.kind=r.kind AND p.id=r.id))`, []any{cutoff(1)}},
+		{`INSERT INTO prune_records SELECT 'sim',s.id FROM records s WHERE s.kind='sim' AND NOT EXISTS(SELECT 1 FROM records d WHERE d.kind='device' AND d.id=s.id)`, nil},
+	} {
+		if _, err := tx.ExecContext(ctx, query.sql, query.args...); err != nil {
+			return result, err
 		}
-		var p domain.Plan
-		if err := load(m, &p); err != nil {
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT p.kind,count(*),sum(length(r.body)+coalesce(length(r.summary),0)) FROM prune_records p JOIN records r ON r.kind=p.kind AND r.id=p.id GROUP BY p.kind`)
+	if err != nil {
+		return result, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var kind string
+		var count int
+		var bytes int64
+		if err := rows.Scan(&kind, &count, &bytes); err != nil {
+			return result, err
+		}
+		result.Candidates[kind] = count
+		result.RecordBytes += bytes
+	}
+	return result, rows.Err()
+}
+
+func (s *Store) PreviewMaintenance(ctx context.Context, snapshots, sessions []string) (domain.MaintenancePreview, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return domain.MaintenancePreview{}, err
+	}
+	defer tx.Rollback() // Preview also rolls back temporary tables.
+	return s.maintenancePlan(ctx, tx, snapshots, sessions)
+}
+
+func (s *Store) pruneRecords(ctx context.Context, tx *sql.Tx, snapshots, sessions []string, deleted map[string]int) error {
+	preview, err := s.maintenancePlan(ctx, tx, snapshots, sessions)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM records WHERE (kind,id) IN (SELECT kind,id FROM prune_records)`); err != nil {
+		return err
+	}
+	for kind, count := range preview.Candidates {
+		deleted[kind] = count
+	}
+	for _, table := range []string{"prune_records", "protected_records"} {
+		if _, err := tx.ExecContext(ctx, "DROP TABLE "+table); err != nil {
 			return err
-		}
-		if !keepPlans[m.id] && !keepSessions[p.SessionID] && m.updated < cutoff(7) {
-			drop[m.kind+"/"+m.id] = true
-			continue
-		}
-		keepSnapshots[p.SnapshotID] = true
-		if p.Intent.SSH != nil {
-			keepSecrets[p.Intent.SSH.SecretRef] = true
-		}
-		for _, step := range p.Steps {
-			keepSecrets[step.SecretRef] = true
-		}
-	}
-	counts := map[string]int{}
-	for _, m := range records {
-		switch m.kind {
-		case "snapshot":
-			counts[m.device]++
-			if !keepSnapshots[m.id] && m.updated < cutoff(30) && (counts[m.device] > 20 || !devices[m.device]) {
-				drop[m.kind+"/"+m.id] = true
-			}
-		case "secret":
-			if !keepSecrets[m.id] && m.updated < cutoff(1) {
-				drop[m.kind+"/"+m.id] = true
-			}
-		case "sim":
-			if !devices[m.id] {
-				drop[m.kind+"/"+m.id] = true
-			}
-		}
-	}
-	for _, m := range records {
-		if drop[m.kind+"/"+m.id] {
-			if m.kind == "snapshot" {
-				result, err := tx.Exec("DELETE FROM records WHERE kind='source' AND device=?", m.id)
-				if err != nil {
-					return err
-				}
-				count, err := result.RowsAffected()
-				if err != nil {
-					return err
-				}
-				deleted["source"] += int(count)
-			}
-			if _, err := tx.Exec("DELETE FROM records WHERE kind=? AND id=?", m.kind, m.id); err != nil {
-				return err
-			}
-			deleted[m.kind]++
-			continue
 		}
 	}
 	return nil

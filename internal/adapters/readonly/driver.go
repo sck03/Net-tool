@@ -22,6 +22,7 @@ func (d Driver) Capabilities(domain.Identity, string) []domain.Capability {
 	return []domain.Capability{
 		{ID: "facts.read", Implemented: true, Status: "experimental", Enabled: true, Reason: "版本与原文采集；型号、序列号和运行模式尚未解析认证"},
 		{ID: "config.running.read", Implemented: true, Status: "experimental", Enabled: true, Reason: "仅保存原文，未实现资源解析与恢复验证"},
+		{ID: "config.startup.read", Implemented: true, Status: "experimental", Enabled: true, Reason: "采集启动查询原文；尚未验证主备文件内容与可恢复性"},
 		{ID: "config.apply", Status: "not_implemented", Reason: "此系统分支仅支持只读查询"},
 		{ID: "config.persist", Status: "not_implemented", Reason: "未实现保存与读回验证"},
 		{ID: "reset.startup", Status: "not_implemented", Reason: "未实现清空与默认状态验证"},

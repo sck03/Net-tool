@@ -24,7 +24,7 @@ const connectedIds = computed(
   () =>
     new Set(
       props.sessions
-        .filter((s) => s.connected || s.manualId)
+        .filter((s) => s.connected || (s.manualId && !s.manualClosed))
         .map((s) => s.deviceId),
     ),
 );

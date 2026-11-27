@@ -22,7 +22,7 @@ export function useWorkspace(reportError: (error: unknown) => void) {
   const snapshotsNext = ref("");
   const moreLoading = ref({ jobs: false, snapshots: false });
   const plan = ref<Plan>();
-  const invalidated = ref(new Set<string>());
+  const invalidated = ref(new Map<string, string>());
   let selectionSerial = 0;
   let refreshSerial = 0;
   let sessionSerial = 0;
@@ -45,14 +45,10 @@ export function useWorkspace(reportError: (error: unknown) => void) {
     },
     async completed(completed) {
       const current = selectionGuard();
-      const version = snapshotSerial;
       const id = selected.value;
       await refresh();
       if (!current() || !completed.some((job) => job.deviceId === id)) return;
       await history(id);
-      if (!current() || running.value || version !== snapshotSerial) return;
-      const latest = session.value?.latestSnapshotId;
-      if (latest) await loadSnapshot(latest, true);
     },
     error: reportError,
   });
@@ -76,14 +72,21 @@ export function useWorkspace(reportError: (error: unknown) => void) {
       !disposed && selected.value === id && selectionSerial === serial;
   }
   async function refresh() {
+    await Promise.all([refreshDevices(), refreshSessions()]);
+  }
+  async function refreshDevices() {
     const serial = ++refreshSerial;
-    const sessionRequest = ++sessionSerial;
-    const [ds, ss] = await Promise.all([api.devices(), api.sessions()]);
+    const ds = await api.devices();
     if (disposed || serial !== refreshSerial) return;
     devices.value = ds;
-    if (sessionRequest === sessionSerial) acceptSessions(ss);
   }
-  function acceptSessions(next: SessionInfo[]) {
+  async function refreshSessions() {
+    const serial = ++sessionSerial;
+    const next = await api.sessions();
+    if (!disposed && serial === sessionSerial) await acceptSessions(next);
+  }
+  async function acceptSessions(next: SessionInfo[]) {
+    const previousLatest = session.value?.latestSnapshotId;
     for (const previous of sessions.value) {
       if (
         previous.connected &&
@@ -94,15 +97,23 @@ export function useWorkspace(reportError: (error: unknown) => void) {
         invalidate(previous.deviceId);
     }
     sessions.value = next;
+    const latest = session.value?.latestSnapshotId;
+    if (
+      latest &&
+      !running.value &&
+      latest !== invalidated.value.get(selected.value) &&
+      ((latest !== previousLatest && snapshot.value?.id !== latest) ||
+        !snapshot.value ||
+        invalidated.value.has(selected.value))
+    )
+      await loadSnapshot(latest, true);
   }
   function scheduleSessionPoll() {
     clearTimeout(sessionTimer);
-    if (!disposed && sessions.value.some((item) => item.connected))
+    if (!disposed && sessions.value.length)
       sessionTimer = setTimeout(async () => {
-        const serial = ++sessionSerial;
         try {
-          const next = await api.sessions();
-          if (!disposed && serial === sessionSerial) acceptSessions(next);
+          await refreshSessions();
         } catch (error) {
           if (!disposed) reportError(error);
         } finally {
@@ -110,14 +121,11 @@ export function useWorkspace(reportError: (error: unknown) => void) {
         }
       }, 10000);
   }
-  watch(
-    () => sessions.value.some((item) => item.connected),
-    scheduleSessionPoll,
-  );
+  watch(() => sessions.value.length > 0, scheduleSessionPoll);
   async function history(id = selected.value) {
     if (!id) return;
     const current = selectionGuard();
-    const serial = ++historySerial;
+    const serial = id === selected.value ? ++historySerial : historySerial;
     try {
       const [js, snaps] = await Promise.all([api.jobs(id), api.snapshots(id)]);
       if (disposed) return;
@@ -129,7 +137,8 @@ export function useWorkspace(reportError: (error: unknown) => void) {
         snapshotsNext.value = snaps.next;
       }
     } catch (error) {
-      if (current() && serial === historySerial) throw error;
+      if (id === selected.value && current() && serial === historySerial)
+        throw error;
     }
   }
   async function loadOlder(kind: "jobs" | "snapshots") {
@@ -158,7 +167,7 @@ export function useWorkspace(reportError: (error: unknown) => void) {
     }
   }
   function acceptJob(job: JobSummary) {
-    invalidate(job.deviceId);
+    invalidate(job.deviceId, false);
     job = tracker.submitted(job);
     if (job.deviceId !== selected.value) return;
     ++historySerial;
@@ -173,10 +182,16 @@ export function useWorkspace(reportError: (error: unknown) => void) {
     snapshot.value = value;
     invalidated.value.delete(value.deviceId);
   }
-  function invalidate(id: string) {
+  function invalidate(id: string, blockPrevious = true) {
     if (id === selected.value) ++snapshotSerial;
-    invalidated.value.add(id);
+    ++sessionSerial;
     const live = sessions.value.find((s) => s.deviceId === id);
+    invalidated.value.set(
+      id,
+      blockPrevious
+        ? live?.latestSnapshotId || invalidated.value.get(id) || ""
+        : "",
+    );
     if (live) live.latestSnapshotId = "";
     if (plan.value?.deviceId === id) plan.value = undefined;
   }
@@ -187,7 +202,13 @@ export function useWorkspace(reportError: (error: unknown) => void) {
       const value = await api.snapshot(id);
       if (!current() || serial !== snapshotSerial) return false;
       if (value.deviceId !== selected.value) return false;
-      if (currentOnly && session.value?.latestSnapshotId !== id) return false;
+      if (
+        currentOnly &&
+        (session.value?.latestSnapshotId !== id ||
+          running.value ||
+          invalidated.value.get(value.deviceId) === id)
+      )
+        return false;
       snapshot.value = value;
       if (currentOnly) invalidated.value.delete(value.deviceId);
       return true;
@@ -209,14 +230,8 @@ export function useWorkspace(reportError: (error: unknown) => void) {
     moreLoading.value = { jobs: false, snapshots: false };
     plan.value = undefined;
     try {
-      await Promise.all([history(id), refresh()]);
-      if (!current() || running.value) return;
-      const latest = sessions.value.find(
-        (s) => s.deviceId === id,
-      )?.latestSnapshotId;
-      if (latest) {
-        await loadSnapshot(latest, true);
-      }
+      await history(id);
+      if (current()) await refreshSessions();
     } catch (error) {
       if (current()) reportError(error);
     }
@@ -245,6 +260,8 @@ export function useWorkspace(reportError: (error: unknown) => void) {
     snapshotCurrent,
     selectionGuard,
     refresh,
+    refreshDevices,
+    refreshSessions,
     history,
     acceptSnapshot,
     loadSnapshot,

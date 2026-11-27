@@ -90,7 +90,7 @@ func (s *Service) Plan(id string) (domain.Plan, error) {
 
 func hasCapability(caps []domain.Capability, id string) bool {
 	for _, c := range caps {
-		if c.ID == id && c.Enabled {
+		if c.ID == domain.CapabilityID(id) && c.Enabled {
 			return true
 		}
 	}

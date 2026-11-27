@@ -1,4 +1,4 @@
-param([switch]$Apply)
+param([switch]$Apply, [switch]$KeepToolchain)
 $ErrorActionPreference = 'Stop'
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $prefix = $projectRoot + [IO.Path]::DirectorySeparatorChar
@@ -18,7 +18,7 @@ if (Test-Path -LiteralPath $workRoot) {
         }
     }
     $oldToolchain = Join-Path $workRoot 'toolchain'
-    if (Test-Path -LiteralPath $oldToolchain) {
+    if (-not $KeepToolchain -and (Test-Path -LiteralPath $oldToolchain)) {
         Push-Location $projectRoot
         try { $goBinary = python -c "import sys; from pathlib import Path; sys.path.insert(0,'scripts'); from toolchain import find_go; print(find_go(Path.cwd()))" } finally { Pop-Location }
         if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $goBinary -PathType Leaf)) { throw 'A working replacement Go toolchain is required.' }
@@ -39,7 +39,7 @@ if (Test-Path -LiteralPath $buildRoot) {
         if ($item.Name -match '^review[0-9]+$') { $candidates.Add($item.FullName) }
     }
 }
-foreach ($relative in @('frontend/test-results', 'frontend/playwright-report', 'frontend/wailsjs', 'scripts/__pycache__')) {
+foreach ($relative in @('frontend/test-results', 'frontend/playwright-report', 'frontend/wailsjs', 'scripts/__pycache__', 'storage.test.exe', 'test-results')) {
     $path = Join-Path $projectRoot $relative
     if (Test-Path -LiteralPath $path) { $candidates.Add($path) }
 }

@@ -1,6 +1,7 @@
 package application
 
 import (
+	"context"
 	"fmt"
 	"networkworkbench/internal/domain"
 	"networkworkbench/internal/ports"
@@ -14,15 +15,33 @@ func (s *Service) StorageStats() (domain.StorageStats, error) {
 	return repo.StorageStats()
 }
 
-func (s *Service) MaintainStorage() (domain.MaintenanceResult, error) {
+func (s *Service) MaintainStorage() (result domain.MaintenanceResult, err error) {
+	err = s.withMaintenance(func(ctx context.Context, repo ports.MaintenanceRepository, snapshots, sessions []string) error {
+		var err error
+		result, err = repo.Maintain(ctx, snapshots, sessions)
+		return err
+	})
+	return
+}
+
+func (s *Service) PreviewMaintenance() (result domain.MaintenancePreview, err error) {
+	err = s.withMaintenance(func(ctx context.Context, repo ports.MaintenanceRepository, snapshots, sessions []string) error {
+		var err error
+		result, err = repo.PreviewMaintenance(ctx, snapshots, sessions)
+		return err
+	})
+	return
+}
+
+func (s *Service) withMaintenance(action func(context.Context, ports.MaintenanceRepository, []string, []string) error) error {
 	repo, ok := s.repo.(ports.MaintenanceRepository)
 	if !ok {
-		return domain.MaintenanceResult{}, fmt.Errorf("存储不支持数据维护")
+		return fmt.Errorf("存储不支持数据维护")
 	}
 	s.mu.Lock()
 	if s.closing || s.backupBusy || len(s.gates) != 0 {
 		s.mu.Unlock()
-		return domain.MaintenanceResult{}, fmt.Errorf("请等待当前操作结束并关闭手工终端后再清理")
+		return fmt.Errorf("请等待当前操作结束并关闭手工终端后再清理")
 	}
 	s.gates["maintenance"] = struct{}{}
 	s.workers.Add(1)
@@ -41,5 +60,5 @@ func (s *Service) MaintainStorage() (domain.MaintenanceResult, error) {
 	defer func() { s.mu.Lock(); delete(s.gates, "maintenance"); s.mu.Unlock(); s.workers.Done() }()
 	ctx, cancel := s.operationContext(s.ctx)
 	defer cancel()
-	return repo.Maintain(ctx, snapshots, sessions)
+	return action(ctx, repo, snapshots, sessions)
 }

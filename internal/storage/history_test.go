@@ -101,7 +101,7 @@ func TestHistoryMetadataUpdatesAndRestore(t *testing.T) {
 	}
 	job.FinishedAt = domain.Now()
 	job.Status = "persisted"
-	if err := s.Put("job", job.ID, job); err != nil {
+	if err := s.SaveJob(job); err != nil {
 		t.Fatal(err)
 	}
 	backup, err := s.Export("long-enough-password")

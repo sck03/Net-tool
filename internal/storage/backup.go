@@ -174,6 +174,7 @@ func (s *Store) ImportFrom(ctx context.Context, reader io.Reader, password strin
 	}
 	defer insert.Close()
 	eventCounts := map[string]int{}
+	var packer recordPacker
 	for sequence := uint32(0); sequence <= maxBackupRecords; sequence++ {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -256,11 +257,11 @@ func (s *Store) ImportFrom(ctx context.Context, reader io.Reader, password strin
 				return err
 			}
 		}
-		device, summary, err := s.historyMetadata(r.Kind, r.ID, r.Body)
+		device, summary, err := s.historyMetadata(r.Kind, r.ID, r.Body, &packer)
 		if err != nil {
 			return err
 		}
-		encrypted, err := s.encrypt(r.Kind, r.ID, r.Body)
+		encrypted, err := s.encrypt(r.Kind, r.ID, r.Body, &packer)
 		if err != nil {
 			return err
 		}
@@ -269,6 +270,9 @@ func (s *Store) ImportFrom(ctx context.Context, reader io.Reader, password strin
 			return err
 		}
 		if _, err := insert.Exec(r.Kind, r.ID, encrypted, r.Updated, device, summary, pending, identity); err != nil {
+			return err
+		}
+		if err := syncReferences(tx, r.Kind, r.ID, r.Body); err != nil {
 			return err
 		}
 	}
@@ -291,6 +295,18 @@ func validateBackupRecord(r backupRecord) error {
 	}
 	if !validRecordID(r.ID) || len(r.Body) > maxRecord || !json.Valid(r.Body) {
 		return fmt.Errorf("备份记录无效或超过 16 MiB")
+	}
+	if r.Kind == "device" {
+		var device domain.Device
+		if err := json.Unmarshal(r.Body, &device); err != nil {
+			return err
+		}
+		if device.ID != r.ID {
+			return fmt.Errorf("备份设备标识不一致")
+		}
+		if err := domain.ValidateDevice(device); err != nil {
+			return fmt.Errorf("备份设备无效: %w", err)
+		}
 	}
 	const layout = "2006-01-02T15:04:05.000000000Z"
 	stamp, err := time.Parse(layout, r.Updated)

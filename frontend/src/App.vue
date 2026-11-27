@@ -113,6 +113,7 @@ const {
   startConnection,
   terminalConnected,
   terminalClosed,
+  terminalEnded,
   connectedResult,
   collect,
   disconnect,
@@ -145,7 +146,9 @@ const readOnly = computed(
   () => !implemented(capabilities.value, "config.apply"),
 );
 const activeCount = computed(
-  () => sessions.value.filter((s) => s.connected || s.manualId).length,
+  () =>
+    sessions.value.filter((s) => s.connected || (s.manualId && !s.manualClosed))
+      .length,
 );
 const tabs = [
   { id: "overview", label: "概览", icon: "network" },
@@ -199,7 +202,8 @@ async function seed() {
     await selection;
     if (!stillSelected()) return;
     const existing = sessions.value.find((s) => s.deviceId === first.id);
-    if (existing?.connected || existing?.manualId) return;
+    if (existing?.connected || (existing?.manualId && !existing.manualClosed))
+      return;
     const result = await api.connect(
       first.id,
       first.endpoints[0]!.id,
@@ -571,6 +575,7 @@ onMounted(async () => {
           :platform="m.platform"
           :platforms="platforms"
           @closed="terminalClosed"
+          @ended="terminalEnded"
         />
       </div>
     </main>

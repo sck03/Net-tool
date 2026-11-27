@@ -12,3 +12,8 @@ type MaintenanceResult struct {
 	After   StorageStats   `json:"after"`
 	Deleted map[string]int `json:"deleted"`
 }
+
+type MaintenancePreview struct {
+	Candidates  map[string]int `json:"candidates"`
+	RecordBytes int64          `json:"recordBytes"`
+}

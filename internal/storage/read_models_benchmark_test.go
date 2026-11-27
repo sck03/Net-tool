@@ -17,7 +17,7 @@ func BenchmarkReadModels(b *testing.B) {
 	for range 10000 {
 		j.Event("applying", 1, "observed command", "confirmed")
 	}
-	if err = s.Put("job", j.ID, j); err != nil {
+	if err = s.SaveJob(j); err != nil {
 		b.Fatal(err)
 	}
 	raw := strings.Repeat("interface GigabitEthernet1/0/1\n description Office East\n#\n", 20000)

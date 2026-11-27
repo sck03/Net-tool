@@ -1,16 +1,15 @@
 <script setup lang="ts">
-import type { Capability } from "../../shared/types";
+import type { Capability, CapabilityStatus } from "../../shared/types";
 import Icon from "../../shared/Icon.vue";
 defineProps<{ capabilities: Capability[] }>();
+const labels: Record<CapabilityStatus, string> = {
+  simulation_verified: "模拟可用",
+  not_implemented: "尚未实现",
+  experimental: "试验性只读",
+  implemented: "已实现 · 待认证",
+};
 function status(capability: Capability) {
-  const labels: Record<string, string> = {
-    simulation_verified: "模拟可用",
-    not_implemented: "尚未实现",
-    experimental: "试验性只读",
-    implemented: "已实现 · 待认证",
-    certified: "已认证",
-  };
-  return labels[capability.status] || (capability.enabled ? "可用" : "待认证");
+  return labels[capability.status];
 }
 </script>
 <template>

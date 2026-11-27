@@ -19,6 +19,8 @@ test("A to B to A while status is pending keeps completion and restores baseline
       },
     ],
   });
+  // API fixture creation bypasses UI inventory mutations; reload its read model.
+  await page.reload();
   const selectFirst = page.getByRole("button", {
     name: new RegExp(name + " UI"),
   });

@@ -18,7 +18,7 @@ func TestConcurrentIdentityArchiveIsUniqueAndAtomic(t *testing.T) {
 	results := make(chan error, 2)
 	for range 2 {
 		wg.Go(func() {
-			d := domain.Device{ID: domain.ID(), Identity: &domain.Identity{Serial: "fixture-hardware"}}
+			d := domain.Device{ID: domain.ID(), Name: "fixture", Platform: "comware5", Endpoints: []domain.Endpoint{{ID: domain.ID(), Kind: "sim"}}, Identity: &domain.Identity{Serial: "fixture-hardware"}}
 			results <- s.ArchiveSnapshot(domain.Snapshot{ID: domain.ID(), DeviceID: d.ID}, d, nil)
 		})
 	}
@@ -59,7 +59,7 @@ func TestConcurrentIdentityArchiveIsUniqueAndAtomic(t *testing.T) {
 	if err := restored.db.QueryRow("SELECT identity FROM records WHERE kind='device'").Scan(&after); err != nil || bytes.Equal(digest, after) {
 		t.Fatalf("index was not re-keyed: %v", err)
 	}
-	d := domain.Device{ID: domain.ID(), Identity: &domain.Identity{Serial: "fixture-hardware"}}
+	d := domain.Device{ID: domain.ID(), Name: "fixture", Platform: "comware5", Endpoints: []domain.Endpoint{{ID: domain.ID(), Kind: "sim"}}, Identity: &domain.Identity{Serial: "fixture-hardware"}}
 	if err := restored.Put("device", d.ID, d); err == nil {
 		t.Fatal("restored uniqueness lost")
 	}
@@ -79,7 +79,7 @@ func TestSnapshotSourcesDeduplicateAndRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	d := domain.Device{ID: domain.ID()}
+	d := domain.Device{ID: domain.ID(), Name: "fixture", Platform: "comware5", Endpoints: []domain.Endpoint{{ID: domain.ID(), Kind: "sim"}}}
 	raw := "same configuration\nreturn"
 	snap := domain.Snapshot{ID: domain.ID(), DeviceID: d.ID, Raw: raw, StartupRaw: raw, Main: domain.ConfigFile{Raw: raw}, Backup: domain.ConfigFile{Raw: raw}}
 	if err := s.ArchiveSnapshot(snap, d, nil); err != nil {

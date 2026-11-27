@@ -14,6 +14,7 @@ type Workspace = Pick<
   | "invalidate"
   | "acceptSnapshot"
   | "refresh"
+  | "refreshSessions"
   | "history"
 >;
 type UI = {
@@ -32,7 +33,11 @@ export function useConnections(workspace: Workspace, ui: UI) {
     showConnect.value = false;
   });
   const manualConnect = ref(false);
-  const manualActive = computed(() => !!workspace.session.value?.manualId);
+  const manualActive = computed(
+    () =>
+      !!workspace.session.value?.manualId &&
+      !workspace.session.value.manualClosed,
+  );
   const manualSessions = computed(() =>
     workspace.sessions.value
       .filter((session) => session.manualId)
@@ -66,7 +71,7 @@ export function useConnections(workspace: Workspace, ui: UI) {
     const current = workspace.selectionGuard();
     showConnect.value = false;
     workspace.invalidate(info.deviceId);
-    await workspace.refresh();
+    await workspace.refreshSessions();
     if (current() && workspace.selected.value === info.deviceId) {
       ui.tab.value = "manual";
       ui.message.value =
@@ -75,7 +80,7 @@ export function useConnections(workspace: Workspace, ui: UI) {
   }
   async function terminalClosed() {
     const current = workspace.selectionGuard();
-    await workspace.refresh();
+    await workspace.refreshSessions();
     if (current()) ui.message.value = "手工终端已关闭；请重新连接并采集配置。";
   }
   async function connectedResult(snapshot: SnapshotView) {
@@ -96,11 +101,9 @@ export function useConnections(workspace: Workspace, ui: UI) {
     await ui.action(async () => {
       workspace.invalidate(id);
       const result = await api.collect(id);
-      if (!current()) return;
-      workspace.acceptSnapshot(result);
+      if (current()) workspace.acceptSnapshot(result);
       await workspace.refresh();
-      if (!current()) return;
-      await workspace.history();
+      await workspace.history(id);
       if (current()) ui.message.value = "已重新采集并保存快照。";
     });
   }
@@ -110,7 +113,7 @@ export function useConnections(workspace: Workspace, ui: UI) {
     await ui.action(async () => {
       await api.disconnect(id);
       workspace.invalidate(id);
-      await workspace.refresh();
+      await workspace.refreshSessions();
       if (current()) ui.message.value = "连接已断开。";
     });
   }
@@ -124,6 +127,7 @@ export function useConnections(workspace: Workspace, ui: UI) {
     startConnection,
     terminalConnected,
     terminalClosed,
+    terminalEnded: workspace.refreshSessions,
     connectedResult,
     collect,
     disconnect,

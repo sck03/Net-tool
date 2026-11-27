@@ -11,6 +11,7 @@ type SessionInfo struct {
 	DeviceID         string              `json:"deviceId"`
 	Connected        bool                `json:"connected"`
 	ManualID         string              `json:"manualId,omitempty"`
+	ManualClosed     bool                `json:"manualClosed"`
 	EndpointID       string              `json:"endpointId"`
 	LatestSnapshotID string              `json:"latestSnapshotId"`
 	Capabilities     []domain.Capability `json:"capabilities"`
@@ -108,6 +109,11 @@ func (s *Service) Sessions() ([]SessionInfo, error) {
 		if m := s.manual[id]; m != nil {
 			info.ManualID = m.info.ID
 			info.EndpointID = m.info.EndpointID
+			select {
+			case <-m.session.Done():
+				info.ManualClosed = true
+			default:
+			}
 		}
 		if l != nil {
 			info.Connected = true

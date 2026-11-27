@@ -89,9 +89,9 @@ func New(directory string, key []byte) (*Store, error) {
 	}
 	return s, nil
 }
-func (s *Store) encrypt(kind, id string, b []byte) ([]byte, error) {
+func (s *Store) encrypt(kind, id string, b []byte, packer *recordPacker) ([]byte, error) {
 	var err error
-	b, err = packRecord(b)
+	b, err = packer.pack(b)
 	if err != nil {
 		return nil, err
 	}
@@ -113,25 +113,19 @@ func (s *Store) decrypt(kind, id string, b []byte) ([]byte, error) {
 	return unpackRecord(p, maxRecord)
 }
 func (s *Store) Put(kind, id string, value any) error {
-	if kind == "snapshot" {
-		return fmt.Errorf("快照必须通过 ArchiveSnapshot 原子归档")
+	if kind == "snapshot" || kind == "job" {
+		return fmt.Errorf("快照和作业必须通过类型化原子归档接口写入")
 	}
-	if kind == "job" {
-		j, ok := value.(domain.Job)
-		if !ok || j.ID != id {
-			return fmt.Errorf("作业记录类型或标识无效")
-		}
-		tx, err := s.db.Begin()
-		if err != nil {
-			return err
-		}
-		defer tx.Rollback()
-		if err = s.writeJob(tx, j, domain.Now()); err != nil {
-			return err
-		}
-		return tx.Commit()
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
 	}
-	return s.putRecord(s.db, kind, id, value)
+	defer tx.Rollback()
+	var packer recordPacker
+	if err = s.putRecord(tx, kind, id, value, &packer); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 type recordWriter interface {
@@ -139,7 +133,7 @@ type recordWriter interface {
 }
 type recordReader interface{ QueryRow(string, ...any) *sql.Row }
 
-func (s *Store) putRecord(db recordWriter, kind, id string, value any) error {
+func (s *Store) putRecord(db recordWriter, kind, id string, value any, packer *recordPacker) error {
 	b, err := json.Marshal(value)
 	if err != nil {
 		return err
@@ -147,7 +141,7 @@ func (s *Store) putRecord(db recordWriter, kind, id string, value any) error {
 	if len(b) > maxRecord {
 		return fmt.Errorf("记录超过 16 MiB")
 	}
-	device, summary, err := s.historyMetadata(kind, id, b)
+	device, summary, err := s.historyMetadata(kind, id, b, packer)
 	if err != nil {
 		return err
 	}
@@ -155,7 +149,8 @@ func (s *Store) putRecord(db recordWriter, kind, id string, value any) error {
 	if err != nil {
 		return err
 	}
-	b, err = s.encrypt(kind, id, b)
+	plain := b
+	b, err = s.encrypt(kind, id, b, packer)
 	if err != nil {
 		return err
 	}
@@ -163,7 +158,10 @@ func (s *Store) putRecord(db recordWriter, kind, id string, value any) error {
 	if err != nil && identity != nil {
 		return fmt.Errorf("设备身份归档失败；同一硬件不可关联多个档案: %w", err)
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	return syncReferences(db, kind, id, plain)
 }
 func (s *Store) Get(kind, id string, value any) error {
 	if snap, ok := value.(*domain.Snapshot); kind == "snapshot" && ok {
@@ -258,7 +256,8 @@ func (s *Store) Claim(j domain.Job) (string, error) {
 	if _, err = tx.Exec("INSERT INTO claims VALUES(?,?,?)", j.PlanID, j.RequestID, j.ID); err != nil {
 		return "", err
 	}
-	if err = s.writeJob(tx, j, j.At); err != nil {
+	var packer recordPacker
+	if err = s.writeJob(tx, j, j.At, &packer); err != nil {
 		return "", err
 	}
 	return j.ID, tx.Commit()

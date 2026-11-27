@@ -15,7 +15,7 @@ func TestJobEventsUseBoundedSequenceReads(t *testing.T) {
 	for range 151 {
 		j.Event("applying", -1, "event", "possible")
 	}
-	if err = s.Put("job", j.ID, j); err != nil {
+	if err = s.SaveJob(j); err != nil {
 		t.Fatal(err)
 	}
 	for _, after := range []int{0, 50, 100, 150, 151} {

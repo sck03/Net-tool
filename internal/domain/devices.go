@@ -40,9 +40,9 @@ type Identity struct {
 	Mode     string `json:"mode"`
 }
 type Capability struct {
-	Implemented bool   `json:"implemented"`
-	ID          string `json:"id"`
-	Status      string `json:"status"`
-	Enabled     bool   `json:"enabled"`
-	Reason      string `json:"reason"`
+	Implemented bool             `json:"implemented"`
+	ID          CapabilityID     `json:"id"`
+	Status      CapabilityStatus `json:"status"`
+	Enabled     bool             `json:"enabled"`
+	Reason      string           `json:"reason"`
 }

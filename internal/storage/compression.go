@@ -12,12 +12,7 @@ import (
 // uncompressed; compressing them would add CPU cost without saving space.
 var compressedRecord = []byte{'N', 'W', 'Z', 1}
 
-func packRecord(plain []byte) ([]byte, error) {
-	var packer recordPacker
-	return packer.pack(plain)
-}
-
-// Reused within one export only; no process-wide cache retains configuration
+// Reused within one write transaction or export; no process-wide cache retains configuration
 // buffers. Returned bytes are valid until the next pack call.
 type recordPacker struct {
 	out    bytes.Buffer

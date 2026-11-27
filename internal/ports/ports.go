@@ -38,6 +38,8 @@ type PlatformDetector interface {
 
 // Interactive sessions never interpret prompts, commands, or confirmation replies.
 type InteractiveSession interface {
+	Position() (cursor, sequence uint64)
+	Done() <-chan struct{}
 	Read(cursor uint64) (domain.TerminalOutput, error)
 	Write(context.Context, uint64, []byte) error
 	Resize(context.Context, int, int) error
@@ -83,6 +85,7 @@ type HistoryRepository interface {
 	History(kind, device, cursor string, limit int) (domain.Page[json.RawMessage], error)
 }
 type JobRepository interface {
+	SaveJob(domain.Job) error
 	// JobStatus and Get exclude event bodies. Read events through bounded pages.
 	JobStatus(id string) (domain.Job, error)
 	JobEvents(id string, after, limit int) (domain.EventPage, error)
@@ -110,6 +113,7 @@ type Secrets interface {
 
 type MaintenanceRepository interface {
 	StorageStats() (domain.StorageStats, error)
+	PreviewMaintenance(context.Context, []string, []string) (domain.MaintenancePreview, error)
 	Maintain(context.Context, []string, []string) (domain.MaintenanceResult, error)
 }
 

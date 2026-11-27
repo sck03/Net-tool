@@ -11,11 +11,12 @@ func (s *Store) SaveDeviceCredentials(d domain.Device, ref string, c domain.Cred
 		return err
 	}
 	defer tx.Rollback()
+	var packer recordPacker
 	for _, r := range []struct {
 		kind, id string
 		value    any
 	}{{"secret", ref, c}, {"device", d.ID, d}} {
-		if err = s.putRecord(tx, r.kind, r.id, r.value); err != nil {
+		if err = s.putRecord(tx, r.kind, r.id, r.value, &packer); err != nil {
 			return err
 		}
 	}

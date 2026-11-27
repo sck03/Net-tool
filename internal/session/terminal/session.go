@@ -67,7 +67,7 @@ func (s *Session) receive() {
 			}
 		}
 		if err != nil {
-			s.stop("远端连接已结束，请关闭会话后重新连接")
+			s.stop("远端连接已结束；设备连接已释放，请重新连接")
 			return
 		}
 		if n == 0 {
@@ -129,6 +129,16 @@ func (s *Session) Read(cursor uint64) (domain.TerminalOutput, error) {
 	s.copyOutput(data)
 	return domain.TerminalOutput{Data: data, Cursor: cursor + uint64(n), Closed: s.closed && n == s.pending, Reason: s.reason}, nil
 }
+
+func (s *Session) Position() (cursor, sequence uint64) {
+	s.input.Lock()
+	defer s.input.Unlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.base, s.sequence
+}
+
+func (s *Session) Done() <-chan struct{} { return s.done }
 
 func (s *Session) operation(ctx context.Context, fn func() error) error {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)

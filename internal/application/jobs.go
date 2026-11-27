@@ -100,23 +100,23 @@ func (s *Service) Execute(planID, digest, requestID string, save bool) (domain.J
 	return j, nil
 }
 
-func (s *Service) checkpoint(j *domain.Job, stage string, step int, message, effect string) error {
+func (s *Service) checkpoint(j *domain.Job, stage domain.JobStatus, step int, message, effect string) error {
 	j.Event(stage, step, message, effect)
-	err := s.repo.Put("job", j.ID, *j)
+	err := s.repo.SaveJob(*j)
 	if err == nil {
 		j.Events = nil
 	}
 	return err
 }
 
-func (s *Service) finish(j *domain.Job, status string, err error) {
+func (s *Service) finish(j *domain.Job, status domain.JobStatus, err error) {
 	j.Status = status
 	j.FinishedAt = domain.Now()
 	if err != nil {
 		j.Error = err.Error()
 		j.Recovery = "重新连接并读取实际配置，按已完成步骤核对差异；不要直接重试写入。配置备份不等于整机恢复包。"
 	}
-	if e := s.repo.Put("job", j.ID, *j); e != nil {
+	if e := s.repo.SaveJob(*j); e != nil {
 		// Surface the failure immediately without pretending this final state is durable.
 		j.Error += "；最终记录写入失败：" + e.Error()
 		j.Recovery = "当前结果仅在内存中。最后持久检查点保留，重启后必须核对设备，禁止自动重放。"

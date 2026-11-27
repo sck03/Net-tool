@@ -54,10 +54,10 @@ func main() {
 		fmt.Fprint(w, token)
 	})
 	allowed := map[string]bool{}
-	for _, method := range []string{"OpenTerminal", "ReadTerminal", "WriteTerminal", "ResizeTerminal", "CloseTerminal", "CommandReference", "ReviewConfigs"} {
+	for _, method := range []string{"OpenTerminal", "AttachTerminal", "ReadTerminal", "WriteTerminal", "ResizeTerminal", "CloseTerminal", "CommandReference", "ReviewConfigs"} {
 		allowed[method] = true
 	}
-	for _, method := range []string{"Devices", "Sessions", "SaveDevice", "SaveConnection", "DeleteDevice", "StoreCredentials", "Connect", "Disconnect", "Collect", "Snapshot", "Snapshots", "SnapshotSource", "Plan", "JobStatus", "CreatePlan", "Execute", "Jobs", "JobEvents", "Cancel", "RunQuery", "ReadCommands", "Platforms", "SimulationFault", "Info", "SerialPorts", "ProbeWithOptions", "ExportBackup", "ImportBackup", "StorageStats", "MaintainStorage"} {
+	for _, method := range []string{"Devices", "Sessions", "SaveDevice", "SaveConnection", "DeleteDevice", "StoreCredentials", "Connect", "Disconnect", "Collect", "Snapshot", "Snapshots", "SnapshotSource", "Plan", "JobStatus", "CreatePlan", "Execute", "Jobs", "JobEvents", "Cancel", "RunQuery", "ReadCommands", "Platforms", "SimulationFault", "Info", "SerialPorts", "ProbeWithOptions", "ExportBackup", "ImportBackup", "StorageStats", "PreviewMaintenance", "MaintainStorage"} {
 		allowed[method] = true
 	}
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, req *http.Request) {

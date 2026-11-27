@@ -7,7 +7,7 @@ import (
 	"networkworkbench/internal/domain"
 )
 
-const schemaVersion = 8
+const schemaVersion = 9
 const maxRecord = 16 << 20
 
 // Pre-production layouts are deliberately not migrated. Never delete user data.
@@ -34,14 +34,18 @@ func initializeSchema(db *sql.DB) error {
 		return err
 	}
 	defer tx.Rollback()
-	_, err = tx.Exec(`CREATE TABLE records (revision INTEGER PRIMARY KEY AUTOINCREMENT,kind TEXT NOT NULL,id TEXT NOT NULL,body BLOB NOT NULL,updated TEXT NOT NULL,device TEXT NOT NULL DEFAULT '',summary BLOB,pending INTEGER NOT NULL DEFAULT 0,identity BLOB,UNIQUE(kind,id));
+	_, err = tx.Exec(`CREATE TABLE records (revision INTEGER PRIMARY KEY AUTOINCREMENT,kind TEXT NOT NULL,id TEXT NOT NULL,body BLOB NOT NULL,updated TEXT NOT NULL,device TEXT NOT NULL DEFAULT '',summary BLOB,pending INTEGER NOT NULL DEFAULT 0,identity BLOB,observed_from TEXT NOT NULL DEFAULT '',observed_until TEXT NOT NULL DEFAULT '',UNIQUE(kind,id));
 		CREATE TABLE claims (plan TEXT PRIMARY KEY,request TEXT UNIQUE NOT NULL,job TEXT NOT NULL);
 		CREATE INDEX records_recent ON records(kind,revision DESC);
 		CREATE INDEX records_history ON records(kind,device,revision DESC);
 		CREATE INDEX snapshot_observed ON records(device,updated) WHERE kind='snapshot';
 		CREATE INDEX unfinished_jobs ON records(id) WHERE kind='job' AND pending=1;
 		CREATE UNIQUE INDEX device_identity ON records(identity) WHERE kind='device' AND identity IS NOT NULL;
-		PRAGMA user_version=8;`)
+		CREATE INDEX recovery_windows ON records(device,observed_from,observed_until) WHERE kind='job' AND observed_from!='';
+		CREATE TABLE record_refs (kind TEXT NOT NULL,id TEXT NOT NULL,target_kind TEXT NOT NULL,target_id TEXT NOT NULL,
+			PRIMARY KEY(kind,id,target_kind,target_id),FOREIGN KEY(kind,id) REFERENCES records(kind,id) ON DELETE CASCADE) WITHOUT ROWID;
+		CREATE INDEX referenced_record ON record_refs(target_kind,target_id);
+		PRAGMA user_version=9;`)
 	if err != nil {
 		return err
 	}

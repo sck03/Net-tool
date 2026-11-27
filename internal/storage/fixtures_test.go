@@ -10,7 +10,8 @@ func putSnapshotFixture(s *Store, snap domain.Snapshot) error {
 		return err
 	}
 	defer tx.Rollback()
-	if err = s.writeSnapshot(tx, snap); err != nil {
+	var packer recordPacker
+	if err = s.writeSnapshot(tx, snap, &packer); err != nil {
 		return err
 	}
 	return tx.Commit()

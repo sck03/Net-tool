@@ -25,7 +25,24 @@ func ValidateDevice(d Device) error {
 	if len(d.Endpoints) == 0 || len(d.Endpoints) > 8 {
 		return fmt.Errorf("需要 1–8 个接入端点")
 	}
+	ids, addresses := map[string]bool{}, map[string]bool{}
+	sim := d.Endpoints[0].Kind == "sim"
+	if sim && d.Platform == AutoPlatform {
+		return fmt.Errorf("模拟设备需要选择用于生成场景的系统分支")
+	}
 	for _, e := range d.Endpoints {
+		if e.ID == "" || strings.TrimSpace(e.ID) != e.ID || !ValidText(e.ID, 128) || ids[e.ID] {
+			return fmt.Errorf("端点标识为空、无效或重复")
+		}
+		ids[e.ID] = true
+		if (e.Kind == "sim") != sim {
+			return fmt.Errorf("模拟和真实设备不能共用档案")
+		}
+		key := EndpointKey(e)
+		if addresses[key] {
+			return fmt.Errorf("接入端点重复")
+		}
+		addresses[key] = true
 		switch e.Kind {
 		case "sim":
 		case "ssh":
@@ -48,6 +65,18 @@ func ValidateDevice(d Device) error {
 	}
 	return nil
 }
+
+func EndpointKey(e Endpoint) string {
+	switch e.Kind {
+	case "ssh":
+		return fmt.Sprintf("ssh/%s/%d", strings.ToLower(e.Host), e.Port)
+	case "serial":
+		return "serial/" + strings.ToLower(e.SerialPort)
+	default:
+		return e.Kind
+	}
+}
+
 func ValidateIntent(i Intent) error {
 	if len(i.VLANs) > 4094 || len(i.Interfaces) > 512 || len(i.Routes) > 4096 {
 		return fmt.Errorf("单次意图超过资源数量上限")

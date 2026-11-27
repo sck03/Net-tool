@@ -13,7 +13,7 @@ import (
 
 // Index only opaque device IDs; names, addresses and summary fields stay encrypted.
 // Both normal writes and restore derive these columns from the authenticated body.
-func (s *Store) historyMetadata(kind, id string, body []byte) (string, []byte, error) {
+func (s *Store) historyMetadata(kind, id string, body []byte, packer *recordPacker) (string, []byte, error) {
 	if kind == "source" {
 		var source snapshotSource
 		if err := json.Unmarshal(body, &source); err != nil {
@@ -51,7 +51,7 @@ func (s *Store) historyMetadata(kind, id string, body []byte) (string, []byte, e
 	if err != nil {
 		return "", nil, err
 	}
-	encrypted, err := s.encrypt("snapshot-summary", id, plain)
+	encrypted, err := s.encrypt("snapshot-summary", id, plain, packer)
 	return summary.DeviceID, encrypted, err
 }
 

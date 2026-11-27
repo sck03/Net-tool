@@ -1,6 +1,6 @@
 # 项目维护与界面规范
 
-版本：0.2.0-review.27。项目采用模块化单体，后续功能沿现有端口和功能目录扩展。本文补充[架构](03-architecture.md)、[需求](02-requirements.md)和[开发指南](12-development.md)，不增加新的运行服务或配置框架。
+版本：0.2.0-review.28。项目采用模块化单体，后续功能沿现有端口和功能目录扩展。本文补充[架构](03-architecture.md)、[需求](02-requirements.md)和[开发指南](12-development.md)，不增加新的运行服务或配置框架。
 
 ## 模块职责
 
@@ -45,4 +45,6 @@ Playwright 截图默认进入 `frontend/test-results/evidence/`，失败轨迹�
 
 作业归档必须通过 ArchiveSnapshot，同一事务完成证据及引用。状态响应按作业身份合并，选择代次只隔离设备展示；不得因切换页面丢弃终态。提交重试复用同一计划、摘要与保存选项的 requestID，不自动重新发送设备命令。
 
-本轮设计见 [边界修复与资源优化](39-boundaries-resource-optimization.md)，实际范围见 [review.27 验证记录](review.27-checks.md)。
+本轮设计见 [边界修复与资源优化](40-lifecycle-index-maintenance.md)，实际范围见 [review.28 验证记录](review.28-checks.md)。
+
+新增作业/能力状态应修改领域常量并生成前端契约。终端客户端恢复必须执行 Attach，旧代次不得读写或关闭新接管会话。常规连接状态刷新只请求 Sessions；档案保存、导入、身份变更才刷新 Devices。历史完成事件来自状态摄入入口，不能依赖某一次轮询路径。

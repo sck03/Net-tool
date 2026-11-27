@@ -17,3 +17,11 @@ type TerminalInfo struct {
 	DeviceID   string `json:"deviceId"`
 	EndpointID string `json:"endpointId"`
 }
+
+// A fresh frontend must attach before I/O. Epoch fences late requests from its
+// predecessor; cursor/sequence describe only acknowledged output/sent input.
+type TerminalAttachment struct {
+	Epoch    uint64 `json:"epoch"`
+	Cursor   uint64 `json:"cursor"`
+	Sequence uint64 `json:"sequence"`
+}

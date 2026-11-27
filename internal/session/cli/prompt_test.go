@@ -60,3 +60,29 @@ func TestPromptRejectsIncompleteOrEmbeddedViews(t *testing.T) {
 		t.Fatalf("host binding changed: %q %v", out, err)
 	}
 }
+
+func TestHostnamePrefixDoesNotCompleteOrdinaryPrompt(t *testing.T) {
+	for _, alien := range []string{"<CORE-OTHER>", "CORE-OTHER#", "CORE-OTHER(config-if-GigabitEthernet 1/1)#"} {
+		t.Run(alien, func(t *testing.T) {
+			first := "display clock\r\n" + alien
+			s := New(newReplay(first+"\r\nstill-running\r\n<CORE>", len(first)))
+			defer s.Close()
+			s.host = "CORE"
+			s.timeout = time.Second
+			output, err := s.Execute(context.Background(), domain.Step{Command: "display clock"})
+			if err != nil || !strings.Contains(output, "still-running") {
+				t.Fatalf("accepted another hostname: %q %v", output, err)
+			}
+		})
+	}
+	for _, view := range []string{"[CORE-GigabitEthernet1/0/1]", "[~CORE-Eth-Trunk1]", "[*CORE-Vlanif1]"} {
+		s := New(newReplay("display clock\r\ncomplete\r\n"+view, 1))
+		s.host = "CORE"
+		s.timeout = time.Second
+		out, err := s.Execute(context.Background(), domain.Step{Command: "display clock"})
+		s.Close()
+		if err != nil || out != "complete" {
+			t.Fatalf("rejected legitimate subview: %q %v", out, err)
+		}
+	}
+}

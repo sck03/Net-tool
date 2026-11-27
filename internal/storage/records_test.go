@@ -54,7 +54,7 @@ func TestRecordsUseWriteOrderAcrossClockTiesAndReopen(t *testing.T) {
 }
 
 func TestSchemaRejectsOtherVersionsWithoutChangingRecords(t *testing.T) {
-	for _, version := range []int{0, 1, 2, 3, 4, 5, 6, 7, 99} {
+	for _, version := range []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 99} {
 		t.Run(fmt.Sprint(version), func(t *testing.T) {
 			dir := t.TempDir()
 			s, err := New(dir, key())
@@ -144,7 +144,7 @@ func TestCorruptJobOnStartupReleasesStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := domain.ID()
-	if err := s.Put("job", id, domain.Job{ID: id}); err != nil {
+	if err := s.SaveJob(domain.Job{ID: id}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.db.Exec("UPDATE records SET body=x'000102' WHERE kind='job' AND id=?", id); err != nil {

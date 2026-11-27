@@ -20,7 +20,7 @@ export function useJobTracker(callbacks: Callbacks) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const completions = new Map<string, JobSummary>();
 
-  function observe(values: JobSummary[]) {
+  function observe(values: JobSummary[], submitted = false) {
     const next = new Map(known.value);
     const result = values.map((value) => {
       const previous = next.get(value.id);
@@ -32,6 +32,10 @@ export function useJobTracker(callbacks: Callbacks) {
           : value;
       next.delete(job.id);
       next.set(job.id, job);
+      // Completion belongs to the transition, regardless of whether history,
+      // submission or status polling delivered it. Old history is not an event.
+      if (job.finishedAt && (previous ? !previous.finishedAt : submitted))
+        completions.set(job.id, job);
       return job;
     });
     const finished = [...next.values()].filter((job) => job.finishedAt);
@@ -63,8 +67,6 @@ export function useJobTracker(callbacks: Callbacks) {
       }
       const accepted = observe(updates);
       callbacks.updated(accepted);
-      for (const job of accepted)
-        if (job.finishedAt) completions.set(job.id, job);
       if (completions.size) {
         const pending = [...completions.values()];
         await callbacks.completed(pending);
@@ -86,12 +88,7 @@ export function useJobTracker(callbacks: Callbacks) {
     completions.clear();
   });
   function submitted(job: JobSummary) {
-    const accepted = observe([job])[0]!;
-    if (accepted.finishedAt) {
-      completions.set(accepted.id, accepted);
-      schedule();
-    }
-    return accepted;
+    return observe([job], true)[0]!;
   }
   return { active, observe, submitted };
 }

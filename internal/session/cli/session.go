@@ -239,7 +239,9 @@ drained:
 				if strings.HasPrefix(step.Command, "sysname ") && !rejected {
 					expected = strings.TrimPrefix(step.Command, "sysname ")
 				}
-				if name != expected && !strings.HasPrefix(name, expected+"-") {
+				// Only square-bracket system views append a view to the hostname.
+				// User prompts and RGOS prompts must match the complete hostname.
+				if name != expected && !(len(m[2]) > 0 && strings.HasPrefix(name, expected+"-")) {
 					continue
 				}
 				s.host = expected

@@ -52,6 +52,7 @@ test("job completing while another device is selected restores the new baseline"
     ],
   });
   const second = (await response.json()).result;
+  await page.reload();
   await page.getByRole("button", { name: new RegExp(name + " UI") }).click();
   // Delay only the first status response so completion is observed offscreen.
   const waiting = barrier();
@@ -79,7 +80,7 @@ test("job completing while another device is selected restores the new baseline"
       return (await r.json()).result.items[0]?.status;
     })
     .toBe("applied_unsaved");
-  // Refresh supplies the second inventory entry, then revisit the first device.
+  // Revisit the original device after its offscreen completion.
   await page.getByRole("button", { name: new RegExp(name + " UI") }).click();
   await expect(page.getByLabel("系统名称", { exact: true })).toHaveValue(
     "OFFSCREEN-DONE",

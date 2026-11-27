@@ -23,7 +23,7 @@ func TestCheckpointsAppendEventsAndRecoverOnlyPending(t *testing.T) {
 	var original []byte
 	for i := 0; i < 80; i++ {
 		j.Event("applying", i, "checkpoint", "possible")
-		if err = s.Put("job", j.ID, j); err != nil {
+		if err = s.SaveJob(j); err != nil {
 			t.Fatal(err)
 		}
 		j.Events = nil
@@ -122,7 +122,7 @@ func TestSlowBackupDoesNotBlockCheckpoint(t *testing.T) {
 		t.Fatal("backup never started")
 	}
 	write := make(chan error, 1)
-	go func() { j.Event("applying", 0, "before command", "possible"); write <- s.Put("job", j.ID, j) }()
+	go func() { j.Event("applying", 0, "before command", "possible"); write <- s.SaveJob(j) }()
 	select {
 	case err := <-write:
 		close(writer.resume)

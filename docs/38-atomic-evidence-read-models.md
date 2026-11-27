@@ -2,7 +2,7 @@
 
 日期：2026-11-27（Asia/Shanghai）；版本：0.2.0-review.26。
 
-本文保留 review.26 的历史设计记录。当前格式、来源去重、身份索引及分页行为以 [review.27](39-boundaries-resource-optimization.md) 为准。
+本文保留 review.26 的历史设计记录。当前格式、来源去重、身份索引及分页行为以 [review.28](40-lifecycle-index-maintenance.md) 为准。
 
 ## 证据生命周期
 

@@ -85,6 +85,21 @@ func TestMaintenanceProtectsEvidenceClaimsAndCurrentSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	put("secret", recent, domain.Credentials{Username: "new", Password: "password"})
+	before, err := s.StorageStats()
+	if err != nil {
+		t.Fatal(err)
+	}
+	preview, err := s.PreviewMaintenance(context.Background(), []string{ids[3]}, []string{"active"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, err := s.StorageStats()
+	if err != nil || before.RecordBytes != after.RecordBytes {
+		t.Fatal("preview modified storage", err)
+	}
+	if preview.Candidates["snapshot"] != 1 || preview.Candidates["plan"] != 1 || preview.RecordBytes == 0 {
+		t.Fatal("wrong preview", preview)
+	}
 	result, err := s.Maintain(context.Background(), []string{ids[3]}, []string{"active"})
 	if err != nil {
 		t.Fatal(err)
@@ -184,7 +199,8 @@ func TestCurrentRawRecordsAndBoundsDecompression(t *testing.T) {
 	if err := s.Get("secret", id, &got); err != nil || got != strings.Repeat("fixture", 2000) {
 		t.Fatal("raw content lost", err)
 	}
-	packed, err := packRecord(plain)
+	var packer recordPacker
+	packed, err := packer.pack(plain)
 	if err != nil {
 		t.Fatal(err)
 	}

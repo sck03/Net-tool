@@ -5,16 +5,50 @@ import (
 	"bytes"
 	"flag"
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"os"
 	"os/exec"
 	"reflect"
 	"sort"
+	"strconv"
 	"strings"
 
 	"networkworkbench/internal/bridge"
 )
 
-type generator struct{ types, shapes map[string]string }
+type generator struct {
+	types, shapes map[string]string
+	enums         map[string][]string
+}
+
+func domainEnums() map[string][]string {
+	file, err := parser.ParseFile(token.NewFileSet(), "internal/domain/statuses.go", nil, 0)
+	if err != nil {
+		panic(err)
+	}
+	enums := map[string][]string{}
+	for _, decl := range file.Decls {
+		constants, ok := decl.(*ast.GenDecl)
+		if !ok || constants.Tok != token.CONST {
+			continue
+		}
+		for _, spec := range constants.Specs {
+			value := spec.(*ast.ValueSpec)
+			typ := value.Type.(*ast.Ident).Name
+			for _, expression := range value.Values {
+				literal := expression.(*ast.BasicLit)
+				text, err := strconv.Unquote(literal.Value)
+				if err != nil {
+					panic(err)
+				}
+				enums[typ] = append(enums[typ], strconv.Quote(text))
+			}
+		}
+	}
+	return enums
+}
 
 var names = map[string]string{"Interface": "Port", "Entry": "CommandReference"}
 
@@ -32,6 +66,10 @@ func (g *generator) ts(t reflect.Type) string {
 	case reflect.Pointer:
 		return g.ts(t.Elem()) + " | null"
 	case reflect.String:
+		if values := g.enums[t.Name()]; len(values) > 0 {
+			g.types[t.Name()] = "export type " + t.Name() + " = " + strings.Join(values, " | ") + ";\n"
+			return t.Name()
+		}
 		return "string"
 	case reflect.Bool:
 		return "boolean"
@@ -134,7 +172,7 @@ func (g *generator) shape(t reflect.Type) string {
 	}
 }
 func generate() []byte {
-	g := generator{types: map[string]string{}, shapes: map[string]string{}}
+	g := generator{types: map[string]string{}, shapes: map[string]string{}, enums: domainEnums()}
 	var methods, shapes strings.Builder
 	app := reflect.TypeFor[*bridge.App]()
 	for i := 0; i < app.NumMethod(); i++ {

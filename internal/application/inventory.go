@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"networkworkbench/internal/domain"
 	"networkworkbench/internal/ports"
-	"strings"
 )
 
 func (s *Service) Devices() ([]domain.Device, error) {
@@ -32,6 +31,12 @@ func (s *Service) Device(id string) (domain.Device, error) {
 func (s *Service) SaveDevice(d domain.Device) (domain.Device, error) {
 	if s.drivers[d.Platform] == nil && !(d.Platform == domain.AutoPlatform && s.detector != nil) {
 		return d, fmt.Errorf("系统分支尚未注册")
+	}
+	d.Endpoints = append([]domain.Endpoint(nil), d.Endpoints...)
+	for i := range d.Endpoints {
+		if d.Endpoints[i].ID == "" {
+			d.Endpoints[i].ID = domain.ID()
+		}
 	}
 	if err := domain.ValidateDevice(d); err != nil {
 		return d, err
@@ -64,50 +69,24 @@ func (s *Service) SaveDevice(d domain.Device) (domain.Device, error) {
 	if _, e := s.liveFor(d.ID); e == nil {
 		return d, fmt.Errorf("修改档案前请先断开连接")
 	}
-	sim := d.Endpoints[0].Kind == "sim"
-	if sim && d.Platform == domain.AutoPlatform {
-		return d, fmt.Errorf("模拟设备需要选择用于生成场景的系统分支")
-	}
 	devices, err := s.Devices()
 	if err != nil {
 		return d, err
 	}
-	keys := map[string]bool{}
-	for i := range d.Endpoints {
-		e := &d.Endpoints[i]
-		if (e.Kind == "sim") != sim {
-			return d, fmt.Errorf("模拟和真实设备不能共用档案")
-		}
-		if e.ID == "" {
-			e.ID = domain.ID()
-		}
-		key := endpointKey(*e)
-		if keys[key] {
-			return d, fmt.Errorf("接入端点重复")
-		}
-		keys[key] = true
+	for _, e := range d.Endpoints {
+		key := domain.EndpointKey(e)
 		for _, other := range devices {
 			if other.ID == d.ID {
 				continue
 			}
 			for _, oe := range other.Endpoints {
-				if e.Kind != "sim" && key == endpointKey(oe) {
+				if e.Kind != "sim" && key == domain.EndpointKey(oe) {
 					return d, fmt.Errorf("端点已属于 %s，请在同一档案中管理", other.Name)
 				}
 			}
 		}
 	}
 	return d, s.repo.Put("device", d.ID, d)
-}
-
-func endpointKey(e domain.Endpoint) string {
-	if e.Kind == "ssh" {
-		return fmt.Sprintf("ssh/%s/%d", strings.ToLower(e.Host), e.Port)
-	}
-	if e.Kind == "serial" {
-		return "serial/" + strings.ToLower(e.SerialPort)
-	}
-	return "sim"
 }
 
 func (s *Service) DeleteDevice(id string) error {

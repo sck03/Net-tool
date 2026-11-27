@@ -1,6 +1,6 @@
 # 实现与需求对照
 
-版本：0.2.0-review.27。本文描述实际源码；设计中尚未落实的内容以本表和 [STATUS](STATUS.md)为准。最新的模态交互、能力契约、资源预算和存储优化见 [本轮设计](39-boundaries-resource-optimization.md)，扩展约束见 [维护规范](35-project-maintenance.md)。
+版本：0.2.0-review.28。本文描述实际源码；设计中尚未落实的内容以本表和 [STATUS](STATUS.md)为准。最新的模态交互、能力契约、资源预算和存储优化见 [本轮设计](40-lifecycle-index-maintenance.md)，扩展约束见 [维护规范](35-project-maintenance.md)。
 
 ## 需求到代码
 
@@ -17,7 +17,7 @@
 | FR-09 执行/验证/保存 | [jobs.go](../internal/application/jobs.go)、[changes.go](../internal/application/changes.go)、[快照归档](../internal/application/snapshots.go) | 保存应答/身份/运行及启动资源校验；复用验证快照，归档失败与设备保存状态分别呈现；防重、取消、未知不重放 |
 | FR-10 新开局 | [BootstrapPanel](../frontend/src/features/bootstrap/BootstrapPanel.vue)、verifyManagement | 名称、已有管理接口、默认路由、SSH 账户、新会话身份验证后保存；实机密钥/AAA/ACL 待完善认证 |
 | FR-11 清空重开局 | ResetDriver、[reset.go](../internal/application/reset.go) | 独立计划，主备清除后核对，不保存旧 running；默认态拒绝 Hybrid/未知模式及 VLAN 名称/列表非默认值；现场默认基线和串口重枚举未完成 |
-| FR-12 历史/恢复 | [HistoryBrowser](../frontend/src/features/history/HistoryBrowser.vue)、[历史存储](../internal/storage/history.go)、[备份模块](../internal/storage/backup.go) | SQLite v8 来源去重/身份唯一索引/事件追加；历史每页 30 条、事件每页 50 条；NWBK6 保持顺序/时间/完成结果，只使用当前格式，不自动续发 |
+| FR-12 历史/恢复 | [HistoryBrowser](../frontend/src/features/history/HistoryBrowser.vue)、[历史存储](../internal/storage/history.go)、[备份模块](../internal/storage/backup.go) | SQLite v9 来源去重/身份唯一索引/事件追加；历史每页 30 条、事件每页 50 条；NWBK6 保持顺序/时间/完成结果，只使用当前格式，不自动续发 |
 | FR-13a 查询 | [TerminalPanel](../frontend/src/features/terminal/TerminalPanel.vue)、[查询状态](../frontend/src/features/terminal/useDeviceQueries.ts)、[queries.go](../internal/application/queries.go) | 固定只读查询、脱敏纯文本、互斥、失败失效、跨标签/设备隔离；可选择文本复制 |
 | FR-13b 手工终端 | [ManualTerminal](../frontend/src/features/terminal/ManualTerminal.vue)、[用例](../internal/application/terminal.go)、[字节会话](../internal/session/terminal/session.go) | 自由输入、交互登录、ANSI/VT、尺寸/搜索/复制/粘贴、独占、背压/顺序/取消；实机与原生窗口待验收 |
 
@@ -56,3 +56,5 @@ review.19 的交付见 [依赖与终端](31-runtime-terminal-review.md)：更新
 自动化贯穿实际解析器、规划器、作业引擎、SQLite 和界面，并以本地 SSH 服务验证握手。它证明软件不变量，不证明型号/固件接受命令。剩余门槛见 [兼容矩阵](08-compatibility.md)、[验证记录](review-checks.md)。
 
 review.4 修正见 [驱动接口回归](../internal/application/driver_support_test.go)、[历史摘要回归](../internal/application/service_test.go)与 [模块依赖守护](../internal/architecture/dependencies_test.go)。[关闭生命周期回归](../internal/application/lifecycle_test.go)、[便携目录](../internal/bootstrap/portable.go)和 [界面回归](../frontend/tests/workflows.spec.ts)继续保障已有行为。发布脚本入口和交付差异见 [发布说明](14-release-notes.md)。
+
+review.28 补充：采集及作业完成同步见 useWorkspace/useJobTracker；手工会话 Attach 代次保护与自动释放见 application/terminal.go；维护预览、引用索引和事务压缩见 storage/maintenance.go、references.go。作业保存使用类型化 SaveJob；NativeHost 可替换桌面对话框和系统 I/O。详情见 [本轮设计](40-lifecycle-index-maintenance.md)。

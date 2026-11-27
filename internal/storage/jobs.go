@@ -15,13 +15,29 @@ type jobEvent struct {
 	Event domain.Event `json:"event"`
 }
 
+func (s *Store) SaveJob(j domain.Job) error {
+	if j.ID == "" {
+		return fmt.Errorf("作业标识为空")
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var packer recordPacker
+	if err := s.writeJob(tx, j, domain.Now(), &packer); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 func (s *Store) JobStatus(id string) (domain.Job, error) {
 	var j domain.Job
 	err := s.getRecord(s.readDB, "job", id, &j)
 	return j, err
 }
 
-func (s *Store) writeJob(tx *sql.Tx, j domain.Job, updated string) error {
+func (s *Store) writeJob(tx *sql.Tx, j domain.Job, updated string, packer *recordPacker) error {
 	var previous []byte
 	count := 0
 	err := tx.QueryRow("SELECT body FROM records WHERE kind='job' AND id=?", j.ID).Scan(&previous)
@@ -53,7 +69,7 @@ func (s *Store) writeJob(tx *sql.Tx, j domain.Job, updated string) error {
 		if err != nil {
 			return err
 		}
-		body, err := s.encrypt("event", id, plain)
+		body, err := s.encrypt("event", id, plain, packer)
 		if err != nil {
 			return err
 		}
@@ -66,12 +82,15 @@ func (s *Store) writeJob(tx *sql.Tx, j domain.Job, updated string) error {
 	if err != nil {
 		return err
 	}
-	body, err := s.encrypt("job", j.ID, plain)
+	body, err := s.encrypt("job", j.ID, plain, packer)
 	if err != nil {
 		return err
 	}
 	_, err = tx.Exec("INSERT INTO records(kind,id,body,updated,device,pending) VALUES('job',?,?,?,?,?) ON CONFLICT(kind,id) DO UPDATE SET revision=excluded.revision,body=excluded.body,updated=excluded.updated,device=excluded.device,pending=excluded.pending", j.ID, body, updated, j.DeviceID, j.FinishedAt == "")
-	return err
+	if err != nil {
+		return err
+	}
+	return syncReferences(tx, "job", j.ID, plain)
 }
 
 func (s *Store) recoverJobs() error {
@@ -151,9 +170,10 @@ func (s *Store) recoverJobsTx(tx *sql.Tx) error {
 	if scanErr != nil {
 		return scanErr
 	}
+	var packer recordPacker
 	for _, j := range jobs {
 		recoverJob(&j)
-		if err = s.writeJob(tx, j, domain.Now()); err != nil {
+		if err = s.writeJob(tx, j, domain.Now(), &packer); err != nil {
 			return err
 		}
 	}

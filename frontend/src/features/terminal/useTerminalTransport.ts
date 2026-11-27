@@ -10,17 +10,20 @@ export function useTerminalTransport(
   id: string,
   consume: (bytes: Uint8Array, consumed: () => void) => void,
   visible: () => boolean,
+  onEnded: () => void,
 ) {
   const failure = ref("");
   const ended = ref(false);
   const closing = ref(false);
+  const ready = ref(false);
   const unavailable = computed(
-    () => ended.value || closing.value || !!failure.value,
+    () => !ready.value || ended.value || closing.value || !!failure.value,
   );
   let disposed = false;
   let reading = false;
   let cursor = 0;
   let sequence = 0;
+  let epoch = 0;
   let pendingBytes = 0;
   let idleDelay = 80;
   let wakeSerial = 0;
@@ -31,9 +34,24 @@ export function useTerminalTransport(
   let pendingSize: { cols: number; rows: number } | undefined;
   let appliedSize = "";
 
+  const attached = api
+    .attachTerminal(id)
+    .then((state) => {
+      if (disposed) return;
+      cursor = state.cursor;
+      sequence = state.sequence;
+      epoch = state.epoch;
+      ready.value = true;
+      wake();
+    })
+    .catch((error) => {
+      if (!disposed) failure.value = errorText(error);
+    });
+
   // Serialize PTY requests and retain only the latest size while one is pending.
   // A slow transport must not apply an older window size after a newer one.
   async function resize(cols: number, rows: number) {
+    await attached;
     if (disposed || unavailable.value) return;
     pendingSize = { cols, rows };
     if (resizing) return;
@@ -44,7 +62,7 @@ export function useTerminalTransport(
         pendingSize = undefined;
         const key = `${size.cols}:${size.rows}`;
         if (key === appliedSize) continue;
-        await api.resizeTerminal(id, size.cols, size.rows);
+        await api.resizeTerminal(id, epoch, size.cols, size.rows);
         appliedSize = key;
       }
     } catch (error) {
@@ -80,6 +98,7 @@ export function useTerminalTransport(
           const chunk = bytes.subarray(offset, offset + 4096);
           await api.writeTerminal(
             id,
+            epoch,
             ++sequence,
             btoa(String.fromCharCode(...chunk)),
           );
@@ -98,7 +117,7 @@ export function useTerminalTransport(
     const wakeVersion = wakeSerial;
     let delay = idleDelay;
     try {
-      const output = await api.readTerminal(id, cursor);
+      const output = await api.readTerminal(id, epoch, cursor);
       if (disposed || closing.value) return;
       if (output.data) {
         const bytes = Uint8Array.from(atob(output.data), (c) =>
@@ -115,6 +134,7 @@ export function useTerminalTransport(
       if (output.closed) {
         ended.value = true;
         failure.value = output.reason;
+        onEnded();
         return;
       }
       delay = output.data ? (visible() ? 0 : 250) : idleDelay;
@@ -136,7 +156,8 @@ export function useTerminalTransport(
     closing.value = true;
     clearTimeout(timer);
     try {
-      await api.closeTerminal(id);
+      await attached;
+      await api.closeTerminal(id, epoch);
       ended.value = true;
       return true;
     } catch (error) {
@@ -154,6 +175,7 @@ export function useTerminalTransport(
   });
   return {
     failure,
+    ready,
     ended,
     closing,
     unavailable,

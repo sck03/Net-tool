@@ -19,7 +19,7 @@ type snapshotSource struct {
 
 func sourceID(id, source string) string { return domain.Hash([]string{id, source})[:32] }
 
-func (s *Store) writeSnapshot(tx *sql.Tx, snap domain.Snapshot) error {
+func (s *Store) writeSnapshot(tx *sql.Tx, snap domain.Snapshot, packer *recordPacker) error {
 	texts := [...]string{snap.Raw, snap.StartupRaw, snap.Main.Raw, snap.Backup.Raw}
 	for i, source := range snapshotSources {
 		record := snapshotSource{SnapshotID: snap.ID, Source: source, Raw: texts[i]}
@@ -29,11 +29,11 @@ func (s *Store) writeSnapshot(tx *sql.Tx, snap domain.Snapshot) error {
 				break
 			}
 		}
-		if err := s.putRecord(tx, "source", sourceID(snap.ID, source), record); err != nil {
+		if err := s.putRecord(tx, "source", sourceID(snap.ID, source), record, packer); err != nil {
 			return err
 		}
 	}
-	return s.putRecord(tx, "snapshot", snap.ID, snap.View())
+	return s.putRecord(tx, "snapshot", snap.ID, snap.View(), packer)
 }
 
 // The observation and its ownership are indivisible, including a crash between
@@ -47,7 +47,8 @@ func (s *Store) ArchiveSnapshot(snap domain.Snapshot, device domain.Device, job 
 		return err
 	}
 	defer tx.Rollback()
-	if err = s.writeSnapshot(tx, snap); err != nil {
+	var packer recordPacker
+	if err = s.writeSnapshot(tx, snap, &packer); err != nil {
 		return err
 	}
 	var check domain.SnapshotView
@@ -57,7 +58,7 @@ func (s *Store) ArchiveSnapshot(snap domain.Snapshot, device domain.Device, job 
 	if check.ID != snap.ID || check.Fingerprint != snap.Fingerprint {
 		return fmt.Errorf("快照读回校验失败")
 	}
-	if err = s.putRecord(tx, "device", device.ID, device); err != nil {
+	if err = s.putRecord(tx, "device", device.ID, device, &packer); err != nil {
 		return err
 	}
 	var next domain.Job
@@ -74,7 +75,7 @@ func (s *Store) ArchiveSnapshot(snap domain.Snapshot, device domain.Device, job 
 		if !slices.Contains(next.EvidenceSnapshotIDs, snap.ID) {
 			next.EvidenceSnapshotIDs = append(next.EvidenceSnapshotIDs, snap.ID)
 		}
-		if err = s.writeJob(tx, next, domain.Now()); err != nil {
+		if err = s.writeJob(tx, next, domain.Now(), &packer); err != nil {
 			return err
 		}
 	}

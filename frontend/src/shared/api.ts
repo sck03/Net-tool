@@ -79,18 +79,21 @@ export const api = {
   runQuery: (id: string, query: string) => call("RunQuery", id, query),
   openTerminal: (id: string, endpoint: string, credential: Credentials) =>
     call("OpenTerminal", id, endpoint, credential, 100, 30),
-  readTerminal: (id: string, cursor: number) =>
-    call("ReadTerminal", id, cursor),
-  writeTerminal: (id: string, sequence: number, data: string) =>
-    call("WriteTerminal", id, sequence, data),
-  resizeTerminal: (id: string, cols: number, rows: number) =>
-    call("ResizeTerminal", id, cols, rows),
-  closeTerminal: (id: string) => call("CloseTerminal", id),
+  attachTerminal: (id: string) => call("AttachTerminal", id),
+  readTerminal: (id: string, epoch: number, cursor: number) =>
+    call("ReadTerminal", id, epoch, cursor),
+  writeTerminal: (id: string, epoch: number, sequence: number, data: string) =>
+    call("WriteTerminal", id, epoch, sequence, data),
+  resizeTerminal: (id: string, epoch: number, cols: number, rows: number) =>
+    call("ResizeTerminal", id, epoch, cols, rows),
+  closeTerminal: (id: string, epoch: number) =>
+    call("CloseTerminal", id, epoch),
   commandReference: (platform: string) => call("CommandReference", platform),
   fault: (id: string, value: string) => call("SimulationFault", id, value),
   exportBackup: (password: string) => call("ExportBackup", password),
   importBackup: (password: string) => call("ImportBackup", password),
   storageStats: () => call("StorageStats"),
+  previewMaintenance: () => call("PreviewMaintenance"),
   maintainStorage: () => call("MaintainStorage"),
   info: () => call("Info"),
 };

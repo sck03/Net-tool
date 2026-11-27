@@ -72,9 +72,21 @@ func TestReadOnlyEvidenceAndVersionBoundaries(t *testing.T) {
 			if err != nil || snap.Identity.OS != tc.platform || snap.Complete || snap.Main.Status != "unknown" || len(snap.State.Unknown) == 0 || len(s.calls) != 3 {
 				t.Fatalf("%+v %v calls=%v", snap, err, s.calls)
 			}
+			if snap.StartupRaw != "startup evidence" {
+				t.Fatal("missing startup evidence")
+			}
+			foundStartup := false
+			for _, cap := range d.Capabilities(domain.Identity{}, "ssh") {
+				if cap.ID == "config.startup.read" && cap.Implemented && cap.Enabled {
+					foundStartup = true
+				}
+			}
+			if !foundStartup {
+				t.Fatal("implemented startup collection missing from capabilities")
+			}
 			for _, transport := range []string{"sim", "ssh", "serial"} {
 				for _, c := range d.Capabilities(domain.Identity{Serial: "SIM-fake", Software: "SIM fake"}, transport) {
-					if c.Enabled && !strings.HasSuffix(c.ID, ".read") {
+					if c.Enabled && !strings.HasSuffix(string(c.ID), ".read") {
 						t.Fatal("write enabled", c)
 					}
 				}

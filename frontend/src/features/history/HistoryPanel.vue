@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { onUnmounted, ref } from "vue";
-import type { JobSummary, SnapshotSummary, Plan } from "../../shared/types";
+import type {
+  JobSummary,
+  SnapshotSummary,
+  Plan,
+  JobStatus,
+} from "../../shared/types";
 import { api, errorText } from "../../shared/api";
 import JobDetails from "./JobDetails.vue";
 import PlanDrawer from "../plans/PlanDrawer.vue";
@@ -38,7 +43,7 @@ async function showPlan(id: string) {
 const succeeded = (job: JobSummary) =>
   !job.error &&
   ["persisted", "applied_unsaved", "awaiting_bootstrap"].includes(job.status);
-const statusText: Record<string, string> = {
+const statusText: Record<JobStatus, string> = {
   queued: "已排队",
   preflight: "执行前核对",
   applying: "正在应用",

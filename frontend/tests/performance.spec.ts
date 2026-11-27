@@ -153,7 +153,7 @@ test("slow terminal resizing is serialized and keeps only the latest dimensions"
   const release = barrier();
   const sizes: number[][] = [];
   await page.route("**/api/ResizeTerminal", async (route) => {
-    sizes.push(route.request().postDataJSON().slice(1));
+    sizes.push(route.request().postDataJSON().slice(2));
     if (sizes.length === 1) {
       entered.release();
       await release.promise;

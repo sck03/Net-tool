@@ -73,7 +73,7 @@ func TestAutomaticDiscoverySelectsDriverAndPersistsFullVersion(t *testing.T) {
 				t.Fatal("missing live session", infos, err)
 			}
 			for _, cap := range infos[0].Capabilities {
-				if cap.Enabled && !strings.HasSuffix(cap.ID, ".read") {
+				if cap.Enabled && !strings.HasSuffix(string(cap.ID), ".read") {
 					t.Fatal("auto detection enabled uncertified writes", cap)
 				}
 			}

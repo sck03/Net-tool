@@ -51,7 +51,7 @@ func TestNoPhysicalCapabilityAutomaticallyCertified(t *testing.T) {
 	id := domain.Identity{Vendor: "h3c", Model: "S5120-28C-EI", OS: "comware5", Software: "Comware 5.20 R2220", Serial: "REAL", Mode: "standalone"}
 	for _, kind := range []string{"ssh", "serial", "sim"} {
 		for _, c := range (Driver{}).Capabilities(id, kind) {
-			if c.Enabled && !strings.HasSuffix(c.ID, ".read") {
+			if c.Enabled && !strings.HasSuffix(string(c.ID), ".read") {
 				t.Fatal("real device write unexpectedly enabled")
 			}
 		}

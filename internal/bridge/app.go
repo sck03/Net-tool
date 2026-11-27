@@ -4,22 +4,17 @@ package bridge
 import (
 	"context"
 	"fmt"
-	"maps"
-	"os"
-	"slices"
-	"strings"
 	"time"
 
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"networkworkbench/internal/adapters/commands"
 	"networkworkbench/internal/application"
 	"networkworkbench/internal/audit"
 	"networkworkbench/internal/domain"
 	"networkworkbench/internal/session/cli"
-	"networkworkbench/internal/transport"
 )
 
 type Options struct {
+	Host      NativeHost
 	Directory string
 	Review    bool
 	Fault     func(string, string) error
@@ -31,6 +26,9 @@ type App struct {
 }
 
 func New(service *application.Service, options Options) (*App, func(context.Context)) {
+	if options.Host == nil {
+		options.Host = desktopHost{}
+	}
 	a := &App{service: service, ctx: context.Background(), options: options}
 	return a, func(ctx context.Context) { a.ctx = ctx }
 }
@@ -53,8 +51,11 @@ func (a *App) SaveDevice(d domain.Device) (domain.Device, error) {
 	}
 	return a.service.SaveDevice(d)
 }
-func (a *App) DeleteDevice(id string) error                       { return a.service.DeleteDevice(id) }
-func (a *App) StorageStats() (domain.StorageStats, error)         { return a.service.StorageStats() }
+func (a *App) DeleteDevice(id string) error               { return a.service.DeleteDevice(id) }
+func (a *App) StorageStats() (domain.StorageStats, error) { return a.service.StorageStats() }
+func (a *App) PreviewMaintenance() (domain.MaintenancePreview, error) {
+	return a.service.PreviewMaintenance()
+}
 func (a *App) MaintainStorage() (domain.MaintenanceResult, error) { return a.service.MaintainStorage() }
 func (a *App) SaveConnection(id, endpoint, fingerprint string, legacy bool, c *domain.Credentials) (domain.Device, error) {
 	if a.options.Review {
@@ -130,29 +131,20 @@ func (a *App) RunQuery(id, q string) (string, error) {
 func (a *App) OpenTerminal(id, endpoint string, credentials domain.Credentials, cols, rows int) (domain.TerminalInfo, error) {
 	return a.service.OpenTerminal(a.ctx, id, endpoint, credentials, cols, rows)
 }
-func (a *App) ReadTerminal(id string, cursor uint64) (domain.TerminalOutput, error) {
-	return a.service.ReadTerminal(id, cursor)
+func (a *App) AttachTerminal(id string) (domain.TerminalAttachment, error) {
+	return a.service.AttachTerminal(id)
 }
-func (a *App) WriteTerminal(id string, sequence uint64, data []byte) error {
-	return a.service.WriteTerminal(a.ctx, id, sequence, data)
+func (a *App) ReadTerminal(id string, epoch, cursor uint64) (domain.TerminalOutput, error) {
+	return a.service.ReadTerminal(id, epoch, cursor)
 }
-func (a *App) ResizeTerminal(id string, cols, rows int) error {
-	return a.service.ResizeTerminal(a.ctx, id, cols, rows)
+func (a *App) WriteTerminal(id string, epoch, sequence uint64, data []byte) error {
+	return a.service.WriteTerminal(a.ctx, id, epoch, sequence, data)
 }
-func (a *App) CloseTerminal(id string) error { return a.service.CloseTerminal(id) }
-func (a *App) ProbeWithOptions(host string, port int, legacy bool) (string, error) {
-	if a.options.Review {
-		return "", fmt.Errorf("浏览器审阅服务不访问真实网络")
-	}
-	ctx, cancel := context.WithTimeout(a.ctx, 15*time.Second)
-	defer cancel()
-	return transport.ProbeWithOptions(ctx, host, port, legacy)
+func (a *App) ResizeTerminal(id string, epoch uint64, cols, rows int) error {
+	return a.service.ResizeTerminal(a.ctx, id, epoch, cols, rows)
 }
-func (a *App) SerialPorts() ([]transport.SerialPort, error) {
-	if a.options.Review {
-		return []transport.SerialPort{}, nil
-	}
-	return transport.Ports()
+func (a *App) CloseTerminal(id string, epoch uint64) error {
+	return a.service.CloseAttachedTerminal(id, epoch)
 }
 func (a *App) SimulationFault(id, value string) error {
 	d, err := a.service.Device(id)
@@ -177,89 +169,4 @@ func (a *App) Info() AppInfo {
 		mode = "review"
 	}
 	return AppInfo{domain.Version, mode, a.options.Directory}
-}
-func (a *App) ExportBackup(password string) (string, error) {
-	if a.options.Review {
-		return "", fmt.Errorf("加密备份导出请在桌面程序中操作")
-	}
-	path, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{Title: "导出加密恢复包（含凭据和历史配置）", DefaultFilename: "NetWorkbench-backup.nwbk", Filters: []runtime.FileFilter{{DisplayName: "NetWorkbench 加密备份", Pattern: "*.nwbk"}}})
-	if err != nil || path == "" {
-		return "", err
-	}
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
-	if err != nil {
-		return "", fmt.Errorf("请使用新文件名，避免覆盖现有备份: %w", err)
-	}
-	complete := false
-	defer func() {
-		file.Close()
-		if !complete {
-			os.Remove(path)
-		}
-	}()
-	err = a.service.ExportBackup(a.ctx, file, password)
-	if err == nil {
-		err = file.Sync()
-	}
-	closeErr := file.Close()
-	if err != nil {
-		return "", err
-	}
-	if closeErr != nil {
-		return "", closeErr
-	}
-	complete = true
-	return "已导出加密恢复包", nil
-}
-func (a *App) ImportBackup(password string) (string, error) {
-	if a.options.Review {
-		return "", fmt.Errorf("备份恢复请在桌面程序的空数据目录中操作")
-	}
-	sessions, err := a.service.Sessions()
-	if err != nil {
-		return "", err
-	}
-	for _, s := range sessions {
-		if s.Connected || s.ManualID != "" {
-			return "", fmt.Errorf("恢复前请断开所有连接")
-		}
-	}
-	path, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{Title: "恢复加密备份到空数据目录", Filters: []runtime.FileFilter{{DisplayName: "NetWorkbench 加密备份", Pattern: "*.nwbk"}}})
-	if err != nil || path == "" {
-		return "", err
-	}
-	file, err := os.Open(path)
-	if err != nil {
-		return "", err
-	}
-	defer file.Close()
-	if err = a.service.ImportBackup(a.ctx, file, password); err != nil {
-		return "", err
-	}
-	return "恢复完成；历史作业不会自动继续", nil
-}
-func redactSnapshot(s domain.SnapshotView) domain.SnapshotView {
-	clone := s
-	clone.State.Interfaces = maps.Clone(s.State.Interfaces)
-	clone.State.VLANs = maps.Clone(s.State.VLANs)
-	clone.State.Routes = slices.Clone(s.State.Routes)
-	clone.State.Unknown = slices.Clone(s.State.Unknown)
-	clone.State.SSHUsers = slices.Clone(s.State.SSHUsers)
-	clone.Problems = slices.Clone(s.Problems)
-	for i, v := range clone.State.Unknown {
-		clone.State.Unknown[i] = cli.Redact(v)
-	}
-	for key, p := range clone.State.Interfaces {
-		p.Unknown = slices.Clone(p.Unknown)
-		p.Allowed = slices.Clone(p.Allowed)
-		p.Description = cli.Redact(p.Description)
-		for i, v := range p.Unknown {
-			p.Unknown[i] = cli.Redact(v)
-		}
-		clone.State.Interfaces[key] = p
-	}
-	for i, v := range clone.Problems {
-		clone.Problems[i] = strings.TrimSpace(cli.Redact(v))
-	}
-	return clone
 }

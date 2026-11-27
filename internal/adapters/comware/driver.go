@@ -29,14 +29,14 @@ func (d Driver) ReadCommands() []string {
 	return commands.Queries(d.Platform)
 }
 
-var capabilities = []string{"facts.read", "config.running.read", "config.startup.read", "system.name", "interface.description", "interface.admin_state", "interface.ipv4", "vlan.ensure", "vlan.delete", "switchport.access", "switchport.trunk", "route.static.ipv4", "bootstrap.ssh", "config.apply", "config.persist", "reset.startup", "system.reboot"}
+var capabilities = []domain.CapabilityID{"facts.read", "config.running.read", "config.startup.read", "system.name", "interface.description", "interface.admin_state", "interface.ipv4", "vlan.ensure", "vlan.delete", "switchport.access", "switchport.trunk", "route.static.ipv4", "bootstrap.ssh", "config.apply", "config.persist", "reset.startup", "system.reboot"}
 
 func (Driver) Capabilities(id domain.Identity, transport string) []domain.Capability {
 	out := []domain.Capability{}
 	sim := transport == "sim" && strings.HasPrefix(id.Serial, "SIM-") && strings.HasPrefix(id.Software, "SIM ")
 	for _, c := range capabilities {
-		status := "implemented"
-		enabled := strings.HasSuffix(c, ".read")
+		status := domain.CapabilityStatusImplemented
+		enabled := strings.HasSuffix(string(c), ".read")
 		reason := "缺少精确固件和通道的实机认证，仅允许预览"
 		if enabled {
 			reason = "只读采集，完整性以实际结果为准"
