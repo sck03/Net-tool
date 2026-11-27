@@ -16,7 +16,6 @@ import (
 	"networkworkbench/internal/audit"
 	"networkworkbench/internal/domain"
 	"networkworkbench/internal/session/cli"
-	"networkworkbench/internal/storage"
 	"networkworkbench/internal/transport"
 )
 
@@ -27,13 +26,12 @@ type Options struct {
 }
 type App struct {
 	service *application.Service
-	store   *storage.Store
 	ctx     context.Context
 	options Options
 }
 
-func New(service *application.Service, store *storage.Store, options Options) (*App, func(context.Context)) {
-	a := &App{service: service, store: store, ctx: context.Background(), options: options}
+func New(service *application.Service, options Options) (*App, func(context.Context)) {
+	a := &App{service: service, ctx: context.Background(), options: options}
 	return a, func(ctx context.Context) { a.ctx = ctx }
 }
 func (a *App) Devices() ([]domain.Device, error)                 { return a.service.Devices() }
@@ -72,33 +70,68 @@ func (a *App) Connect(id, endpoint string, c domain.Credentials) (domain.Snapsho
 	ctx, cancel := context.WithTimeout(a.ctx, 2*time.Minute)
 	defer cancel()
 	snap, err := a.service.Connect(ctx, id, endpoint, c)
-	return redactSnapshot(snap), err
+	return snapshotView(snap), err
 }
 func (a *App) Disconnect(id string) error { return a.service.Disconnect(id) }
 func (a *App) Collect(id string) (domain.Snapshot, error) {
 	ctx, cancel := context.WithTimeout(a.ctx, 2*time.Minute)
 	defer cancel()
 	snap, err := a.service.Collect(ctx, id)
-	return redactSnapshot(snap), err
+	return snapshotView(snap), err
 }
 func (a *App) Snapshot(id string) (domain.Snapshot, error) {
 	snap, err := a.service.Snapshot(id)
-	return redactSnapshot(snap), err
+	return snapshotView(snap), err
+}
+func (a *App) SnapshotSource(id, source string) (string, error) {
+	snap, err := a.service.Snapshot(id)
+	if err != nil {
+		return "", err
+	}
+	switch source {
+	case "running":
+		return cli.Redact(snap.Raw), nil
+	case "startup":
+		return cli.Redact(snap.StartupRaw), nil
+	case "main":
+		return cli.Redact(snap.Main.Raw), nil
+	case "backup":
+		return cli.Redact(snap.Backup.Raw), nil
+	default:
+		return "", fmt.Errorf("未知配置来源")
+	}
 }
 func (a *App) Snapshots(id, cursor string) (domain.Page[domain.SnapshotSummary], error) {
 	return a.service.Snapshots(id, cursor)
 }
 func (a *App) CreatePlan(id, snapshot string, intent domain.Intent, kind string) (domain.Plan, error) {
-	return a.service.CreatePlan(id, snapshot, intent, kind)
+	p, err := a.service.CreatePlan(id, snapshot, intent, kind)
+	return redactPlan(p), err
+}
+func (a *App) Plan(id string) (domain.Plan, error) {
+	p, err := a.service.Plan(id)
+	return redactPlan(p), err
 }
 func (a *App) Execute(id, digest, request string, save bool) (domain.Job, error) {
-	return a.service.Execute(id, digest, request, save)
+	j, err := a.service.Execute(id, digest, request, save)
+	return redactJob(j), err
 }
 func (a *App) Jobs(id, cursor string) (domain.Page[domain.Job], error) {
-	return a.service.Jobs(id, cursor)
+	page, err := a.service.Jobs(id, cursor)
+	for i := range page.Items {
+		page.Items[i] = redactJob(page.Items[i])
+	}
+	return page, err
 }
-func (a *App) Job(id string) (domain.Job, error) { return a.service.Job(id) }
-func (a *App) Cancel(id string) error            { return a.service.Cancel(id) }
+func (a *App) Job(id string) (domain.Job, error) {
+	j, err := a.service.Job(id)
+	return redactJob(j), err
+}
+func (a *App) JobStatus(id string) (domain.Job, error) {
+	j, err := a.service.JobStatus(id)
+	return redactJob(j), err
+}
+func (a *App) Cancel(id string) error { return a.service.Cancel(id) }
 func (a *App) RunQuery(id, q string) (string, error) {
 	ctx, cancel := context.WithTimeout(a.ctx, time.Minute)
 	defer cancel()
@@ -142,12 +175,19 @@ func (a *App) SimulationFault(id, value string) error {
 	}
 	return a.options.Fault(id, value)
 }
-func (a *App) Info() map[string]string {
+
+type AppInfo struct {
+	Version       string `json:"version"`
+	Mode          string `json:"mode"`
+	DataDirectory string `json:"dataDirectory"`
+}
+
+func (a *App) Info() AppInfo {
 	mode := "desktop"
 	if a.options.Review {
 		mode = "review"
 	}
-	return map[string]string{"version": domain.Version, "mode": mode, "dataDirectory": a.options.Directory}
+	return AppInfo{domain.Version, mode, a.options.Directory}
 }
 func (a *App) ExportBackup(password string) (string, error) {
 	if a.options.Review {
@@ -168,7 +208,7 @@ func (a *App) ExportBackup(password string) (string, error) {
 			os.Remove(path)
 		}
 	}()
-	err = a.store.ExportTo(a.ctx, file, password)
+	err = a.service.ExportBackup(a.ctx, file, password)
 	if err == nil {
 		err = file.Sync()
 	}
@@ -204,14 +244,7 @@ func (a *App) ImportBackup(password string) (string, error) {
 		return "", err
 	}
 	defer file.Close()
-	stat, err := file.Stat()
-	if err != nil {
-		return "", err
-	}
-	if stat.Size() > storage.MaxBackupFileSize {
-		return "", fmt.Errorf("备份超过大小限制")
-	}
-	if err = a.store.ImportFrom(a.ctx, file, password); err != nil {
+	if err = a.service.ImportBackup(a.ctx, file, password); err != nil {
 		return "", err
 	}
 	return "恢复完成；历史作业不会自动继续", nil

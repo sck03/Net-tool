@@ -29,7 +29,7 @@ func (s *simulatedStream) Close() error {
 }
 
 func (c *Connector) OpenTerminal(ctx context.Context, d domain.Device, e domain.Endpoint, cred domain.Credentials, cols, rows int) (ports.InteractiveSession, error) {
-	if !terminal.ValidSize(cols, rows) {
+	if !domain.ValidTerminalSize(cols, rows) {
 		return nil, fmt.Errorf("终端尺寸超出范围")
 	}
 	s, err := c.Open(ctx, d, e, cred)

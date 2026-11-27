@@ -4,6 +4,7 @@ import { api, errorText } from "../../shared/api";
 import { blankEndpoint, type Device, type Endpoint } from "../../shared/types";
 import Icon from "../../shared/Icon.vue";
 import SSHCompatibility from "./SSHCompatibility.vue";
+import { validateText } from "../../shared/validation";
 const props = defineProps<{
   device?: Device;
   defaultKind?: Endpoint["kind"];
@@ -43,6 +44,8 @@ async function save() {
   busy.value = true;
   error.value = "";
   try {
+    validateText(form.value.name, 80, "设备名称");
+    validateText(form.value.group, 80, "设备分组");
     form.value.protectedInterfaces = protectedNames.value
       .split(",")
       .map((v) => v.trim())
@@ -217,17 +220,19 @@ async function ports(index: number) {
                   </option>
                 </select> </label
               ><label
-                >波特率<select v-model.number="ep.baud">
-                  <option :value="9600">9600</option>
-                  <option :value="19200">19200</option>
-                  <option :value="38400">38400</option>
-                  <option :value="57600">57600</option>
-                  <option :value="115200">115200</option>
-                </select></label
+                >波特率<input
+                  v-model.number="ep.baud"
+                  type="number"
+                  min="300"
+                  max="921600"
+                  step="1"
+                  required /></label
               ><label
                 >数据位<select v-model.number="ep.dataBits">
                   <option :value="8">8</option>
                   <option :value="7">7</option>
+                  <option :value="6">6</option>
+                  <option :value="5">5</option>
                 </select></label
               ><label
                 >校验<select v-model="ep.parity">

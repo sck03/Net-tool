@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import type { Job, SnapshotSummary } from "../../shared/types";
+import type { Job, SnapshotSummary, Plan } from "../../shared/types";
+import { api, errorText } from "../../shared/api";
+import JobDetails from "./JobDetails.vue";
+import PlanDrawer from "../plans/PlanDrawer.vue";
 import Icon from "../../shared/Icon.vue";
 defineProps<{
   jobs: Job[];
@@ -15,6 +18,22 @@ const emit = defineEmits<{
   older: ["jobs" | "snapshots"];
 }>();
 const open = ref("");
+const storedPlan = ref<Plan>();
+const error = ref("");
+let planRequest = 0;
+async function showPlan(id: string) {
+  const request = ++planRequest;
+  error.value = "";
+  try {
+    const value = await api.storedPlan(id);
+    if (request === planRequest) storedPlan.value = value;
+  } catch (e) {
+    if (request === planRequest) error.value = errorText(e);
+  }
+}
+const succeeded = (job: Job) =>
+  !job.error &&
+  ["persisted", "applied_unsaved", "awaiting_bootstrap"].includes(job.status);
 const statusText: Record<string, string> = {
   queued: "已排队",
   preflight: "执行前核对",
@@ -58,6 +77,7 @@ const date = (v: string) =>
 </script>
 <template>
   <div class="history-grid">
+    <p v-if="error" class="error-box" role="alert">{{ error }}</p>
     <section class="card">
       <div class="card-heading">
         <h3>变更作业</h3>
@@ -73,11 +93,11 @@ const date = (v: string) =>
           <span
             :class="[
               'job-symbol',
-              j.error ? 'bad' : j.finishedAt ? 'good' : 'active',
+              !j.finishedAt ? 'active' : succeeded(j) ? 'good' : 'bad',
             ]"
             ><Icon
               :name="
-                j.error ? 'warning' : j.finishedAt ? 'check' : 'refresh'
+                !j.finishedAt ? 'refresh' : succeeded(j) ? 'check' : 'warning'
               " /></span
           ><span class="grow"
             ><strong>{{ statusText[j.status] || j.status }}</strong
@@ -96,24 +116,14 @@ const date = (v: string) =>
             >保存 <b>{{ stateText[j.persisted] || j.persisted }}</b></span
           >
         </div>
-        <div v-if="open === j.id || !j.finishedAt" class="job-detail">
-          <p v-if="j.error" class="error-box">{{ j.error }}</p>
-          <p v-if="j.recovery" class="notice">{{ j.recovery }}</p>
-          <ol class="timeline">
-            <li v-for="e in j.events" :key="e.sequence">
-              <span>{{ date(e.at) }}</span>
-              <p>{{ e.message }}</p>
-            </li>
-          </ol>
-          <button
-            v-if="!j.finishedAt"
-            class="danger-outline"
-            @click="emit('cancel', j.id)"
-          >
-            停止后续步骤
-          </button>
-          <p class="muted mono">作业 {{ j.id }}</p>
-        </div>
+        <JobDetails
+          v-if="open === j.id"
+          :key="j.id"
+          :job="j"
+          @snapshot="emit('snapshot', $event)"
+          @plan="showPlan"
+          @cancel="emit('cancel', $event)"
+        />
       </article>
       <button
         v-if="jobsNext"
@@ -156,4 +166,16 @@ const date = (v: string) =>
       </p>
     </section>
   </div>
+  <PlanDrawer
+    v-if="storedPlan"
+    :key="storedPlan.id"
+    :plan="storedPlan"
+    :busy="false"
+    read-only
+    @close="storedPlan = undefined"
+    @snapshot="
+      emit('snapshot', $event);
+      storedPlan = undefined;
+    "
+  />
 </template>

@@ -102,7 +102,11 @@ func (s *Service) Execute(planID, digest, requestID string, save bool) (domain.J
 
 func (s *Service) checkpoint(j *domain.Job, stage string, step int, message, effect string) error {
 	j.Event(stage, step, message, effect)
-	return s.repo.Put("job", j.ID, *j)
+	err := s.repo.Put("job", j.ID, *j)
+	if err == nil {
+		j.Events = nil
+	}
+	return err
 }
 
 func (s *Service) finish(j *domain.Job, status string, err error) {
@@ -131,6 +135,7 @@ func (s *Service) Jobs(device, cursor string) (domain.Page[domain.Job], error) {
 	defer s.mu.Unlock()
 	for i, j := range page.Items {
 		if live, ok := s.volatile[j.ID]; ok {
+			live.Events = nil
 			page.Items[i] = live
 		}
 	}
@@ -142,11 +147,33 @@ func (s *Service) Job(id string) (domain.Job, error) {
 	live, ok := s.volatile[id]
 	s.mu.Unlock()
 	if ok {
+		var durable domain.Job
+		if err := s.repo.Get("job", id, &durable); err == nil {
+			events := durable.Events
+			for _, event := range live.Events {
+				if event.Sequence > durable.EventCount {
+					events = append(events, event)
+				}
+			}
+			live.Events = events
+		}
 		return live, nil
 	}
 	var j domain.Job
 	err := s.repo.Get("job", id, &j)
 	return j, err
+}
+
+// Status polls and history never load the event stream.
+func (s *Service) JobStatus(id string) (domain.Job, error) {
+	s.mu.Lock()
+	live, ok := s.volatile[id]
+	s.mu.Unlock()
+	if ok {
+		live.Events = nil
+		return live, nil
+	}
+	return s.repo.JobStatus(id)
 }
 
 func (s *Service) Cancel(id string) error {

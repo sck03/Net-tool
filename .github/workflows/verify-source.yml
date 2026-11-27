@@ -43,6 +43,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Frontend formatting failed' }
           npm run build
           if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed' }
+      - name: Generated frontend contract
+        shell: pwsh
+        run: |
+          go run ./cmd/contract -check
+          if ($LASTEXITCODE -ne 0) { throw 'Generated frontend contract is stale' }
       - name: Review server compilation
         shell: pwsh
         run: |

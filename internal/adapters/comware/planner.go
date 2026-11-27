@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"networkworkbench/internal/domain"
@@ -19,11 +20,18 @@ func (d Driver) Plan(s domain.Snapshot, intent domain.Intent) (domain.Plan, erro
 	if !s.Complete {
 		return p, fmt.Errorf("采集不完整，请先解决读取问题")
 	}
+	// Reserve from the bounded intent, including fragmented trunk command batches.
+	capacity := 2 + len(intent.VLANs)*5 + len(intent.Routes)
+	for _, change := range intent.Interfaces {
+		capacity += 2 + interfaceCommandCapacity(change)
+	}
+	p.Steps = make([]domain.Step, 0, capacity)
+	p.Diff = make([]domain.Diff, 0, 1+len(intent.VLANs)*2+len(intent.Interfaces)*4+len(intent.Routes))
 	add := func(cmd, purpose string) {
 		p.Steps = append(p.Steps, domain.Step{Command: cmd, Purpose: purpose, Effect: "possible"})
 	}
 	diff := func(resource string, a, b any) {
-		p.Diff = append(p.Diff, domain.Diff{Resource: resource, Before: fmt.Sprint(a), After: fmt.Sprint(b)})
+		p.Diff = append(p.Diff, domain.Diff{Resource: resource, Before: diffValue(a), After: diffValue(b)})
 	}
 	require := func(cap string) {
 		for _, c := range p.Required {
@@ -97,11 +105,11 @@ func (d Driver) Plan(s domain.Snapshot, intent domain.Intent) (domain.Plan, erro
 			return p, fmt.Errorf("接口 %s 不在采集结果中", change.Name)
 		}
 		next := old
-		cmds := []string{}
-		localDiff := []domain.Diff{}
+		cmds := make([]string, 0, interfaceCommandCapacity(change))
+		localDiff := make([]domain.Diff, 0, min(interfaceCommandCapacity(change), 8))
 		field := func(k string, a, b any, cmd string) {
 			cmds = append(cmds, cmd)
-			localDiff = append(localDiff, domain.Diff{Resource: "interface." + change.Name + "." + k, Before: fmt.Sprint(a), After: fmt.Sprint(b)})
+			localDiff = append(localDiff, domain.Diff{Resource: "interface." + change.Name + "." + k, Before: diffValue(a), After: diffValue(b)})
 		}
 		if change.Description != nil && *change.Description != old.Description {
 			cmd := "description " + *change.Description
@@ -176,14 +184,14 @@ func (d Driver) Plan(s domain.Snapshot, intent domain.Intent) (domain.Plan, erro
 			}
 			if len(added) > 0 {
 				cmds = append(cmds, trunkVLANCommands("port trunk permit vlan ", added)...)
-				localDiff = append(localDiff, domain.Diff{Resource: "interface." + change.Name + ".trunk.add", After: fmt.Sprint(added)})
+				localDiff = append(localDiff, domain.Diff{Resource: "interface." + change.Name + ".trunk.add", After: diffValue(added)})
 			}
 			if next.PVID != old.PVID {
 				field("pvid", old.PVID, next.PVID, fmt.Sprintf("port trunk pvid vlan %d", next.PVID))
 			}
 			if len(removed) > 0 {
 				cmds = append(cmds, trunkVLANCommands("undo port trunk permit vlan ", removed)...)
-				localDiff = append(localDiff, domain.Diff{Resource: "interface." + change.Name + ".trunk.remove", Before: fmt.Sprint(removed)})
+				localDiff = append(localDiff, domain.Diff{Resource: "interface." + change.Name + ".trunk.remove", Before: diffValue(removed)})
 			}
 			require("switchport.trunk")
 		}
@@ -306,11 +314,47 @@ func (d Driver) Plan(s domain.Snapshot, intent domain.Intent) (domain.Plan, erro
 		}
 	}
 	if len(p.Steps) > 0 {
-		steps := []domain.Step{{Command: "system-view", Purpose: "进入系统视图", Effect: "none"}}
-		steps = append(steps, p.Steps...)
-		steps = append(steps, domain.Step{Command: "return", Purpose: "返回用户视图", Effect: "none"})
-		p.Steps = steps
+		p.Steps = append(p.Steps, domain.Step{})
+		copy(p.Steps[1:], p.Steps[:len(p.Steps)-1])
+		p.Steps[0] = domain.Step{Command: "system-view", Purpose: "进入系统视图", Effect: "none"}
+		p.Steps = append(p.Steps, domain.Step{Command: "return", Purpose: "返回用户视图", Effect: "none"})
 	}
 	sort.Strings(p.Required)
 	return p, nil
+}
+
+func interfaceCommandCapacity(c domain.InterfaceChange) int {
+	n := (len(c.AddVLANs)+9)/10 + (len(c.RemoveVLANs)+9)/10
+	for _, present := range []bool{c.Description != nil, c.Enabled != nil, c.Mode != nil, c.AccessVLAN != nil, c.PVID != nil} {
+		if present {
+			n++
+		}
+	}
+	if c.IPv4 != nil {
+		n += 2
+	}
+	return n
+}
+
+func diffValue(value any) string {
+	switch v := value.(type) {
+	case string:
+		return v
+	case bool:
+		return strconv.FormatBool(v)
+	case int:
+		return strconv.Itoa(v)
+	case []int:
+		out := make([]byte, 0, len(v)*5+2)
+		out = append(out, '[')
+		for i, n := range v {
+			if i > 0 {
+				out = append(out, ' ')
+			}
+			out = strconv.AppendInt(out, int64(n), 10)
+		}
+		return string(append(out, ']'))
+	default:
+		return fmt.Sprint(value)
+	}
 }

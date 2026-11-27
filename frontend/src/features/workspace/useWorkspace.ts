@@ -22,6 +22,7 @@ export function useWorkspace(reportError: (error: unknown) => void) {
   const moreLoading = ref({ jobs: false, snapshots: false });
   const plan = ref<Plan>();
   const invalidated = ref(new Set<string>());
+  const activeJobs = ref(new Map<string, Job>());
   let selectionSerial = 0;
   let refreshSerial = 0;
   let sessionSerial = 0;
@@ -103,6 +104,8 @@ export function useWorkspace(reportError: (error: unknown) => void) {
       const [js, snaps] = await Promise.all([api.jobs(id), api.snapshots(id)]);
       if (id === selected.value && current() && serial === historySerial) {
         jobs.value = js.items;
+        for (const job of js.items)
+          if (!job.finishedAt) activeJobs.value.set(job.id, job);
         snapshots.value = snaps.items;
         jobsNext.value = js.next;
         snapshotsNext.value = snaps.next;
@@ -146,9 +149,10 @@ export function useWorkspace(reportError: (error: unknown) => void) {
     }
   }
   function acceptJob(job: Job) {
+    invalidate(job.deviceId);
+    if (!job.finishedAt) activeJobs.value.set(job.id, job);
     if (job.deviceId !== selected.value) return;
     ++historySerial;
-    invalidate(job.deviceId);
     jobs.value = [job, ...jobs.value.filter((item) => item.id !== job.id)];
   }
   function acceptSnapshot(value: Snapshot) {
@@ -193,8 +197,8 @@ export function useWorkspace(reportError: (error: unknown) => void) {
     moreLoading.value = { jobs: false, snapshots: false };
     plan.value = undefined;
     try {
-      await history(id);
-      if (!current() || invalidated.value.has(id)) return;
+      await Promise.all([history(id), refresh()]);
+      if (!current() || running.value) return;
       const latest = sessions.value.find(
         (s) => s.deviceId === id,
       )?.latestSnapshotId;
@@ -206,27 +210,33 @@ export function useWorkspace(reportError: (error: unknown) => void) {
     }
   }
   async function poll() {
-    if (polling || disposed || !selected.value || !running.value) return;
+    if (polling || disposed || !activeJobs.value.size) return;
     polling = true;
     const id = selected.value;
     const current = selectionGuard();
-    const serial = ++historySerial;
     const snapshotVersion = snapshotSerial;
     try {
       // Poll only unfinished jobs. Full history can contain many encrypted
       // configurations and is refreshed once on completion or a user action.
       const updates = await Promise.all(
-        jobs.value
-          .filter((job) => !job.finishedAt)
-          .map((job) => api.job(job.id)),
+        [...activeJobs.value.values()].map((job) => api.jobStatus(job.id)),
       );
-      if (!current() || serial !== historySerial) return;
+      if (disposed) return;
+      for (const job of updates) {
+        if (job.finishedAt) activeJobs.value.delete(job.id);
+        else activeJobs.value.set(job.id, job);
+      }
       const byId = new Map(updates.map((job) => [job.id, job]));
-      jobs.value = jobs.value.map((job) => byId.get(job.id) || job);
-      if (!running.value) {
+      if (current())
+        jobs.value = jobs.value.map((job) => byId.get(job.id) || job);
+      if (updates.some((job) => job.finishedAt)) await refresh();
+      if (
+        current() &&
+        !running.value &&
+        updates.some((job) => job.deviceId === id && job.finishedAt)
+      ) {
         await history(id);
         if (!current()) return;
-        await refresh();
         if (!current() || snapshotVersion !== snapshotSerial) return;
         const latest = sessions.value.find(
           (s) => s.deviceId === id,
@@ -244,9 +254,10 @@ export function useWorkspace(reportError: (error: unknown) => void) {
   }
   function schedulePoll() {
     clearTimeout(timer);
-    if (!disposed && running.value && !polling) timer = setTimeout(poll, 1200);
+    if (!disposed && activeJobs.value.size && !polling)
+      timer = setTimeout(poll, 1200);
   }
-  watch(running, schedulePoll);
+  watch(() => activeJobs.value.size, schedulePoll);
   onUnmounted(() => {
     disposed = true;
     clearTimeout(timer);

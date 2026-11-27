@@ -14,7 +14,7 @@ import (
 	"unicode"
 )
 
-const Version = "0.2.0-review.24"
+const Version = "0.2.0-review.25"
 
 func ID() string {
 	var b [16]byte
@@ -235,10 +235,12 @@ type Job struct {
 	AfterSnapshotID     string   `json:"afterSnapshotId"`
 	EvidenceSnapshotIDs []string `json:"evidenceSnapshotIds,omitempty"`
 	Events              []Event  `json:"events"`
+	EventCount          int      `json:"eventCount"`
 }
 
 func (j *Job) Event(stage string, step int, message, effect string) {
-	j.Events = append(j.Events, Event{len(j.Events) + 1, Now(), stage, step, message, effect})
+	j.EventCount = max(j.EventCount, len(j.Events)) + 1
+	j.Events = append(j.Events, Event{j.EventCount, Now(), stage, step, message, effect})
 	j.Status = stage
 }
 func ValidText(s string, max int) bool {

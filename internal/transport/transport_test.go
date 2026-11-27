@@ -147,7 +147,7 @@ func TestSSHSetupTimeoutCoversChannelPTYAndShell(t *testing.T) {
 }
 func TestSSHProbeTrustPasswordAndPrivateKey(t *testing.T) {
 	ep, c := localSSH(t)
-	fp, err := Probe(context.Background(), ep.Host, ep.Port)
+	fp, err := ProbeWithOptions(context.Background(), ep.Host, ep.Port, false)
 	if err != nil || fp != ep.Fingerprint {
 		t.Fatal("probe", fp, err)
 	}

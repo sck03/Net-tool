@@ -69,7 +69,7 @@ func TestLegacySSHRequiresOptInAndStillPinsHostKey(t *testing.T) {
 	}()
 	host, portText, _ := net.SplitHostPort(listener.Addr().String())
 	port, _ := strconv.Atoi(portText)
-	if _, err := Probe(context.Background(), host, port); err == nil {
+	if _, err := ProbeWithOptions(context.Background(), host, port, false); err == nil {
 		t.Fatal("default probe negotiated legacy-only server")
 	}
 	fp, err := ProbeWithOptions(context.Background(), host, port, true)

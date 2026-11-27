@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, ref, watch } from "vue";
+import { computed, defineAsyncComponent, onMounted, ref } from "vue";
 import { api, errorText } from "./shared/api";
 import {
   blankCredentials,
   type Device,
   type Snapshot,
-  type Intent,
   type TerminalInfo,
 } from "./shared/types";
 import Icon from "./shared/Icon.vue";
@@ -15,8 +14,11 @@ import Resources from "./features/config/Resources.vue";
 import ConfigText from "./features/config/ConfigText.vue";
 import OverviewPanel from "./features/workspace/OverviewPanel.vue";
 import PlanDrawer from "./features/plans/PlanDrawer.vue";
+import DraftBar from "./features/plans/DraftBar.vue";
 import BootstrapPanel from "./features/bootstrap/BootstrapPanel.vue";
 import HistoryPanel from "./features/history/HistoryPanel.vue";
+import HistoryBrowser from "./features/history/HistoryBrowser.vue";
+import { usePlanReview } from "./features/plans/usePlanReview";
 import TerminalPanel from "./features/terminal/TerminalPanel.vue";
 import SettingsPanel from "./features/settings/SettingsPanel.vue";
 import ConfigAudit from "./features/audit/ConfigAudit.vue";
@@ -265,36 +267,28 @@ async function disconnect() {
     if (current()) message.value = "连接已断开。";
   });
 }
-async function preview(intent: Intent, kind = "change") {
-  if (!snapshot.value || editingDisabled.value) return;
-  const current = selectionGuard();
-  await action(async () => {
-    const result = await api.plan(
-      selected.value,
-      snapshot.value!.id,
-      intent,
-      kind,
-    );
-    if (current()) plan.value = result;
-  });
-}
-async function execute(save: boolean) {
-  if (!plan.value) return;
-  const current = selectionGuard();
-  await action(async () => {
-    const job = await api.execute(
-      plan.value!.id,
-      plan.value!.digest,
-      crypto.randomUUID(),
-      save,
-    );
-    if (!current()) return;
-    acceptJob(job);
-    plan.value = undefined;
+const {
+  batch,
+  draft,
+  count: draftCount,
+  saveRequested,
+  preview,
+  execute,
+  reviewDraft,
+  saveCurrent,
+} = usePlanReview({
+  selected,
+  snapshot,
+  plan,
+  disabled: editingDisabled,
+  guard: selectionGuard,
+  action,
+  acceptJob,
+  submitted() {
     tab.value = "history";
     message.value = "已提交作业，可在历史中查看每一步。";
-  });
-}
+  },
+});
 async function cancel(id: string) {
   await action(async () => {
     await api.cancel(id);
@@ -355,6 +349,12 @@ onMounted(async () => {
         </button>
         <button :class="{ active: page === 'audit' }" @click="page = 'audit'">
           <Icon name="search" />配置检查
+        </button>
+        <button
+          :class="{ active: page === 'archive' }"
+          @click="page = 'archive'"
+        >
+          <Icon name="history" />全部历史
         </button>
       </div>
       <div class="environment-nav" aria-label="环境切换">
@@ -485,6 +485,7 @@ onMounted(async () => {
           </button>
         </div>
         <ConfigAudit v-if="page === 'audit'" />
+        <HistoryBrowser v-else-if="page === 'archive'" />
         <template v-else-if="page === 'settings'"
           ><div class="page-heading">
             <div>
@@ -605,6 +606,19 @@ onMounted(async () => {
               ></span>
             </button>
           </div>
+          <DraftBar
+            v-if="
+              snapshot &&
+              !readOnly &&
+              ['overview', 'ports', 'vlans', 'routes'].includes(tab)
+            "
+            v-model="batch"
+            :count="draftCount"
+            :disabled="editingDisabled"
+            :busy="operationBusy"
+            @review="reviewDraft"
+            @clear="draft = {}"
+          />
           <HistoryPanel
             v-if="tab === 'history'"
             :jobs="jobs"
@@ -674,8 +688,10 @@ onMounted(async () => {
                 :platform-name="platformLabel(snapshot.identity.os)"
                 :read-only="readOnly"
                 :editing-disabled="editingDisabled"
+                :batch="batch"
                 :capabilities="session?.capabilities || []"
                 @plan="preview"
+                @save="saveCurrent"
                 @tab="tab = $event"
               />
               <section v-if="simulation && !readOnly" class="simulation-tools">
@@ -715,6 +731,7 @@ onMounted(async () => {
               :snapshot="snapshot"
               :tab="tab"
               :busy="editingDisabled"
+              :batch="batch"
               @plan="preview"
             />
             <ConfigText v-else-if="tab === 'config'" :snapshot="snapshot" />
@@ -790,6 +807,7 @@ onMounted(async () => {
       :key="plan.id"
       :plan="plan"
       :busy="busy"
+      :save-requested="saveRequested"
       @close="plan = undefined"
       @execute="execute"
     />

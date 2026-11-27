@@ -8,8 +8,8 @@ import (
 )
 
 // Compression precedes authenticated encryption. Decompression is always bounded.
-// JSON records cannot start with this marker; v4 bodies remain readable during
-// the one-time v4 -> v5 upgrade and are rewritten by maintenance.
+// JSON records cannot start with this marker. Small current-format records stay
+// uncompressed; compressing them would add CPU cost without saving space.
 var compressedRecord = []byte{'N', 'W', 'Z', 1}
 
 func packRecord(plain []byte) ([]byte, error) {

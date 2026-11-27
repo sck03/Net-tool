@@ -23,10 +23,11 @@ import (
 var ErrNotFound = ports.ErrNotFound
 
 type Store struct {
-	db   *sql.DB
-	aead cipher.AEAD
-	lock *flock.Flock
-	mu   sync.Mutex
+	db     *sql.DB
+	readDB *sql.DB
+	aead   cipher.AEAD
+	lock   *flock.Flock
+	mu     sync.Mutex
 }
 
 func New(directory string, key []byte) (*Store, error) {
@@ -68,33 +69,16 @@ func New(directory string, key []byte) (*Store, error) {
 			return nil, err
 		}
 	}
-	// Keep only unfinished jobs in memory, and release the read cursor before
-	// writing recovery checkpoints through the single database connection.
-	var unfinished []domain.Job
-	for b, scanErr := range s.Records("job") {
-		if scanErr != nil {
-			err = scanErr
-			break
-		}
-		var j domain.Job
-		if err = json.Unmarshal(b, &j); err != nil {
-			break
-		}
-		if j.FinishedAt == "" {
-			unfinished = append(unfinished, j)
-		}
-	}
+	// Backup readers hold their own WAL snapshot, leaving the writer available.
+	s.readDB, err = sql.Open("sqlite", filepath.Join(directory, "metadata.db")+"?mode=ro&_pragma=busy_timeout(5000)")
 	if err != nil {
 		s.Close()
 		return nil, err
 	}
-	// Any in-flight operation may already have affected a device. Never resume it.
-	for _, j := range unfinished {
-		recoverJob(&j)
-		if err = s.Put("job", j.ID, j); err != nil {
-			s.Close()
-			return nil, err
-		}
+	s.readDB.SetMaxOpenConns(1)
+	if err = s.recoverJobs(); err != nil {
+		s.Close()
+		return nil, err
 	}
 	return s, nil
 }
@@ -122,6 +106,21 @@ func (s *Store) decrypt(kind, id string, b []byte) ([]byte, error) {
 	return unpackRecord(p, maxRecord)
 }
 func (s *Store) Put(kind, id string, value any) error {
+	if kind == "job" {
+		j, ok := value.(domain.Job)
+		if !ok || j.ID != id {
+			return fmt.Errorf("作业记录类型或标识无效")
+		}
+		tx, err := s.db.Begin()
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback()
+		if err = s.writeJob(tx, j, domain.Now()); err != nil {
+			return err
+		}
+		return tx.Commit()
+	}
 	b, err := json.Marshal(value)
 	if err != nil {
 		return err
@@ -153,7 +152,13 @@ func (s *Store) Get(kind, id string, value any) error {
 	if err != nil {
 		return err
 	}
-	return json.Unmarshal(b, value)
+	if err = json.Unmarshal(b, value); err != nil {
+		return err
+	}
+	if j, ok := value.(*domain.Job); kind == "job" && ok {
+		return s.loadEvents(j)
+	}
+	return nil
 }
 func (s *Store) Records(kind string) iter.Seq2[[]byte, error] {
 	return func(yield func([]byte, error) bool) {
@@ -219,23 +224,18 @@ func (s *Store) Claim(j domain.Job) (string, error) {
 	if !errors.Is(err, sql.ErrNoRows) {
 		return "", err
 	}
-	b, err := json.Marshal(j)
-	if err != nil {
-		return "", err
-	}
-	b, err = s.encrypt("job", j.ID, b)
-	if err != nil {
-		return "", err
-	}
 	if _, err = tx.Exec("INSERT INTO claims VALUES(?,?,?)", j.PlanID, j.RequestID, j.ID); err != nil {
 		return "", err
 	}
-	if _, err = tx.Exec("INSERT INTO records(kind,id,body,updated,device) VALUES(?,?,?,?,?)", "job", j.ID, b, j.At, j.DeviceID); err != nil {
+	if err = s.writeJob(tx, j, j.At); err != nil {
 		return "", err
 	}
 	return j.ID, tx.Commit()
 }
 func (s *Store) Close() error {
+	if s.readDB != nil {
+		s.readDB.Close()
+	}
 	err := s.db.Close()
 	e := s.lock.Close()
 	if err != nil {

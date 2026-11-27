@@ -1,16 +1,32 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
+import { api, errorText } from "../../shared/api";
 import type { Snapshot } from "../../shared/types";
 const props = defineProps<{ snapshot: Snapshot }>();
 const source = ref<"running" | "startup" | "main" | "backup">("running");
-const raw = computed(
-  () =>
-    ({
-      running: props.snapshot.raw,
-      startup: props.snapshot.startupRaw,
-      main: props.snapshot.main.raw,
-      backup: props.snapshot.backup.raw,
-    })[source.value],
+const raw = ref("");
+const error = ref("");
+const loading = ref(false);
+watch(
+  () => [props.snapshot.id, source.value],
+  async (_, __, cleanup) => {
+    let current = true;
+    cleanup(() => {
+      current = false;
+    });
+    raw.value = "";
+    error.value = "";
+    loading.value = true;
+    try {
+      const value = await api.snapshotSource(props.snapshot.id, source.value);
+      if (current) raw.value = value;
+    } catch (e) {
+      if (current) error.value = errorText(e);
+    } finally {
+      if (current) loading.value = false;
+    }
+  },
+  { immediate: true },
 );
 const fileStatus = computed(() =>
   source.value === "main"
@@ -40,7 +56,9 @@ const fileStatus = computed(() =>
     <p v-if="source === 'startup'" class="notice">
       启动查询的原始返回：随系统可能是文件指针或启动配置正文，不代表主备文件已完整采集。
     </p>
-    <pre class="config-output">{{
+    <p v-if="loading" role="status">正在读取脱敏配置…</p>
+    <p v-else-if="error" class="error-box" role="alert">{{ error }}</p>
+    <pre v-else class="config-output">{{
       raw ||
       (fileStatus === "absent"
         ? "设备未指定此启动配置文件。"

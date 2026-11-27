@@ -64,8 +64,14 @@ func (s *Store) Maintain(ctx context.Context, protectedSnapshots, protectedSessi
 	}
 	// VACUUM must run outside the transaction. The application excludes mutations
 	// for the entire maintenance operation, including page reclamation.
-	if _, err = s.db.ExecContext(ctx, "VACUUM"); err != nil {
-		return r, fmt.Errorf("记录已整理，数据库空间回收失败: %w", err)
+	stats, err := s.StorageStats()
+	if err != nil {
+		return r, err
+	}
+	if stats.ReclaimableBytes > 0 {
+		if _, err = s.db.ExecContext(ctx, "VACUUM"); err != nil {
+			return r, fmt.Errorf("记录已整理，数据库空间回收失败: %w", err)
+		}
 	}
 	if _, err = s.db.ExecContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)"); err != nil {
 		return r, err
@@ -76,7 +82,7 @@ func (s *Store) Maintain(ctx context.Context, protectedSnapshots, protectedSessi
 
 func (s *Store) pruneRecords(ctx context.Context, tx *sql.Tx, snapshots, sessions []string, deleted map[string]int) error {
 	type meta struct{ kind, id, device, updated string }
-	rows, err := tx.Query("SELECT kind,id,device,updated FROM records ORDER BY revision DESC")
+	rows, err := tx.Query("SELECT kind,id,device,updated FROM records WHERE kind!='event' ORDER BY revision DESC")
 	if err != nil {
 		return err
 	}
@@ -135,9 +141,8 @@ func (s *Store) pruneRecords(ctx context.Context, tx *sql.Tx, snapshots, session
 			for _, id := range j.EvidenceSnapshotIDs {
 				keepSnapshots[id] = true
 			}
-			// Earlier jobs have no explicit list of intermediate observations.
-			// Conservatively protect their device snapshots from the execution
-			// time window rather than silently pruning historical job evidence.
+			// A crash between saving a snapshot and its next job checkpoint can
+			// leave evidence outside the list. Protect that execution window.
 			if len(j.EvidenceSnapshotIDs) == 0 && j.DeviceID != "" && j.At != "" {
 				end := j.FinishedAt
 				if end == "" {
@@ -228,25 +233,6 @@ func (s *Store) pruneRecords(ctx context.Context, tx *sql.Tx, snapshots, session
 			}
 			deleted[m.kind]++
 			continue
-		}
-		// Repack earlier records in place without changing history revisions.
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		var body []byte
-		if err := tx.QueryRow("SELECT body FROM records WHERE kind=? AND id=?", m.kind, m.id).Scan(&body); err != nil {
-			return err
-		}
-		plain, err := s.decrypt(m.kind, m.id, body)
-		if err != nil {
-			return err
-		}
-		packed, err := s.encrypt(m.kind, m.id, plain)
-		if err != nil {
-			return err
-		}
-		if _, err := tx.Exec("UPDATE records SET body=? WHERE kind=? AND id=?", packed, m.kind, m.id); err != nil {
-			return err
 		}
 	}
 	return nil

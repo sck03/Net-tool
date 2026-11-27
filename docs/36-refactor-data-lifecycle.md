@@ -2,6 +2,8 @@
 
 日期：2026-11-27（Asia/Shanghai）；版本：0.2.0-review.24。
 
+本文保留 review.24 的历史设计。当前存储、备份、契约及维护规则已由 [review.25 重构](37-contract-events-performance.md)替代，使用 SQLite v6 / NWBK4，不再保留旧库升级分支。
+
 ## 连接与输入一致性
 
 `domain.ValidateCredentials` 定义保存/更新凭据的不变量：非空用户名、密码与私钥二选一。`application.SaveConnection` 只更新现有 SSH 端点的信任和认证设置，通过 `ports.CredentialRepository` 在一次事务内保存秘密与档案引用；nil 更新保留原引用。开局秘密仍返回不透明引用，未使用的秘密在宽限期后回收。自动连接和手工终端共用 `resolveConnection`。

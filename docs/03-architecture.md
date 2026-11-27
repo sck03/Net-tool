@@ -1,8 +1,8 @@
 # 系统架构与设计决策
 
-状态：0.2.0-review.24 已实现审阅版。本文列出当前目录和契约；源码以 [ports.go](../internal/ports/ports.go) 为准。本轮维护边界见 [项目维护规范](35-project-maintenance.md)，需求映射见 [实现对照](11-implementation.md)。
+状态：0.2.0-review.25 已实现审阅版。本文列出当前目录和契约；源码以 [ports.go](../internal/ports/ports.go) 为准。本轮维护边界见 [项目维护规范](35-project-maintenance.md)，需求映射见 [实现对照](11-implementation.md)。
 
-review.24 将离线审计拆为独立 `internal/audit`；application 仍只依赖 domain/ports。CredentialRepository 原子保存连接设置，SessionState 提供传输关闭状态，MaintenanceRepository 管理数据整理。前端拆分 OverviewPanel、CapabilityPanel、ConfigText，shared/contract.ts 统一 API 类型。见 [数据生命周期与重构](36-refactor-data-lifecycle.md)。
+review.25 增加 BackupRepository，将备份生命周期放到 application，bridge 不再依赖 storage。作业摘要与追加事件分别存储；历史与状态轮询只读摘要。usePlanReview、DraftBar、HistoryBrowser、JobDetails 分别管理计划编排、组合草稿、跨设备历史与证据详情；generated-contract.ts 由 Go 实际签名生成。见 [契约与性能重构](37-contract-events-performance.md)。review.24 的独立离线审计、CredentialRepository 原子连接保存和 SessionState 仍有效。
 
 review.23 将 SSH 兼容展示收敛到 inventory 内组件，候选指纹生命周期仍由连接用例负责。通用产品与现场部署资料分开；源码收录、文档和发布规则共享单一清单，避免多个脚本各自递归打包整个工作区。未新增运行依赖或变更领域、端口、存储契约。
 
@@ -12,7 +12,7 @@ review.19 保持现有端口边界，终端输出采用按需增长、最多 1 M
 
 review.18 将当前快照失效集中在 application/snapshots.go：每次内部采集开始即撤销旧基线；普通执行/清空开始前、重启前及保存前分别失效。历史记录不删除，只有成功归档的最新观测才能重新用于规划。取消、写失败与重启未知不能把 preflight/cleared 快照冒充操作后状态。
 
-脱敏算法位于 session/cli/redaction.go，与 I/O 循环分开；Normalize 对普通 UTF-8 文本直接复用，只有控制字节才进入状态机。bridge 在一次响应内按相同原文复用脱敏字符串，仍复制可变资源字段以防止污染原快照；缓存不跨请求、不新增全局配置缓存。上述 review.18 变化未改数据库；当前存储契约以本页 SQLite v5 / NWBK3 说明为准。
+脱敏算法位于 session/cli/redaction.go，与 I/O 循环分开；Normalize 对普通 UTF-8 文本直接复用，只有控制字节才进入状态机。bridge 在一次响应内按相同原文复用脱敏字符串，仍复制可变资源字段以防止污染原快照；缓存不跨请求、不新增全局配置缓存。上述 review.18 变化未改数据库；当前存储契约以本页 SQLite v6 / NWBK4 说明为准。
 
 ## 1. 架构形态
 
@@ -128,7 +128,7 @@ review.10 的 Comware 解析器在适配层验证独立结束行和 VLAN 范围�
 
 review.12 将 VLAN 集合运算和命令分批分别放在 Comware 的 vlan_sets.go、vlan_commands.go；领域只验证 ID、数量、重复及冲突，不携带厂商命令上限。规划器保留资源级 diff，发送步骤按手册最多 10 组压缩范围，保持增加/PVID/移除顺序。Comware 驱动为 /0.3.2。旧 SQLite 升级逻辑已在 review.13 删除。
 
-schema.go 初始化 SQLite v5，仅允许上一版 v4 的无损布局升级；更早版本仍拒绝，启动不清空数据。compression.go 在认证加密前压缩记录；maintenance.go 按引用保护清理过期记录，保持历史 revision/updated 和作业消费索引，再 VACUUM/checkpoint。backup.go 使用 NWBK3 逐记录压缩、认证和流式读写，内存按单记录增长；序号 nonce 和认证结束帧拒绝截断、删除、重排与尾随内容。恢复仍是单事务、只进入空库，保留完成结果和中断未知语义。
+schema.go 仅初始化 SQLite v6 空库，拒绝旧格式且不自动删除数据。jobs.go 在同一事务追加加密事件并写入轻量作业摘要；pending 索引供启动恢复使用。maintenance.go 按引用保护删除记录，保留正文不重写，有可回收页才 VACUUM。BackupRepository 协调导出/恢复；独立只读连接以 WAL 一致视图导出 NWBK4，避免占住单写连接。归档逐帧认证与有界压缩，导入验证结束帧、事件连续性及所属作业；仅空库单事务恢复，完成结果保留，中断标记未知。
 
 Comware 当前驱动为 /0.3.6。静态路由目的前缀统一掩码化；Unknown 中存在未建模 ip route-static 属性或缺省策略时，只拒绝路由规划，避免把 preference/description/VRF 配置误当为空。不相关的系统名修改仍可独立规划。复杂路由参考不自动升级为执行能力。
 
@@ -169,7 +169,7 @@ type ResetDriver interface {
 }
 ```
 
-内部 driver_api_major=3；配置目录 schema_version=1，恢复包 NWBK3，SQLite user_version=5。Driver 是注册所需的只读契约，其余接口按实现能力组合。接口存在表示实现可调用，不表示设备已认证：创建计划和执行前仍核对身份、通道和 Required 能力。执行支持在 Claim 前解析，缺少规划、保存或重置实现时返回错误，不能靠空方法、零值重启步骤或 panic 兜底。构造服务时复制注册表；驱动实例须保持不可变或自行保障并发安全。
+内部 driver_api_major=3；配置目录 schema_version=1，恢复包 NWBK4，SQLite user_version=6。Driver 是注册所需的只读契约，其余接口按实现能力组合。接口存在表示实现可调用，不表示设备已认证：创建计划和执行前仍核对身份、通道和 Required 能力。执行支持在 Claim 前解析，缺少规划、保存或重置实现时返回错误，不能靠空方法、零值重启步骤或 panic 兜底。构造服务时复制注册表；驱动实例须保持不可变或自行保障并发安全。
 
 接口参数不出现具体 SSH/串口类型。设备适配器将规划结果编译成步骤，当前执行模型仍面向 CLI。NETCONF 事务执行器尚未实现，届时需设计协议适用的业务端口，不能把现有字符串步骤描述为通用协议支持。
 

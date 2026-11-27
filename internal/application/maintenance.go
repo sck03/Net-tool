@@ -20,7 +20,7 @@ func (s *Service) MaintainStorage() (domain.MaintenanceResult, error) {
 		return domain.MaintenanceResult{}, fmt.Errorf("存储不支持数据维护")
 	}
 	s.mu.Lock()
-	if s.closing || len(s.gates) != 0 {
+	if s.closing || s.backupBusy || len(s.gates) != 0 {
 		s.mu.Unlock()
 		return domain.MaintenanceResult{}, fmt.Errorf("请等待当前操作结束并关闭手工终端后再清理")
 	}

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"iter"
 	"networkworkbench/internal/domain"
 )
@@ -74,9 +75,11 @@ type Repository interface {
 	// Stop iteration before calling another
 	// repository method: implementations may hold a database read transaction.
 	Records(kind string) iter.Seq2[[]byte, error]
-	// History returns device-scoped records (snapshot summaries or full jobs),
-	// newest first. The cursor belongs to this kind/device and is not a timestamp.
+	// History returns snapshot/job summaries; an empty device selects all devices.
+	// Newest first. The cursor belongs to this kind/device and is not a timestamp.
 	History(kind, device, cursor string, limit int) (domain.Page[json.RawMessage], error)
+	// JobStatus excludes event bodies; Get into *domain.Job includes the stream.
+	JobStatus(id string) (domain.Job, error)
 	ClaimedJob(requestID string) (string, error)
 	Delete(kind, id string) error
 	Claim(domain.Job) (string, error)
@@ -90,4 +93,9 @@ type Secrets interface {
 type MaintenanceRepository interface {
 	StorageStats() (domain.StorageStats, error)
 	Maintain(context.Context, []string, []string) (domain.MaintenanceResult, error)
+}
+
+type BackupRepository interface {
+	ExportTo(context.Context, io.Writer, string) error
+	ImportFrom(context.Context, io.Reader, string) error
 }

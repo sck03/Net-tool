@@ -1,6 +1,6 @@
 # 项目维护与界面规范
 
-版本：0.2.0-review.24。项目采用模块化单体，后续功能沿现有端口和功能目录扩展。本文补充[架构](03-architecture.md)、[需求](02-requirements.md)和[开发指南](12-development.md)，不增加新的运行服务或配置框架。
+版本：0.2.0-review.25。项目采用模块化单体，后续功能沿现有端口和功能目录扩展。本文补充[架构](03-architecture.md)、[需求](02-requirements.md)和[开发指南](12-development.md)，不增加新的运行服务或配置框架。
 
 ## 模块职责
 
@@ -39,4 +39,6 @@ Playwright 截图默认进入 `frontend/test-results/evidence/`，失败轨迹�
 
 清理前确认进程已退出，并核对绝对路径、用途和最新交付是否保留。已明确废弃的构建包、审阅数据库和临时截图直接删除，不再无限累积到 `pending-delete/`。未知来源的数据不自动删除，默认桌面数据及用户便携 `data/` 不作为测试缓存处理。当前依赖与工具链保持可用；需要重装的缓存不能冒充“无效源码”。
 
-本轮设计见 [重构说明](36-refactor-data-lifecycle.md)，实际范围见 [review.24 验证记录](review.24-checks.md)。
+桥接契约由 `cmd/contract` 生成，禁止手工修改 generated-contract.ts；修改 Go 签名后生成并检查。历史列表使用摘要，原文和事件详情按需加载。Full 构建也限定源码包范围，工作区工具链不参与测试。
+
+本轮设计见 [重构说明](37-contract-events-performance.md)，实际范围见 [review.25 验证记录](review.25-checks.md)。

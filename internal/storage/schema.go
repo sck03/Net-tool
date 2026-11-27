@@ -7,11 +7,10 @@ import (
 	"networkworkbench/internal/domain"
 )
 
-const schemaVersion = 5
+const schemaVersion = 6
 const maxRecord = 16 << 20
 
-// Only the immediately preceding v4 layout has a lossless upgrade. Earlier
-// experimental layouts and downgrades are rejected; startup never deletes data.
+// Pre-production layouts are deliberately not migrated. Never delete user data.
 func initializeSchema(db *sql.DB) error {
 	var version int
 	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
@@ -19,10 +18,6 @@ func initializeSchema(db *sql.DB) error {
 	}
 	if version == schemaVersion {
 		return nil
-	}
-	if version == 4 {
-		_, err := db.Exec("PRAGMA user_version=5")
-		return err
 	}
 	if version != 0 {
 		return fmt.Errorf("数据库版本 %d 不受支持；本审阅版仅使用版本 %d，请选择新的空数据目录", version, schemaVersion)
@@ -39,11 +34,12 @@ func initializeSchema(db *sql.DB) error {
 		return err
 	}
 	defer tx.Rollback()
-	_, err = tx.Exec(`CREATE TABLE records (revision INTEGER PRIMARY KEY AUTOINCREMENT,kind TEXT NOT NULL,id TEXT NOT NULL,body BLOB NOT NULL,updated TEXT NOT NULL,device TEXT NOT NULL DEFAULT '',summary BLOB,UNIQUE(kind,id));
+	_, err = tx.Exec(`CREATE TABLE records (revision INTEGER PRIMARY KEY AUTOINCREMENT,kind TEXT NOT NULL,id TEXT NOT NULL,body BLOB NOT NULL,updated TEXT NOT NULL,device TEXT NOT NULL DEFAULT '',summary BLOB,pending INTEGER NOT NULL DEFAULT 0,UNIQUE(kind,id));
 		CREATE TABLE claims (plan TEXT PRIMARY KEY,request TEXT UNIQUE NOT NULL,job TEXT NOT NULL);
 		CREATE INDEX records_recent ON records(kind,revision DESC);
 		CREATE INDEX records_history ON records(kind,device,revision DESC);
-		PRAGMA user_version=5;`)
+		CREATE INDEX unfinished_jobs ON records(id) WHERE kind='job' AND pending=1;
+		PRAGMA user_version=6;`)
 	if err != nil {
 		return err
 	}

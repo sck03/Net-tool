@@ -3,7 +3,13 @@ import { computed, ref, watch } from "vue";
 import type { Snapshot, Intent, InterfaceChange } from "../../shared/types";
 import Icon from "../../shared/Icon.vue";
 import ResourcePager from "./ResourcePager.vue";
-const props = defineProps<{ snapshot: Snapshot; tab: string; busy: boolean }>();
+import { validateText, utf8Length } from "../../shared/validation";
+const props = defineProps<{
+  snapshot: Snapshot;
+  tab: string;
+  busy: boolean;
+  batch?: boolean;
+}>();
 const emit = defineEmits<{ plan: [Intent] }>();
 const selected = ref("");
 const description = ref("");
@@ -78,6 +84,7 @@ function planPort() {
   if (!p) return;
   error.value = "";
   try {
+    validateText(description.value, 80, "端口描述");
     const change: InterfaceChange = { name: p.name };
     if (description.value !== p.description)
       change.description = description.value;
@@ -166,8 +173,12 @@ function planPort() {
           <label
             >端口描述<input
               v-model="description"
-              maxlength="80"
-              placeholder="端口用途" /></label
+              aria-label="端口描述"
+              placeholder="端口用途"
+            /><small
+              :class="utf8Length(description) > 80 ? 'danger-text' : 'muted'"
+              >{{ utf8Length(description) }} / 80 字节（UTF-8）</small
+            ></label
           ><label class="checkbox"
             ><input v-model="enabled" type="checkbox" />管理状态：启用</label
           ><template v-if="port.mode !== 'route'"
@@ -215,7 +226,8 @@ function planPort() {
           </p>
           <p v-if="error" class="error-box">{{ error }}</p>
           <button class="primary full-width" :disabled="busy || port.protected">
-            预览接口变更 <Icon name="arrow" :size="16" />
+            {{ batch ? "加入变更草稿" : "预览接口变更" }}
+            <Icon name="arrow" :size="16" />
           </button></form
       ></template>
       <div v-else class="empty compact">
@@ -253,7 +265,7 @@ function planPort() {
                   emit('plan', { vlans: [{ id: Number(id), delete: true }] })
                 "
               >
-                预览删除
+                {{ batch ? "加入删除草稿" : "预览删除" }}
               </button>
             </td>
           </tr>
@@ -304,7 +316,7 @@ function planPort() {
           名称留空保留现值；勾选后恢复缺省名称。删除前检查接口引用和未知依赖。
         </p>
         <button class="primary full-width" :disabled="busy">
-          生成变更计划
+          {{ batch ? "加入变更草稿" : "生成变更计划" }}
         </button>
       </form>
     </section>
@@ -333,7 +345,7 @@ function planPort() {
                 :disabled="busy"
                 @click="emit('plan', { routes: [{ ...r, delete: true }] })"
               >
-                预览删除
+                {{ batch ? "加入删除草稿" : "预览删除" }}
               </button>
             </td>
           </tr>
@@ -373,7 +385,7 @@ function planPort() {
           仅管理明确选择的路由；IPv6、VRF、跟踪和多参数路由保留在原配置中。
         </p>
         <button class="primary full-width" :disabled="busy">
-          生成变更计划
+          {{ batch ? "加入变更草稿" : "生成变更计划" }}
         </button>
       </form>
     </section>

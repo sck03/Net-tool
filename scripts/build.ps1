@@ -5,6 +5,14 @@ $outputRoot = [IO.Path]::GetFullPath((Join-Path $projectRoot $OutputDirectory))
 $buildRoot = (Join-Path $projectRoot 'build') + [IO.Path]::DirectorySeparatorChar
 if (-not $outputRoot.StartsWith($buildRoot, [StringComparison]::OrdinalIgnoreCase)) { throw 'OutputDirectory must be a child of this project build directory.' }
 New-Item -ItemType Directory -Path $outputRoot -Force | Out-Null
+# Wails also runs ./... during embed discovery. Isolate disposable tools/data
+# even when local cleanup is unavailable; never modify an existing module file.
+$workRoot = Join-Path $projectRoot 'work'
+New-Item -ItemType Directory -Path $workRoot -Force | Out-Null
+$workModule = Join-Path $workRoot 'go.mod'
+if (-not (Test-Path -LiteralPath $workModule)) {
+    [IO.File]::WriteAllText($workModule, "module networkworkbench-workspace`n", [Text.UTF8Encoding]::new($false))
+}
 if (-not $GoBinary) {
     $goCommand = Get-Command go -ErrorAction SilentlyContinue
     if ($goCommand) { $GoBinary = $goCommand.Source } else {
@@ -21,7 +29,8 @@ try {
     Push-Location (Join-Path $projectRoot 'frontend')
     try { npm ci; Assert-Success; npm run format:check; Assert-Success; npm run build; Assert-Success } finally { Pop-Location }
     & $goBinary mod verify; Assert-Success
-    $testPackages = if ($Validation -eq 'Full') { @('./...') } else { @('./internal/application','./internal/storage','./internal/audit','./internal/session/cli','./internal/bridge','./internal/architecture') }
+    $testPackages = if ($Validation -eq 'Full') { @('.','./cmd/...','./frontend','./internal/...') } else { @('./internal/application','./internal/storage','./internal/audit','./internal/session/cli','./internal/bridge','./internal/architecture') }
+    & $goBinary run ./cmd/contract -check; Assert-Success
     & $goBinary test @testPackages; Assert-Success
     & $goBinary vet @testPackages; Assert-Success
     python scripts/check_architecture.py; Assert-Success

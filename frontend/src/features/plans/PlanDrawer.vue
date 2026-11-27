@@ -1,14 +1,32 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
+import ResourcePager from "../config/ResourcePager.vue";
 import type { Plan } from "../../shared/types";
 import Icon from "../../shared/Icon.vue";
-defineProps<{ plan: Plan; busy: boolean }>();
-const emit = defineEmits<{ close: []; execute: [boolean] }>();
+const props = defineProps<{
+  plan: Plan;
+  busy: boolean;
+  saveRequested?: boolean;
+  readOnly?: boolean;
+}>();
+const emit = defineEmits<{
+  close: [];
+  execute: [boolean];
+  snapshot: [string];
+}>();
 const reviewed = ref(false);
-const save = ref(false);
+const save = ref(props.saveRequested || false);
+const diffPage = ref(1);
+const stepPage = ref(1);
+const visibleDiff = computed(() =>
+  props.plan.diff.slice((diffPage.value - 1) * 50, diffPage.value * 50),
+);
+const visibleSteps = computed(() =>
+  props.plan.steps.slice((stepPage.value - 1) * 50, stepPage.value * 50),
+);
 </script>
 <template>
-  <div class="drawer-backdrop" @click.self="emit('close')">
+  <div class="drawer-backdrop" @click.self="!busy && emit('close')">
     <section
       class="drawer"
       role="dialog"
@@ -29,6 +47,7 @@ const save = ref(false);
         <button
           class="icon-button"
           aria-label="关闭计划"
+          :disabled="busy"
           @click="emit('close')"
         >
           <Icon name="close" />
@@ -54,7 +73,17 @@ const save = ref(false);
           ><span>备份快照</span><code>{{ plan.snapshotId }}</code>
         </div>
         <h3>字段差异</h3>
-        <div v-for="(diff, i) in plan.diff" :key="i" class="diff-row">
+        <button
+          v-if="readOnly"
+          class="text-button"
+          @click="emit('snapshot', plan.snapshotId)"
+        >
+          查看变更前快照
+        </button>
+        <p v-if="saveRequested" class="notice">
+          本次操作将审阅并保存整个运行配置。
+        </p>
+        <div v-for="(diff, i) in visibleDiff" :key="i" class="diff-row">
           <strong>{{ diff.resource }}</strong>
           <div>
             <del>{{ diff.before || "空" }}</del
@@ -62,8 +91,13 @@ const save = ref(false);
           </div>
         </div>
         <h3>顺序命令</h3>
-        <ol class="command-list">
-          <li v-for="(step, i) in plan.steps" :key="i">
+        <ResourcePager
+          v-model="diffPage"
+          :total="plan.diff.length"
+          :page-size="50"
+        />
+        <ol class="command-list" :start="(stepPage - 1) * 50 + 1">
+          <li v-for="(step, i) in visibleSteps" :key="i">
             <code>{{
               step.command.replace("${secret}", "〈加密秘密引用〉")
             }}</code
@@ -75,6 +109,11 @@ const save = ref(false);
             >
           </li>
         </ol>
+        <ResourcePager
+          v-model="stepPage"
+          :total="plan.steps.length"
+          :page-size="50"
+        />
         <h3>影响与恢复边界</h3>
         <ul class="warning-list">
           <li v-for="w in plan.warnings" :key="w">{{ w }}</li>
@@ -88,15 +127,17 @@ const save = ref(false);
           </p>
         </details>
       </div>
-      <footer class="drawer-footer">
+      <footer v-if="!readOnly" class="drawer-footer">
         <label v-if="plan.kind !== 'reset'" class="checkbox"
           ><input
             v-model="save"
+            :disabled="busy || saveRequested"
             type="checkbox"
           />配置验证通过后保存整个运行配置</label
         ><label class="checkbox"
           ><input
             v-model="reviewed"
+            :disabled="busy"
             type="checkbox"
           />我已核对目标、影响范围和顺序命令</label
         >

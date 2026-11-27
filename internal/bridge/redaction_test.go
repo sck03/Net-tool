@@ -1,11 +1,26 @@
 package bridge
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
 	"networkworkbench/internal/domain"
 )
+
+func TestPlanPresentationRedactsWithoutChangingExecutableDigest(t *testing.T) {
+	description := "password SYNTHETIC-ONLY-123"
+	p := domain.Plan{Diff: []domain.Diff{{Before: description}}, Intent: domain.Intent{Interfaces: []domain.InterfaceChange{{Name: "GE1", Description: &description}}}, Steps: []domain.Step{{Command: description}}}
+	p.Seal()
+	view := redactPlan(p)
+	body, _ := json.Marshal(view)
+	if strings.Contains(string(body), "SYNTHETIC-ONLY-123") {
+		t.Fatal("secret reached plan presentation")
+	}
+	if !p.ValidDigest(view.Digest) || p.Diff[0].Before != description || *p.Intent.Interfaces[0].Description != description {
+		t.Fatal("presentation changed executable plan")
+	}
+}
 
 func TestRedactedSnapshotOwnsMutableFields(t *testing.T) {
 	original := domain.Snapshot{

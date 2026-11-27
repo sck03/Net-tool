@@ -83,7 +83,7 @@ func Open(dir string, review bool) (*Runtime, error) {
 	sim := simulator.New(store)
 	connector := Connector{Real: transport.Connector{}, Sim: sim, Review: review}
 	service := application.New(store, storage.Secrets{Store: store}, connector, Drivers(), application.WithPlatformDetector(discovery.Detector{}))
-	app, start := bridge.New(service, store, bridge.Options{Directory: dir, Review: review, Fault: sim.Fault})
+	app, start := bridge.New(service, bridge.Options{Directory: dir, Review: review, Fault: sim.Fault})
 	return &Runtime{app, start, service, store}, nil
 }
 func (r *Runtime) Close() { r.Service.Close(); r.Store.Close() }

@@ -3,6 +3,7 @@ import { onMounted, ref } from "vue";
 import type { StorageStats } from "../../shared/types";
 import { api, errorText } from "../../shared/api";
 import Icon from "../../shared/Icon.vue";
+import { utf8Length } from "../../shared/validation";
 defineProps<{
   info: { version: string; mode: string; dataDirectory: string };
 }>();
@@ -36,6 +37,7 @@ async function maintain() {
   }
 }
 async function archive(importing = false) {
+  if (busy.value) return;
   busy.value = true;
   message.value = "";
   try {
@@ -62,8 +64,7 @@ async function archive(importing = false) {
         <Icon name="shield" />
       </div>
       <p>
-        数据位于当前 Windows
-        用户目录，配置、凭据、计划和历史均经过加密。跨电脑迁移请使用加密恢复包，单独复制数据库不能解锁数据。
+        数据保存在下方所示目录，配置、凭据、计划和历史均经过加密。跨电脑迁移请使用加密恢复包，单独复制数据库不能解锁数据。
       </p>
       <div class="key-value">
         <span>程序版本</span><code>{{ info.version }}</code
@@ -82,13 +83,15 @@ async function archive(importing = false) {
           placeholder="至少 12 字节，请自行妥善保存"
       /></label>
       <p class="muted">
-        恢复包包含设备凭据、配置和历史，采用 NWBK3
-        流式压缩加密。恢复必须使用空数据目录，历史作业不会自动继续。
+        恢复包包含设备凭据、配置和历史，采用 NWBK4
+        流式压缩加密，仅支持当前格式。恢复必须使用空数据目录，历史作业不会自动继续。
       </p>
       <div class="row">
         <button
           class="primary"
-          :disabled="busy || password.length < 12"
+          :disabled="
+            busy || utf8Length(password) < 12 || utf8Length(password) > 1024
+          "
           @click="archive()"
         >
           <Icon name="download" :size="16" />导出加密恢复包</button
@@ -108,7 +111,7 @@ async function archive(importing = false) {
       <p class="muted">
         整理时保留所有作业证据、当前会话和有效计划引用；普通快照保留每台最近 20
         份及最近 30 天记录。 清理 7 天前未执行的草稿、超过 24
-        小时且无引用的凭据，并压缩记录、回收数据库空间。
+        小时且无引用的凭据，并回收数据库空间；保留记录不会被重复改写。
       </p>
       <button :disabled="busy" @click="maintain">
         {{ busy ? "处理中…" : "整理过期数据并回收空间" }}

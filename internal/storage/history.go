@@ -13,6 +13,16 @@ import (
 // Index only opaque device IDs; names, addresses and summary fields stay encrypted.
 // Both normal writes and restore derive these columns from the authenticated body.
 func (s *Store) historyMetadata(kind, id string, body []byte) (string, []byte, error) {
+	if kind == "event" {
+		var event jobEvent
+		if err := json.Unmarshal(body, &event); err != nil {
+			return "", nil, err
+		}
+		if event.Event.Sequence < 1 || id != domain.Hash([]any{event.JobID, event.Event.Sequence})[:32] {
+			return "", nil, fmt.Errorf("作业事件标识无效")
+		}
+		return event.JobID, nil, nil
+	}
 	if kind != "snapshot" && kind != "job" {
 		return "", nil, nil
 	}
@@ -40,14 +50,18 @@ func historyCursor(kind, device string, revision int64) string {
 
 func (s *Store) History(kind, device, cursor string, limit int) (domain.Page[json.RawMessage], error) {
 	page := domain.Page[json.RawMessage]{Items: []json.RawMessage{}}
-	if (kind != "snapshot" && kind != "job") || device == "" || strings.ContainsRune(device, '\x00') || limit < 1 || limit > 100 {
+	if (kind != "snapshot" && kind != "job") || strings.ContainsRune(device, '\x00') || limit < 1 || limit > 100 {
 		return page, fmt.Errorf("历史查询范围无效")
 	}
-	query := "SELECT revision,id,body FROM records WHERE kind=? AND device=?"
+	query := "SELECT revision,id,body FROM records WHERE kind=?"
 	if kind == "snapshot" {
-		query = "SELECT revision,id,summary FROM records WHERE kind=? AND device=?"
+		query = "SELECT revision,id,summary FROM records WHERE kind=?"
 	}
-	args := []any{kind, device}
+	args := []any{kind}
+	if device != "" {
+		query += " AND device=?"
+		args = append(args, device)
+	}
 	if cursor != "" {
 		decoded, err := base64.RawURLEncoding.DecodeString(cursor)
 		prefix := kind + "\x00" + device + "\x00"

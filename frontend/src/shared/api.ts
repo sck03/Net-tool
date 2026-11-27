@@ -1,6 +1,7 @@
 import type { Device, Credentials, Intent } from "./types";
 import type { AuditInput } from "./audit";
 import type { BridgeContract } from "./contract";
+import { normalizeResult } from "./generated-contract";
 declare global {
   interface Window {
     go?: { bridge?: { App?: Partial<BridgeContract> } };
@@ -34,7 +35,9 @@ async function call<K extends keyof BridgeContract>(
     if (!r.ok || data.error) throw new Error(data.error || "请求失败");
     result = data.result;
   }
-  return result as Awaited<ReturnType<BridgeContract[K]>>;
+  return normalizeResult(method, result) as Awaited<
+    ReturnType<BridgeContract[K]>
+  >;
 }
 export const api = {
   reviewConfigs: (input: AuditInput) => call("ReviewConfigs", input),
@@ -56,6 +59,8 @@ export const api = {
   disconnect: (id: string) => call("Disconnect", id),
   collect: (id: string) => call("Collect", id),
   snapshot: (id: string) => call("Snapshot", id),
+  snapshotSource: (id: string, source: string) =>
+    call("SnapshotSource", id, source),
   snapshots: (id: string, cursor = "") => call("Snapshots", id, cursor),
   plan: (id: string, snapshot: string, intent: Intent, kind = "change") =>
     call("CreatePlan", id, snapshot, intent, kind),
@@ -63,6 +68,8 @@ export const api = {
     call("Execute", id, digest, request, save),
   jobs: (id: string, cursor = "") => call("Jobs", id, cursor),
   job: (id: string) => call("Job", id),
+  jobStatus: (id: string) => call("JobStatus", id),
+  storedPlan: (id: string) => call("Plan", id),
   cancel: (id: string) => call("Cancel", id),
   credentials: (credential: Credentials) =>
     call("StoreCredentials", credential),

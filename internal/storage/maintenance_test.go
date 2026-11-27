@@ -155,7 +155,7 @@ func TestBackupRejectsRemovedReorderedAndTruncatedFrames(t *testing.T) {
 	}
 }
 
-func TestV4UpgradeKeepsRecordsAndBoundsDecompression(t *testing.T) {
+func TestCurrentRawRecordsAndBoundsDecompression(t *testing.T) {
 	dir := t.TempDir()
 	s, err := New(dir, key())
 	if err != nil {
@@ -168,7 +168,6 @@ func TestV4UpgradeKeepsRecordsAndBoundsDecompression(t *testing.T) {
 	if _, err := s.db.Exec("INSERT INTO records(kind,id,body,updated) VALUES('secret',?,?,?)", id, body, domain.Now()); err != nil {
 		t.Fatal(err)
 	}
-	s.db.Exec("PRAGMA user_version=4")
 	s.Close()
 	s, err = New(dir, key())
 	if err != nil {
@@ -177,7 +176,7 @@ func TestV4UpgradeKeepsRecordsAndBoundsDecompression(t *testing.T) {
 	defer s.Close()
 	var got string
 	if err := s.Get("secret", id, &got); err != nil || got != strings.Repeat("fixture", 2000) {
-		t.Fatal("v4 content lost", err)
+		t.Fatal("raw content lost", err)
 	}
 	packed, err := packRecord(plain)
 	if err != nil {
@@ -188,7 +187,7 @@ func TestV4UpgradeKeepsRecordsAndBoundsDecompression(t *testing.T) {
 	}
 }
 
-func TestMaintenancePreservesLegacyJobWindow(t *testing.T) {
+func TestMaintenancePreservesInterruptedJobWindow(t *testing.T) {
 	s, err := New(t.TempDir(), key())
 	if err != nil {
 		t.Fatal(err)

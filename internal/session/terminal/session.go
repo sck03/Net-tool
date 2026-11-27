@@ -34,8 +34,6 @@ type Session struct {
 	idle     *time.Timer
 }
 
-func ValidSize(cols, rows int) bool { return domain.ValidTerminalSize(cols, rows) }
-
 func New(stream io.ReadWriteCloser, resize func(int, int) error) *Session {
 	s := &Session{stream: stream, resize: resize, done: make(chan struct{}), space: make(chan struct{}, 1)}
 	s.idle = time.AfterFunc(30*time.Minute, func() { s.stop("30 分钟无输入，终端已关闭") })
@@ -191,7 +189,7 @@ func (s *Session) Write(ctx context.Context, sequence uint64, data []byte) error
 }
 
 func (s *Session) Resize(ctx context.Context, cols, rows int) error {
-	if !ValidSize(cols, rows) {
+	if !domain.ValidTerminalSize(cols, rows) {
 		return fmt.Errorf("终端尺寸超出范围")
 	}
 	return s.operation(ctx, func() error {

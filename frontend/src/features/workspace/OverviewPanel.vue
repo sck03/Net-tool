@@ -9,8 +9,9 @@ const props = defineProps<{
   readOnly: boolean;
   editingDisabled: boolean;
   capabilities: Capability[];
+  batch?: boolean;
 }>();
-const emit = defineEmits<{ plan: [Intent]; tab: [string] }>();
+const emit = defineEmits<{ plan: [Intent]; tab: [string]; save: [] }>();
 const sysname = ref(props.snapshot.state.sysname);
 watch(
   () => props.snapshot.id,
@@ -105,7 +106,8 @@ const date = (value: string) =>
             :disabled="editingDisabled"
             placeholder="输入新的系统名称" /></label
         ><button class="primary full-width" :disabled="editingDisabled">
-          生成变更计划 <Icon name="arrow" :size="16" />
+          {{ batch ? "加入变更草稿" : "生成变更计划" }}
+          <Icon name="arrow" :size="16" />
         </button>
       </form>
       <div class="quick-links">
@@ -115,7 +117,7 @@ const date = (value: string) =>
         ><button @click="emit('tab', 'bootstrap')">
           <Icon name="reset" /><span>清空与重新开局</span
           ><Icon name="chevron" :size="15" /></button
-        ><button :disabled="editingDisabled" @click="emit('plan', {})">
+        ><button :disabled="editingDisabled" @click="emit('save')">
           <Icon name="file" /><span>审阅并保存当前配置</span
           ><Icon name="chevron" :size="15" />
         </button>

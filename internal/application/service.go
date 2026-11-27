@@ -37,6 +37,7 @@ type Service struct {
 	cancel     context.CancelFunc
 	workers    sync.WaitGroup
 	closing    bool
+	backupBusy bool
 	closeOnce  sync.Once
 }
 

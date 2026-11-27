@@ -18,11 +18,11 @@ import (
 )
 
 const (
-	maxBackupRecords        = 100000
-	backupMagic             = "NWBK3"
+	maxBackupRecords        = 10000000
+	backupMagic             = "NWBK4"
 	backupHeaderSize        = 5 + 16 + 12
 	maxBackupRecord         = maxRecord + 1024
-	MaxBackupFileSize int64 = 8 << 30
+	MaxBackupFileSize int64 = 64 << 30
 )
 
 type backupRecord struct {
@@ -80,7 +80,7 @@ func (s *Store) ExportTo(ctx context.Context, w io.Writer, password string) erro
 	if _, err := io.Copy(w, bytes.NewReader(header)); err != nil {
 		return err
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := s.readDB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
@@ -127,7 +127,7 @@ func (s *Store) ExportTo(ctx context.Context, w io.Writer, password string) erro
 		total += n
 		count++
 		if total > MaxBackupFileSize-20 {
-			return fmt.Errorf("备份超过 8 GiB，请先整理历史数据")
+			return fmt.Errorf("备份超过 64 GiB 上限；请分开保存不同数据目录的归档")
 		}
 	}
 	if err := rows.Err(); err != nil {
@@ -152,7 +152,7 @@ func (s *Store) ImportFrom(ctx context.Context, reader io.Reader, password strin
 	source := &io.LimitedReader{R: reader, N: MaxBackupFileSize + 1}
 	header := make([]byte, backupHeaderSize)
 	if _, err := io.ReadFull(source, header); err != nil || string(header[:5]) != backupMagic {
-		return fmt.Errorf("备份格式无效；仅支持当前 NWBK3 格式")
+		return fmt.Errorf("备份格式无效；仅支持当前 NWBK4 格式")
 	}
 	aead := backupCipher(password, header[5:21])
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -167,11 +167,12 @@ func (s *Store) ImportFrom(ctx context.Context, reader io.Reader, password strin
 	if occupied {
 		return fmt.Errorf("恢复须使用空数据目录，避免覆盖现有记录")
 	}
-	insert, err := tx.Prepare("INSERT INTO records(kind,id,body,updated,device,summary) VALUES(?,?,?,?,?,?)")
+	insert, err := tx.Prepare("INSERT INTO records(kind,id,body,updated,device,summary,pending) VALUES(?,?,?,?,?,?,?)")
 	if err != nil {
 		return err
 	}
 	defer insert.Close()
+	eventCounts := map[string]int{}
 	for sequence := uint32(0); sequence <= maxBackupRecords; sequence++ {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -197,6 +198,12 @@ func (s *Store) ImportFrom(ctx context.Context, reader io.Reader, password strin
 			if n != 0 || err != io.EOF || source.N <= 0 {
 				return fmt.Errorf("备份尾部或大小无效")
 			}
+			if err := s.validateJobEvents(tx); err != nil {
+				return err
+			}
+			if err := s.recoverJobsTx(tx); err != nil {
+				return err
+			}
 			return tx.Commit()
 		}
 		if sequence == maxBackupRecords {
@@ -218,6 +225,17 @@ func (s *Store) ImportFrom(ctx context.Context, reader io.Reader, password strin
 		if err := validateBackupRecord(r); err != nil {
 			return err
 		}
+		if r.Kind == "event" {
+			var event jobEvent
+			if err := json.Unmarshal(r.Body, &event); err != nil {
+				return err
+			}
+			eventCounts[event.JobID]++
+			if event.Event.Sequence != eventCounts[event.JobID] {
+				return fmt.Errorf("备份作业事件次序无效")
+			}
+		}
+		pending := false
 		if r.Kind == "job" {
 			var j domain.Job
 			if err := json.Unmarshal(r.Body, &j); err != nil {
@@ -226,16 +244,10 @@ func (s *Store) ImportFrom(ctx context.Context, reader io.Reader, password strin
 			if j.ID != r.ID || !validRecordID(j.PlanID) || j.RequestID == "" || len(j.RequestID) > 128 {
 				return fmt.Errorf("备份作业标识无效")
 			}
-			if j.FinishedAt == "" {
-				recoverJob(&j)
-				r.Body, err = json.Marshal(j)
-				if err != nil {
-					return err
-				}
-				if len(r.Body) > maxRecord {
-					return fmt.Errorf("恢复后的作业超过 16 MiB")
-				}
+			if len(j.Events) != 0 || j.EventCount < 0 {
+				return fmt.Errorf("备份作业应使用独立事件记录")
 			}
+			pending = j.FinishedAt == ""
 			if _, err := tx.Exec("INSERT INTO claims VALUES(?,?,?)", j.PlanID, j.RequestID, j.ID); err != nil {
 				return err
 			}
@@ -248,24 +260,11 @@ func (s *Store) ImportFrom(ctx context.Context, reader io.Reader, password strin
 		if err != nil {
 			return err
 		}
-		if _, err := insert.Exec(r.Kind, r.ID, encrypted, r.Updated, device, summary); err != nil {
+		if _, err := insert.Exec(r.Kind, r.ID, encrypted, r.Updated, device, summary, pending); err != nil {
 			return err
 		}
 	}
 	return fmt.Errorf("备份未正常结束")
-}
-
-// In-memory conveniences for small callers; desktop file operations use streams.
-func (s *Store) Export(password string) ([]byte, error) {
-	var out bytes.Buffer
-	err := s.ExportTo(context.Background(), &out, password)
-	if err != nil {
-		return nil, err
-	}
-	return out.Bytes(), nil
-}
-func (s *Store) Import(data []byte, password string) error {
-	return s.ImportFrom(context.Background(), bytes.NewReader(data), password)
 }
 
 func validRecordID(id string) bool {
@@ -278,7 +277,7 @@ func validRecordID(id string) bool {
 
 func validateBackupRecord(r backupRecord) error {
 	switch r.Kind {
-	case "device", "snapshot", "plan", "job", "secret", "sim":
+	case "device", "snapshot", "plan", "job", "event", "secret", "sim":
 	default:
 		return fmt.Errorf("备份记录类型无效")
 	}

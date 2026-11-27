@@ -1,6 +1,6 @@
 # 开发、构建与扩展
 
-版本：0.2.0-review.24。工具链 Go 1.27.3 / Node 24.18.0 / npm 11.16.0 / Python 3.13.3。运行发行 EXE 不需要开发工具。架构和前端维护要求见 [项目维护规范](35-project-maintenance.md)。
+版本：0.2.0-review.25。工具链 Go 1.27.3 / Node 24.18.0 / npm 11.16.0 / Python 3.13.3。运行发行 EXE 不需要开发工具。架构和前端维护要求见 [项目维护规范](35-project-maintenance.md)。
 
 ## 构建和检查
 
@@ -25,8 +25,9 @@ cd frontend
 npm ci
 npm run build
 cd ..
-go test ./...
-go vet ./...
+go test . ./cmd/... ./frontend ./internal/...
+go vet . ./cmd/... ./frontend ./internal/...
+go run ./cmd/contract -check
 go mod verify
 python scripts/check_architecture.py
 python scripts/check_docs.py
@@ -35,7 +36,7 @@ cd frontend
 npm audit --registry=https://registry.npmjs.org
 ```
 
-测试不访问真实设备。工具链若置于项目树内应使用嵌套模块隔离，例如本机 `work/go.mod`，避免 `go test ./...` 扫描编译器测试。
+测试不访问真实设备。Full 验证也使用上述显式源码包范围；build.ps1 为 work 建立独立模块边界，防止 Wails 内部扫描临时工具链。优先复用 Go 缓存或已安装工具链。桥接签名/DTO 修改后运行 `go run ./cmd/contract`，提交生成文件；生成及检查需要 frontend 已安装锁定的 npm 依赖。
 
 ## 界面验证
 
@@ -84,7 +85,7 @@ Repository.Records 是有界驻留的读取迭代器；消费循环中不要再�
 
 ## 数据与恢复
 
-当前 `user_version=5`，支持上一版 v4 无损布局升级；更早版本和非空无版本库仍拒绝。records.revision 持久递增，History 按设备/类型/序号分页，快照列表直接解密摘要。Put/Import 从正文派生索引和摘要，Claim 直接写入已知设备 ID，不能另建绕过投影的写路径。Jobs/Snapshots 的桥接调用均需传入 id、cursor（首页为空字符串），返回 items/next。NWBK3 逐记录压缩认证并按旧到新恢复并重建投影；完成任务不改写，中断任务标记未知，冲突整体回滚。见 storage/history_test.go、records_test.go、backup_regression_test.go。
+当前 `user_version=6`，只接受当前格式或新空目录。History 按类型/设备/序号分页；id 为空表示全部设备（含已删除档案），cursor 首页为空，返回 items/next。快照与作业列表只读摘要，Job 详情按需读取加密事件，JobStatus 不加载事件。Connect/Collect/Snapshot 的原文字段为空，由 SnapshotSource 按来源加载。NWBK4 逐记录导出并验证事件顺序；恢复仅进入空库，完成结果保留、中断结果未知。见 [当前契约](37-contract-events-performance.md)。
 
 备份基准：`go test ./internal/storage -run '^$' -bench BenchmarkBackupExport -benchmem -benchtime=3x -count=3`。100 条各 64 KiB，包含加密存储读取和 Argon2id，不含建库。固定查询仅使用 RunQuery / api.runQuery，旧 Terminal 接口已移除；手工 Open/Read/WriteTerminal 契约独立。
 

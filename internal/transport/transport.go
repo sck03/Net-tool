@@ -34,7 +34,7 @@ func (Connector) Open(ctx context.Context, d domain.Device, e domain.Endpoint, c
 }
 
 func (Connector) OpenTerminal(ctx context.Context, _ domain.Device, e domain.Endpoint, c domain.Credentials, cols, rows int) (ports.InteractiveSession, error) {
-	if !terminal.ValidSize(cols, rows) {
+	if !domain.ValidTerminalSize(cols, rows) {
 		return nil, fmt.Errorf("终端尺寸超出范围")
 	}
 	stream, err := openStream(ctx, e, c, cols, rows)
@@ -184,11 +184,7 @@ func openSSHSize(ctx context.Context, e domain.Endpoint, c domain.Credentials, c
 	return &sshStream{reader, writer, client, session}, nil
 }
 
-// Probe returns a candidate fingerprint without authenticating or trusting it.
-func Probe(ctx context.Context, host string, port int) (string, error) {
-	return ProbeWithOptions(ctx, host, port, false)
-}
-
+// ProbeWithOptions returns a candidate fingerprint without authenticating or trusting it.
 func ProbeWithOptions(ctx context.Context, host string, port int, legacy bool) (string, error) {
 	if host == "" || port < 1 || port > 65535 {
 		return "", fmt.Errorf("地址或端口无效")

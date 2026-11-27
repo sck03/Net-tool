@@ -25,14 +25,25 @@ func filterVLANs(a, b []int, keepMembers bool) []int {
 	for _, id := range b {
 		members[id] = true
 	}
-	out := make([]int, 0, len(a))
+	var selected [4095]bool
 	for _, id := range a {
 		if members[id] == keepMembers {
+			selected[id] = true
+		}
+	}
+	count := 0
+	for _, yes := range selected {
+		if yes {
+			count++
+		}
+	}
+	out := make([]int, 0, count)
+	for id := 1; id < len(selected); id++ {
+		if selected[id] {
 			out = append(out, id)
 		}
 	}
-	slices.Sort(out)
-	return slices.Compact(out)
+	return out
 }
 
 func subtract(a, b []int) []int    { return filterVLANs(a, b, false) }
