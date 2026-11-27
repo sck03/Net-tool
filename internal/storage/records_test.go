@@ -20,7 +20,7 @@ func TestRecordsUseWriteOrderAcrossClockTiesAndReopen(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range []string{"z", "a", "m"} {
-		if err := s.Put("device", id, id); err != nil {
+		if err := s.Put("device", id, domain.Device{ID: id}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -28,7 +28,7 @@ func TestRecordsUseWriteOrderAcrossClockTiesAndReopen(t *testing.T) {
 	if _, err := s.db.Exec("UPDATE records SET updated='2099-01-01T00:00:00.000000000Z'"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Put("device", "z", "z"); err != nil {
+	if err := s.Put("device", "z", domain.Device{ID: "z"}); err != nil {
 		t.Fatal(err)
 	}
 	s.Close()
@@ -42,11 +42,11 @@ func TestRecordsUseWriteOrderAcrossClockTiesAndReopen(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var id string
-		if err := json.Unmarshal(b, &id); err != nil {
+		var device domain.Device
+		if err := json.Unmarshal(b, &device); err != nil {
 			t.Fatal(err)
 		}
-		got = append(got, id)
+		got = append(got, device.ID)
 	}
 	if !slices.Equal(got, []string{"z", "m", "a"}) {
 		t.Fatalf("wrong write order: %v", got)
@@ -54,14 +54,14 @@ func TestRecordsUseWriteOrderAcrossClockTiesAndReopen(t *testing.T) {
 }
 
 func TestSchemaRejectsOtherVersionsWithoutChangingRecords(t *testing.T) {
-	for _, version := range []int{0, 1, 2, 3, 4, 5, 6, 99} {
+	for _, version := range []int{0, 1, 2, 3, 4, 5, 6, 7, 99} {
 		t.Run(fmt.Sprint(version), func(t *testing.T) {
 			dir := t.TempDir()
 			s, err := New(dir, key())
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := s.Put("device", "preserved", "original"); err != nil {
+			if err := s.Put("device", "preserved", domain.Device{ID: "preserved", Name: "original"}); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := s.db.Exec(fmt.Sprintf("PRAGMA user_version=%d", version)); err != nil {
@@ -97,7 +97,7 @@ func TestRecordsEarlyStopReleasesConnection(t *testing.T) {
 	}
 	defer s.Close()
 	for _, id := range []string{"older", "newer"} {
-		if err := s.Put("device", id, id); err != nil {
+		if err := s.Put("device", id, domain.Device{ID: id}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -116,7 +116,7 @@ func TestRecordsEarlyStopReleasesConnection(t *testing.T) {
 		t.Fatal("no record returned")
 	}
 	done := make(chan error, 1)
-	go func() { done <- s.Put("device", "third", "third") }()
+	go func() { done <- s.Put("device", "third", domain.Device{ID: "third"}) }()
 	select {
 	case err := <-done:
 		if err != nil {

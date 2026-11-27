@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-var secretMarker = regexp.MustCompile(`(?i)password|cipher|secret|community|private-key|public-key-code|authentication-key|pre-shared-key`)
+var secretMarker = regexp.MustCompile(`(?i)password|cipher|secret|community|private-key|public-key-code|authentication-key|pre-shared-key|\bkey\b|^\s*(?:snmp-agent usm-user|snmp-server (?:host|user))\b`)
 
 // Redact is applied to complete bounded responses before UI or diagnostic output.
 // Scan each line once, copying only when a secret marker requires replacement.

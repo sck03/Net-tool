@@ -37,25 +37,12 @@ func (s *Service) invalidateSnapshot(l *live) {
 // Used by both collection and verified persistence; only this path publishes a
 // planning baseline, after identity checks and durable readback succeed.
 func (s *Service) storeSnapshot(d domain.Device, l *live, snap domain.Snapshot, job *domain.Job) (domain.Snapshot, error) {
-	s.identityMu.Lock()
-	defer s.identityMu.Unlock()
 	if snap.Identity.OS != "" && d.Platform != domain.AutoPlatform && snap.Identity.OS != d.Platform {
 		return snap, fmt.Errorf("选择的系统与设备识别结果不一致")
 	}
 	if d.Identity != nil && d.Identity.Serial != "" {
 		if snap.Identity.Serial != d.Identity.Serial || snap.Identity.Model != d.Identity.Model {
 			return snap, fmt.Errorf("设备硬件身份与档案不一致，停止自动关联")
-		}
-	}
-	devices, err := s.Devices()
-	if err != nil {
-		return snap, err
-	}
-	if snap.Identity.Serial != "" {
-		for _, other := range devices {
-			if other.ID != d.ID && other.Identity != nil && other.Identity.Serial == snap.Identity.Serial {
-				return snap, fmt.Errorf("同一硬件已属于档案 %s，请将 SSH/Console 添加到该档案", other.Name)
-			}
 		}
 	}
 	for _, name := range d.ProtectedInterfaces {
@@ -67,7 +54,7 @@ func (s *Service) storeSnapshot(d domain.Device, l *live, snap domain.Snapshot, 
 	if snap.Identity.OS != "" {
 		d.Identity = &snap.Identity
 	}
-	if err = s.repo.ArchiveSnapshot(snap, d, job); err != nil {
+	if err := s.repo.ArchiveSnapshot(snap, d, job); err != nil {
 		return snap, err
 	}
 	// Publish only after every required write succeeds. A failed collection

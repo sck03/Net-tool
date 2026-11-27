@@ -32,6 +32,7 @@ export interface AuditReport {
   limitations: string[];
 }
 export interface Capability {
+  implemented: boolean;
   id: string;
   status: string;
   enabled: boolean;
@@ -183,7 +184,7 @@ export interface Platform {
   id: string;
   label: string;
   vendor: string;
-  readOnly: boolean;
+  capabilities: Capability[];
 }
 export interface Port {
   name: string;
@@ -260,6 +261,7 @@ export interface State {
   unknown: string[];
 }
 export interface Step {
+  restartPrompt?: string;
   command: string;
   secretRef?: string;
   replies?: Reply[];
@@ -398,6 +400,7 @@ const models: Record<string, Shape> = {
       required: ["array", null],
     },
   ],
+  Platform: ["object", { capabilities: ["array", null] }],
   Port: ["object", { allowed: ["array", null], unknown: ["array", null] }],
   SessionInfo: ["object", { capabilities: ["array", null] }],
   SnapshotView: ["object", { state: "State", problems: ["array", null] }],
@@ -435,7 +438,7 @@ const shapes: Record<keyof BridgeContract, Shape> = {
   MaintainStorage: "MaintenanceResult",
   OpenTerminal: null,
   Plan: "Plan",
-  Platforms: ["array", null],
+  Platforms: ["array", "Platform"],
   ProbeWithOptions: null,
   ReadCommands: ["array", null],
   ReadTerminal: "TerminalOutput",

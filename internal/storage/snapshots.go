@@ -13,7 +13,8 @@ var snapshotSources = [...]string{"running", "startup", "main", "backup"}
 type snapshotSource struct {
 	SnapshotID string `json:"snapshotId"`
 	Source     string `json:"source"`
-	Raw        string `json:"raw"`
+	Raw        string `json:"raw,omitempty"`
+	Ref        string `json:"ref,omitempty"`
 }
 
 func sourceID(id, source string) string { return domain.Hash([]string{id, source})[:32] }
@@ -22,6 +23,12 @@ func (s *Store) writeSnapshot(tx *sql.Tx, snap domain.Snapshot) error {
 	texts := [...]string{snap.Raw, snap.StartupRaw, snap.Main.Raw, snap.Backup.Raw}
 	for i, source := range snapshotSources {
 		record := snapshotSource{SnapshotID: snap.ID, Source: source, Raw: texts[i]}
+		for previous := 0; previous < i; previous++ {
+			if texts[previous] == texts[i] {
+				record.Raw, record.Ref = "", snapshotSources[previous]
+				break
+			}
+		}
 		if err := s.putRecord(tx, "source", sourceID(snap.ID, source), record); err != nil {
 			return err
 		}
@@ -87,22 +94,52 @@ func (s *Store) SnapshotView(id string) (domain.SnapshotView, error) {
 	return view, err
 }
 
-func (s *Store) readSource(db recordReader, id, source string) (string, error) {
+func (s *Store) readSource(db recordReader, id, source string, known map[string]string) (string, error) {
 	if !slices.Contains(snapshotSources[:], source) {
 		return "", fmt.Errorf("未知配置来源")
 	}
-	var record snapshotSource
-	if err := s.getRecord(db, "source", sourceID(id, source), &record); err != nil {
-		return "", err
+	for range len(snapshotSources) {
+		if text, ok := known[source]; ok {
+			return text, nil
+		}
+		var record snapshotSource
+		if err := s.getRecord(db, "source", sourceID(id, source), &record); err != nil {
+			return "", err
+		}
+		if record.SnapshotID != id || record.Source != source || !validSourceRef(record) {
+			return "", fmt.Errorf("配置来源记录损坏")
+		}
+		if record.Ref == "" {
+			if known != nil {
+				known[source] = record.Raw
+			}
+			return record.Raw, nil
+		}
+		source = record.Ref
 	}
-	if record.SnapshotID != id || record.Source != source {
-		return "", fmt.Errorf("配置来源记录损坏")
+	return "", fmt.Errorf("配置来源引用过深")
+}
+
+func validSourceRef(record snapshotSource) bool {
+	if record.Ref == "" {
+		return true
 	}
-	return record.Raw, nil
+	index := slices.Index(snapshotSources[:], record.Source)
+	ref := slices.Index(snapshotSources[:], record.Ref)
+	return record.Raw == "" && ref >= 0 && ref < index
 }
 
 func (s *Store) SnapshotSource(id, source string) (string, error) {
-	return s.readSource(s.readDB, id, source)
+	tx, err := s.readDB.Begin()
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+	text, err := s.readSource(tx, id, source, nil)
+	if err != nil {
+		return "", err
+	}
+	return text, tx.Commit()
 }
 
 func (s *Store) loadSnapshot(id string, snap *domain.Snapshot) error {
@@ -114,8 +151,9 @@ func (s *Store) loadSnapshot(id string, snap *domain.Snapshot) error {
 	if err = s.getRecord(tx, "snapshot", id, snap); err != nil {
 		return err
 	}
+	known := make(map[string]string, len(snapshotSources))
 	for i, target := range []*string{&snap.Raw, &snap.StartupRaw, &snap.Main.Raw, &snap.Backup.Raw} {
-		*target, err = s.readSource(tx, id, snapshotSources[i])
+		*target, err = s.readSource(tx, id, snapshotSources[i], known)
 		if err != nil {
 			return err
 		}

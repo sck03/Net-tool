@@ -4,7 +4,9 @@ package storage
 import (
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -23,11 +25,12 @@ import (
 var ErrNotFound = ports.ErrNotFound
 
 type Store struct {
-	db     *sql.DB
-	readDB *sql.DB
-	aead   cipher.AEAD
-	lock   *flock.Flock
-	mu     sync.Mutex
+	db          *sql.DB
+	readDB      *sql.DB
+	aead        cipher.AEAD
+	lock        *flock.Flock
+	mu          sync.Mutex
+	identityKey []byte
 }
 
 func New(directory string, key []byte) (*Store, error) {
@@ -59,6 +62,9 @@ func New(directory string, key []byte) (*Store, error) {
 	}
 	db.SetMaxOpenConns(1)
 	s := &Store{db: db, aead: aead, lock: lock}
+	mac := hmac.New(sha256.New, key)
+	mac.Write([]byte("networkworkbench/identity-index/v1"))
+	s.identityKey = mac.Sum(nil)
 	if err = initializeSchema(db); err != nil {
 		s.Close()
 		return nil, err
@@ -108,19 +114,7 @@ func (s *Store) decrypt(kind, id string, b []byte) ([]byte, error) {
 }
 func (s *Store) Put(kind, id string, value any) error {
 	if kind == "snapshot" {
-		snap, ok := value.(domain.Snapshot)
-		if !ok || snap.ID != id {
-			return fmt.Errorf("快照记录类型或标识无效")
-		}
-		tx, err := s.db.Begin()
-		if err != nil {
-			return err
-		}
-		defer tx.Rollback()
-		if err = s.writeSnapshot(tx, snap); err != nil {
-			return err
-		}
-		return tx.Commit()
+		return fmt.Errorf("快照必须通过 ArchiveSnapshot 原子归档")
 	}
 	if kind == "job" {
 		j, ok := value.(domain.Job)
@@ -157,11 +151,18 @@ func (s *Store) putRecord(db recordWriter, kind, id string, value any) error {
 	if err != nil {
 		return err
 	}
+	identity, err := s.identityIndex(kind, id, b)
+	if err != nil {
+		return err
+	}
 	b, err = s.encrypt(kind, id, b)
 	if err != nil {
 		return err
 	}
-	_, err = db.Exec("INSERT INTO records(kind,id,body,updated,device,summary) VALUES(?,?,?,?,?,?) ON CONFLICT(kind,id) DO UPDATE SET revision=excluded.revision,body=excluded.body,updated=excluded.updated,device=excluded.device,summary=excluded.summary", kind, id, b, domain.Now(), device, summary)
+	_, err = db.Exec("INSERT INTO records(kind,id,body,updated,device,summary,identity) VALUES(?,?,?,?,?,?,?) ON CONFLICT(kind,id) DO UPDATE SET revision=excluded.revision,body=excluded.body,updated=excluded.updated,device=excluded.device,summary=excluded.summary,identity=excluded.identity", kind, id, b, domain.Now(), device, summary, identity)
+	if err != nil && identity != nil {
+		return fmt.Errorf("设备身份归档失败；同一硬件不可关联多个档案: %w", err)
+	}
 	return err
 }
 func (s *Store) Get(kind, id string, value any) error {

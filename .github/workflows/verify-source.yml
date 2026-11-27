@@ -20,6 +20,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - name: Frontend formatting and build
+        working-directory: frontend
+        shell: pwsh
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency install failed' }
+          npm run format:check
+          if ($LASTEXITCODE -ne 0) { throw 'Frontend formatting failed' }
+          npm run build
+          if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed' }
       - name: Repository, architecture and documentation
         env:
           DIFF_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -33,32 +43,25 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Frontend architecture check failed' }
           go test ./internal/architecture
           if ($LASTEXITCODE -ne 0) { throw 'Go architecture check failed' }
-          $packages = @('./internal/application','./internal/storage','./internal/audit','./internal/session/cli','./internal/bridge')
+          $packages = @('networkworkbench/internal/application','networkworkbench/internal/storage','networkworkbench/internal/audit','networkworkbench/internal/session/cli','networkworkbench/internal/bridge')
           $base = $env:DIFF_BASE
           git cat-file -e "$base^{commit}" 2>$null
-          $changed = if ($LASTEXITCODE -eq 0) { (git diff --name-only $base HEAD) -join "`n" } else { '*' }
-          $rules = @{
-            './internal/adapters/comware' = 'internal/(adapters/comware|domain|ports)/'
-            './internal/adapters/simulator' = 'internal/(adapters/simulator|domain|ports|storage)/'
-            './internal/session/terminal' = 'internal/(session/terminal|ports)/'
-            './internal/transport' = 'internal/(transport|session/|ports)/'
-            './internal/bootstrap' = 'internal/(bootstrap|application|ports|storage)/'
+          $changedFiles = if ($LASTEXITCODE -eq 0) { @(git diff --name-only $base HEAD) } else { @('*') }
+          $changed = $changedFiles -join "`n"
+          # Include each changed Go package, then its transitive local consumers.
+          # Shared contracts and dependency updates therefore reach every user.
+          $graph = @(go list -f '{{.ImportPath}}|{{.Dir}}|{{join .Deps ","}}' . ./frontend ./internal/... ./cmd/...)
+          if ($LASTEXITCODE -ne 0) { throw 'Package graph failed' }
+          $direct = @($changedFiles | Where-Object { $_ -match '^(?:(internal|cmd|frontend)/.*|[^/]+)\.go$' } | ForEach-Object { ('networkworkbench/' + ((Split-Path $_ -Parent) -replace '\\','/')).TrimEnd('/') } | Sort-Object -Unique)
+          foreach ($line in $graph) {
+            $parts = $line -split '\|',3
+            if ($changed -eq '*' -or $changed -match '(?m)^(go\.mod|go\.sum)$' -or $direct.Contains($parts[0]) -or @($parts[2] -split ',' | Where-Object { $direct.Contains($_) }).Count) { $packages += $parts[0] }
           }
-          foreach ($package in $rules.Keys) { if ($changed -eq '*' -or $changed -match $rules[$package]) { $packages += $package } }
+          $packages = @($packages | Sort-Object -Unique)
           go test @packages
           if ($LASTEXITCODE -ne 0) { throw 'Core regression checks failed' }
           python scripts/check_docs.py
           if ($LASTEXITCODE -ne 0) { throw 'Documentation check failed' }
-      - name: Frontend formatting and build
-        working-directory: frontend
-        shell: pwsh
-        run: |
-          npm ci
-          if ($LASTEXITCODE -ne 0) { throw 'Dependency install failed' }
-          npm run format:check
-          if ($LASTEXITCODE -ne 0) { throw 'Frontend formatting failed' }
-          npm run build
-          if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed' }
       - name: Generated frontend contract
         shell: pwsh
         run: |

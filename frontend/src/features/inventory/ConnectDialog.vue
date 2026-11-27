@@ -9,6 +9,7 @@ import {
 } from "../../shared/types";
 import Icon from "../../shared/Icon.vue";
 import SSHCompatibility from "./SSHCompatibility.vue";
+import ModalFrame from "../../shared/ModalFrame.vue";
 const props = defineProps<{
   device: Device;
   manual?: boolean;
@@ -98,6 +99,7 @@ async function connect() {
         !!ep.legacySSH,
         saveCredential.value && !reuseCredential.value ? credential : null,
       );
+      emit("changed");
     }
     if (props.manual) {
       const result = await api.openTerminal(form.value.id, ep.id, credential);
@@ -116,18 +118,13 @@ async function connect() {
 }
 </script>
 <template>
-  <div class="modal-backdrop" @click.self="!busy && emit('close')">
-    <section
-      class="dialog narrow"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="connect-title"
-    >
+  <ModalFrame :locked="busy" labelledby="connect-title" @close="emit('close')">
+    <section class="dialog narrow">
       <header>
         <div>
           <span class="eyebrow">CONNECT</span>
           <h2 id="connect-title">
-            {{ manual ? "手工终端" : "连接" }} {{ device.name }}
+            {{ manual ? "手工终端" : "连接" }} {{ form.name }}
           </h2>
         </div>
         <button
@@ -238,5 +235,5 @@ async function connect() {
         </fieldset>
       </form>
     </section>
-  </div>
+  </ModalFrame>
 </template>

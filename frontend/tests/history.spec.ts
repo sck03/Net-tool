@@ -5,9 +5,7 @@ test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: "wait" });
 });
 
-test("history pages load on demand, suppress duplicates and isolate a late page", async ({
-  page,
-}) => {
+test("history pages stay bounded and isolate a late page", async ({ page }) => {
   const name = "UI-PAGES-" + Date.now();
   const device = await createDevice(page, name);
   const deviceButton = page
@@ -30,7 +28,12 @@ test("history pages load on demand, suppress duplicates and isolate a late page"
     if (!cursor) {
       firstPageCalls++;
       return route.fulfill({
-        json: { result: { items: [summary("newest")], next: "page2" } },
+        json: {
+          result: {
+            items: Array.from({ length: 30 }, (_, i) => summary("newest-" + i)),
+            next: "page2",
+          },
+        },
       });
     }
     olderCalls++;
@@ -38,7 +41,7 @@ test("history pages load on demand, suppress duplicates and isolate a late page"
       return route.fulfill({
         json: {
           result: {
-            items: [summary("newest"), summary("older")],
+            items: Array.from({ length: 30 }, (_, i) => summary("older-" + i)),
             next: "page3",
           },
         },
@@ -52,10 +55,10 @@ test("history pages load on demand, suppress duplicates and isolate a late page"
   });
   await deviceButton.click();
   await page.getByRole("tab", { name: "历史", exact: true }).click();
-  await expect(page.locator(".snapshot-item")).toHaveCount(1);
+  await expect(page.locator(".snapshot-item")).toHaveCount(30);
   expect(olderCalls).toBe(0);
   await page.getByRole("button", { name: "加载更早快照", exact: true }).click();
-  await expect(page.locator(".snapshot-item")).toHaveCount(2);
+  await expect(page.locator(".snapshot-item")).toHaveCount(30);
   expect(olderCalls).toBe(1);
   await page.getByRole("button", { name: "加载更早快照", exact: true }).click();
   await started.promise;
@@ -65,9 +68,9 @@ test("history pages load on demand, suppress duplicates and isolate a late page"
   // A second visit to the same device must invalidate the first visit's page.
   await deviceButton.click();
   await page.getByRole("tab", { name: "历史", exact: true }).click();
-  await expect(page.locator(".snapshot-item")).toHaveCount(1);
+  await expect(page.locator(".snapshot-item")).toHaveCount(30);
   delayed.release();
   await page.waitForLoadState("networkidle");
-  await expect(page.locator(".snapshot-item")).toHaveCount(1);
+  await expect(page.locator(".snapshot-item")).toHaveCount(30);
   expect(firstPageCalls).toBe(2);
 });

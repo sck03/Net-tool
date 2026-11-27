@@ -2,7 +2,6 @@ package storage
 
 import (
 	"bytes"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -150,7 +149,7 @@ func TestNoSecretInWALOrDatabase(t *testing.T) {
 	secret := strings.Repeat("sensitive-value-", 20)
 	defer s.Close()
 	id := domain.ID()
-	if err = s.Put("snapshot", id, domain.Snapshot{ID: id, DeviceID: domain.ID(), Raw: secret}); err != nil {
+	if err = putSnapshotFixture(s, domain.Snapshot{ID: id, DeviceID: domain.ID(), Raw: secret}); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"metadata.db", "metadata.db-wal"} {
@@ -169,7 +168,8 @@ func TestUnknownRecordAndCorruptionNotTreatedAsEmpty(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if err = s.Put("device", domain.ID(), json.RawMessage(`{"name":"a"}`)); err != nil {
+	id := domain.ID()
+	if err = s.Put("device", id, domain.Device{ID: id, Name: "a"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = s.db.Exec("UPDATE records SET body=x'000102'"); err != nil {

@@ -2,7 +2,7 @@
 
 版本：0.2.0-review.21 / 2026-11-26。本轮新增通用离线配置检查，提供多设备 IPv4、DHCP、路由、NAT 回程及分支差异提示；实机认证尚未完成。实际源码、限制和需求映射见 [实现对照](11-implementation.md)。
 
-本轮首先审阅 [通用配置检查](33-config-review.md)。现场三宽带与动态公网方案独立于产品通用代码；前轮 [规划与提示符](32-planning-prompt-review.md)、[依赖与终端](31-runtime-terminal-review.md)、保存返回验证快照的契约继续有效；当前数据层为 SQLite v7 / NWBK5，见 [重构与数据生命周期](36-refactor-data-lifecycle.md)。下方早期调研与估算保留历史语境，当前状态以 [STATUS](STATUS.md)为准。
+当前审阅入口为 [边界修复与资源优化](39-boundaries-resource-optimization.md)，数据格式为 SQLite v8 / NWBK6。现场三宽带与动态公网方案独立于产品通用代码；通用配置检查、规划与提示符、保存返回验证快照的契约继续有效。下方早期调研与估算保留历史语境，当前状态以 [STATUS](STATUS.md)为准。
 
 ## 一、建议采用的方案
 

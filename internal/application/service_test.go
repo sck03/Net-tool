@@ -364,7 +364,7 @@ func TestSnapshotHistoryExcludesRawConfiguration(t *testing.T) {
 	snap.Backup.Raw = "backup-secret"
 	snap.StartupRaw = "startup-secret"
 	snap.State.Unknown = []string{"unknown-secret"}
-	if err := f.db.Put("snapshot", snap.ID, snap); err != nil {
+	if err := f.db.ArchiveSnapshot(snap, f.d, nil); err != nil {
 		t.Fatal(err)
 	}
 	history, err := f.s.Snapshots(f.d.ID, "")

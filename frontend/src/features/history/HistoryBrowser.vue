@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { onMounted, onUnmounted, ref } from "vue";
 import { api, errorText } from "../../shared/api";
 import type {
   JobSummary,
@@ -14,25 +14,20 @@ const next = ref({ jobs: "", snapshots: "" });
 const loading = ref({ jobs: false, snapshots: false });
 const snapshot = ref<SnapshotView>();
 const error = ref("");
-const unique = <T extends { id: string }>(items: T[]) => [
-  ...new Map(items.map((item) => [item.id, item])).values(),
-];
+let disposed = false;
+onUnmounted(() => {
+  disposed = true;
+  request++;
+});
 async function load(kind: "jobs" | "snapshots", more = false) {
   if (loading.value[kind]) return;
   loading.value[kind] = true;
   error.value = "";
   try {
     const page = await api[kind]("", more ? next.value[kind] : "");
-    if (kind === "jobs")
-      jobs.value = unique([
-        ...(more ? jobs.value : []),
-        ...(page.items as JobSummary[]),
-      ]);
-    else
-      snapshots.value = unique([
-        ...(more ? snapshots.value : []),
-        ...(page.items as SnapshotSummary[]),
-      ]);
+    if (disposed) return;
+    if (kind === "jobs") jobs.value = page.items as JobSummary[];
+    else snapshots.value = page.items as SnapshotSummary[];
     next.value[kind] = page.next;
   } catch (e) {
     error.value = errorText(e);
@@ -96,6 +91,10 @@ onMounted(() => Promise.all([load("jobs"), load("snapshots")]));
     :snapshots-next="!!next.snapshots"
     :loading="loading"
     @older="load($event, true)"
+    @latest="
+      load('jobs');
+      load('snapshots');
+    "
     @snapshot="view"
     @cancel="cancel"
   />

@@ -10,8 +10,8 @@
 
 | 分支 | 驱动版本 | 查询数 | 配置操作 |
 |---|---|---|---|
-| H3C Comware 5 (`comware5`) | `comware5/0.3.6` | 35 | Comware 自动化模拟闭环；实机可独立手工输入 |
-| H3C Comware 7 (`comware7`) | `comware7/0.3.6` | 45 | Comware 自动化模拟闭环；实机可独立手工输入 |
+| H3C Comware 5 (`comware5`) | `comware5/0.3.7` | 35 | Comware 自动化模拟闭环；实机可独立手工输入 |
+| H3C Comware 7 (`comware7`) | `comware7/0.3.7` | 45 | Comware 自动化模拟闭环；实机可独立手工输入 |
 | 华为 VRP 5 · 自动化只读试验 (`vrp5`) | `vrp5/0.3.0-readonly` | 24 | 自动化仅原文采集；可独立手工输入 |
 | 华为 VRP 8 · 自动化只读试验 (`vrp8`) | `vrp8/0.3.0-readonly` | 24 | 自动化仅原文采集；可独立手工输入 |
 | 锐捷 RGOS 11 · 自动化只读试验 (`rgos11`) | `rgos11/0.3.0-readonly` | 25 | 自动化仅原文采集；可独立手工输入 |

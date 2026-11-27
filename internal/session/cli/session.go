@@ -20,6 +20,7 @@ const MaxOutput = 4 << 20
 // RGOS interface views include a space before the slot/port number. Keep the
 // hostname capture separate and the whole line anchored for identity checking.
 var prompt = regexp.MustCompile(`^(?:<([A-Za-z0-9_.-]+)>|\[[~*]?([A-Za-z0-9_.:/-]+)\]|([A-Za-z0-9_.-]+)(?:\([A-Za-z0-9_/:.-]+(?: [0-9][A-Za-z0-9_/:.-]*)?\))?[>#])\z`)
+var hostName = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
 var rejection = regexp.MustCompile(`(?im)^\s*(?:%\s*(?:Unrecognized|Wrong|Error|Incomplete|Too many|Permission|Invalid|Unknown|Ambiguous)|Error:|Permission denied|Unrecognized command|Wrong parameter|Failed to|Failure:|Invalid command)`)
 
 // A pager occupies a whole control line. Marker text inside descriptions or
@@ -95,7 +96,14 @@ func (s *Session) Closed() bool {
 func (s *Session) Execute(parent context.Context, step domain.Step) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	ctx, cancel := context.WithTimeout(parent, s.timeout)
+	timeout := s.timeout
+	if step.RestartPrompt != "" {
+		if !hostName.MatchString(step.RestartPrompt) || len(step.Replies) == 0 {
+			return "", fmt.Errorf("重启提示符必须带有明确确认规则")
+		}
+		timeout = 3 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(parent, timeout)
 	defer cancel()
 	if err := ctx.Err(); err != nil {
 		return "", err
@@ -220,6 +228,14 @@ drained:
 					s.host = name
 				}
 				expected := s.host
+				if step.RestartPrompt != "" && !rejected {
+					// The final declared reply confirms the restart. Optional save
+					// questions may be absent; arbitrary prompts remain invalid.
+					if !handled[len(handled)-1] || name != step.RestartPrompt {
+						continue
+					}
+					expected = step.RestartPrompt
+				}
 				if strings.HasPrefix(step.Command, "sysname ") && !rejected {
 					expected = strings.TrimPrefix(step.Command, "sysname ")
 				}

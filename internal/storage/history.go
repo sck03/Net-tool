@@ -19,7 +19,7 @@ func (s *Store) historyMetadata(kind, id string, body []byte) (string, []byte, e
 		if err := json.Unmarshal(body, &source); err != nil {
 			return "", nil, err
 		}
-		if source.SnapshotID == "" || !slices.Contains(snapshotSources[:], source.Source) || id != sourceID(source.SnapshotID, source.Source) {
+		if source.SnapshotID == "" || !slices.Contains(snapshotSources[:], source.Source) || id != sourceID(source.SnapshotID, source.Source) || !validSourceRef(source) {
 			return "", nil, fmt.Errorf("快照来源标识无效")
 		}
 		return source.SnapshotID, nil, nil

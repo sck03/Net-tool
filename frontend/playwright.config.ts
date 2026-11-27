@@ -14,7 +14,8 @@ export default defineConfig({
     process.env.REVIEW_MANAGED_SERVER === "1"
       ? {
           command:
-            '"..\\build\\bin\\NetWorkbench-review.exe" -listen 127.0.0.1:47839 -data-dir ../work/ci-review',
+            '"..\\build\\bin\\NetWorkbench-review.exe" -listen 127.0.0.1:47839 -data-dir ../work/ci-review-' +
+            process.pid,
           url: "http://127.0.0.1:47839/review-token",
           timeout: 30000,
           reuseExistingServer: false,

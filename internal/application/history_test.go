@@ -21,13 +21,13 @@ func TestSnapshotHistoryBoundsAndDeviceIsolation(t *testing.T) {
 	for i := range 40 {
 		snap := f.snap
 		snap.ID = fmt.Sprintf("%032d", i)
-		if err := f.db.Put("snapshot", snap.ID, snap); err != nil {
+		if err := f.db.ArchiveSnapshot(snap, f.d, nil); err != nil {
 			t.Fatal(err)
 		}
 		latest = append(latest, snap.ID)
 		snap.ID = domain.ID()
 		snap.DeviceID = "another-device"
-		if err := f.db.Put("snapshot", snap.ID, snap); err != nil {
+		if err := f.db.ArchiveSnapshot(snap, domain.Device{ID: snap.DeviceID}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -20,12 +20,12 @@ func TestHistoryPaginationIsolationAndProjection(t *testing.T) {
 	for i := range 65 {
 		id := fmt.Sprintf("%032d", i)
 		ids = append(ids, id)
-		if err := s.Put("snapshot", id, domain.Snapshot{ID: id, DeviceID: "target", Raw: strings.Repeat("sensitive", 8192), Complete: true}); err != nil {
+		if err := putSnapshotFixture(s, domain.Snapshot{ID: id, DeviceID: "target", Raw: strings.Repeat("sensitive", 8192), Complete: true}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	other := domain.ID()
-	if err := s.Put("snapshot", other, domain.Snapshot{ID: other, DeviceID: "other"}); err != nil {
+	if err := putSnapshotFixture(s, domain.Snapshot{ID: other, DeviceID: "other"}); err != nil {
 		t.Fatal(err)
 	}
 	// Neither an unrelated corrupt summary nor large raw configuration is read.
@@ -83,12 +83,12 @@ func TestHistoryMetadataUpdatesAndRestore(t *testing.T) {
 	defer s.Close()
 	id := domain.ID()
 	snap := domain.Snapshot{ID: id, DeviceID: "old", Raw: "original"}
-	if err := s.Put("snapshot", id, snap); err != nil {
+	if err := putSnapshotFixture(s, snap); err != nil {
 		t.Fatal(err)
 	}
 	snap.DeviceID = "new"
 	snap.Complete = true
-	if err := s.Put("snapshot", id, snap); err != nil {
+	if err := putSnapshotFixture(s, snap); err != nil {
 		t.Fatal(err)
 	}
 	old, err := s.History("snapshot", "old", "", 30)

@@ -21,7 +21,7 @@ var (
 	_ ports.ResetDriver     = Driver{}
 )
 
-func (d Driver) Version() string { return d.Platform + "/0.3.6" }
+func (d Driver) Version() string { return d.Platform + "/0.3.7" }
 func (d Driver) ReadCommands() []string {
 	if d.Platform != "comware5" && d.Platform != "comware7" {
 		return []string{}
@@ -46,7 +46,7 @@ func (Driver) Capabilities(id domain.Identity, transport string) []domain.Capabi
 			status = "simulation_verified"
 			reason = "仅模拟设备；不代表实机认证"
 		}
-		out = append(out, domain.Capability{ID: c, Status: status, Enabled: enabled, Reason: reason})
+		out = append(out, domain.Capability{ID: c, Implemented: true, Status: status, Enabled: enabled, Reason: reason})
 	}
 	return out
 }
@@ -224,7 +224,7 @@ func (d Driver) Reset(s domain.Snapshot) (domain.Plan, error) {
 	return p, nil
 }
 func (Driver) Reboot() domain.Step {
-	return domain.Step{Command: "reboot", Purpose: "不保存旧配置并重启", Effect: "possible", Replies: []domain.Reply{{Pattern: `(?i)(?:save the current configuration|save.*configuration).*\[Y/N\]`, Answer: "n"}, {Pattern: `(?i)(?:reboot|continue).*\[Y/N\]`, Answer: "y"}}}
+	return domain.Step{Command: "reboot", RestartPrompt: "H3C", Purpose: "不保存旧配置并重启", Effect: "possible", Replies: []domain.Reply{{Pattern: `(?i)(?:save the current configuration|save.*configuration).*\[Y/N\]`, Answer: "n"}, {Pattern: `(?i)(?:reboot|continue).*\[Y/N\]`, Answer: "y"}}}
 }
 func (Driver) CheckDefault(s domain.Snapshot) error {
 	name, hasDefaultVLAN := s.State.VLANs[1]

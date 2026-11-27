@@ -35,7 +35,6 @@ func New(service *application.Service, options Options) (*App, func(context.Cont
 	return a, func(ctx context.Context) { a.ctx = ctx }
 }
 func (a *App) Devices() ([]domain.Device, error)                 { return a.service.Devices() }
-func (a *App) Platforms() []commands.Family                      { return commands.Families() }
 func (a *App) CommandReference(platform string) []commands.Entry { return commands.Reference(platform) }
 func (a *App) ReviewConfigs(input audit.AuditInput) (audit.AuditReport, error) {
 	ctx, cancel := context.WithTimeout(a.ctx, 10*time.Second)

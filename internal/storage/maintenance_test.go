@@ -48,6 +48,12 @@ func TestMaintenanceProtectsEvidenceClaimsAndCurrentSession(t *testing.T) {
 	defer s.Close()
 	put := func(kind, id string, v any) {
 		t.Helper()
+		if kind == "snapshot" {
+			if err := putSnapshotFixture(s, v.(domain.Snapshot)); err != nil {
+				t.Fatal(err)
+			}
+			return
+		}
 		if err := s.Put(kind, id, v); err != nil {
 			t.Fatal(err)
 		}
@@ -195,10 +201,10 @@ func TestMaintenancePreservesInterruptedJobWindow(t *testing.T) {
 	defer s.Close()
 	device, snapshot := domain.ID(), domain.ID()
 	registered := domain.ID()
-	if err := s.Put("snapshot", registered, domain.Snapshot{ID: registered, DeviceID: device}); err != nil {
+	if err := putSnapshotFixture(s, domain.Snapshot{ID: registered, DeviceID: device}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Put("snapshot", snapshot, domain.Snapshot{ID: snapshot, DeviceID: device}); err != nil {
+	if err := putSnapshotFixture(s, domain.Snapshot{ID: snapshot, DeviceID: device}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.db.Exec("UPDATE records SET updated='2000-01-01T12:00:00.000000000Z' WHERE id=?", snapshot); err != nil {

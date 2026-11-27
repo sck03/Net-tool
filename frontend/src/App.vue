@@ -3,6 +3,10 @@ import { computed, defineAsyncComponent, onMounted, ref } from "vue";
 import { api, errorText } from "./shared/api";
 import { blankCredentials, type Device } from "./shared/types";
 import Icon from "./shared/Icon.vue";
+import WorkspaceSidebar from "./features/workspace/WorkspaceSidebar.vue";
+import DeviceHeader from "./features/workspace/DeviceHeader.vue";
+import { devicePlatform } from "./features/workspace/platforms";
+import { implemented, enabled } from "./shared/capabilities";
 import DeviceDialog from "./features/inventory/DeviceDialog.vue";
 import ConnectDialog from "./features/inventory/ConnectDialog.vue";
 import Resources from "./features/config/Resources.vue";
@@ -78,8 +82,6 @@ const platformLabel = (id: string) =>
   id === "auto"
     ? "连接后自动识别"
     : platforms.value.find((p) => p.id === id)?.label || id;
-const devicePlatform = (d?: Device) =>
-  d?.platform === "auto" ? d.identity?.os || "auto" : d?.platform || "";
 const { environment, search, members, filtered, counts, remember, enter } =
   useEnvironment(devices);
 const tab = ref("overview");
@@ -103,6 +105,7 @@ async function enterEnvironment(target: Environment) {
 }
 const {
   showConnect,
+  connectionDevice,
   manualConnect,
   manualActive,
   manualSessions,
@@ -132,10 +135,14 @@ const editingDisabled = computed(
   () => operationBusy.value || !snapshotCurrent.value,
 );
 const simulation = computed(() => device.value?.endpoints[0]?.kind === "sim");
+const capabilities = computed(() =>
+  session.value?.capabilities.length
+    ? session.value.capabilities
+    : platforms.value.find((p) => p.id === devicePlatform(device.value))
+        ?.capabilities || [],
+);
 const readOnly = computed(
-  () =>
-    platforms.value.find((p) => p.id === devicePlatform(device.value))
-      ?.readOnly ?? true,
+  () => !implemented(capabilities.value, "config.apply"),
 );
 const activeCount = computed(
   () => sessions.value.filter((s) => s.connected || s.manualId).length,
@@ -274,115 +281,20 @@ onMounted(async () => {
 
 <template>
   <div class="app-shell">
-    <aside class="sidebar">
-      <a class="brand" href="#" @click.prevent="enterEnvironment('all')"
-        ><span class="brand-mark"><Icon name="network" :size="25" /></span
-        ><span>NetWorkbench<small>网络配置工作台</small></span></a
-      >
-      <div class="sidebar-nav">
-        <button
-          :class="{ active: page === 'workspace' }"
-          @click="page = selected ? 'workspace' : 'home'"
-        >
-          <Icon name="network" />设备工作台
-          <span>{{ devices.length }}</span></button
-        ><button
-          :class="{ active: page === 'settings' }"
-          @click="page = 'settings'"
-        >
-          <Icon name="shield" />数据与帮助
-        </button>
-        <button :class="{ active: page === 'audit' }" @click="page = 'audit'">
-          <Icon name="search" />配置检查
-        </button>
-        <button
-          :class="{ active: page === 'archive' }"
-          @click="page = 'archive'"
-        >
-          <Icon name="history" />全部历史
-        </button>
-      </div>
-      <div class="environment-nav" aria-label="环境切换">
-        <button
-          :aria-pressed="environment === 'real'"
-          @click="enterEnvironment('real')"
-        >
-          <Icon name="plug" :size="16" />真实设备 <span>{{ counts.real }}</span>
-        </button>
-        <button
-          :aria-pressed="environment === 'sim'"
-          @click="enterEnvironment('sim')"
-        >
-          <Icon name="box" :size="16" />模拟实验室 <span>{{ counts.sim }}</span>
-        </button>
-      </div>
-      <div class="sidebar-section">
-        <span>我的设备</span
-        ><button class="icon-button" aria-label="添加设备" @click="addDevice()">
-          <Icon name="plus" :size="16" />
-        </button>
-      </div>
-      <label class="search"
-        ><Icon name="search" :size="16" /><input
-          v-model="search"
-          aria-label="搜索设备"
-          placeholder="搜索设备或分组"
-      /></label>
-      <nav class="device-nav">
-        <button
-          v-for="d in filtered"
-          :key="d.id"
-          :class="{ selected: selected === d.id && page === 'workspace' }"
-          @click="select(d.id)"
-        >
-          <span class="device-glyph"
-            ><Icon
-              :name="devicePlatform(d) === 'comware7' ? 'route' : 'box'"
-              :size="19" /></span
-          ><span
-            ><strong>{{ d.name }}</strong
-            ><small
-              >{{ d.group || "未分组" }} ·
-              {{
-                d.endpoints[0]?.kind === "sim"
-                  ? "模拟"
-                  : devicePlatform(d) === "auto"
-                    ? "自动识别"
-                    : devicePlatform(d)
-              }}</small
-            ></span
-          ><i
-            :class="[
-              'connection-dot',
-              sessions.some(
-                (s) => s.deviceId === d.id && (s.connected || s.manualId),
-              )
-                ? 'online'
-                : '',
-            ]"
-          ></i>
-        </button>
-        <p v-if="!filtered.length" class="sidebar-empty">
-          {{
-            members.length
-              ? "没有匹配的设备"
-              : environment === "real"
-                ? "尚无真实设备，点击 ＋ 添加。"
-                : "添加设备，开始配置工作。"
-          }}
-        </p>
-      </nav>
-      <button class="demo-link" @click="enterEnvironment('all')">
-        <Icon name="arrow" :size="16" />返回环境选择
-      </button>
-      <div class="sidebar-footer">
-        <span class="local-indicator"></span>
-        <div>
-          <strong>本地运行 · 数据加密</strong><small>无需云端账户</small>
-        </div>
-        <span class="version">v0.2</span>
-      </div>
-    </aside>
+    <WorkspaceSidebar
+      v-model:page="page"
+      v-model:search="search"
+      :devices="devices"
+      :sessions="sessions"
+      :filtered="filtered"
+      :member-count="members.length"
+      :selected="selected"
+      :environment="environment"
+      :counts="counts"
+      @select="select"
+      @environment="enterEnvironment"
+      @add="addDevice()"
+    />
     <main class="main">
       <header class="topbar">
         <div class="breadcrumb">
@@ -442,99 +354,26 @@ onMounted(async () => {
           <SettingsPanel :info="info" @changed="refresh"
         /></template>
         <template v-else-if="device"
-          ><div class="page-heading">
-            <div>
-              <span class="eyebrow">DEVICE WORKSPACE</span>
-              <h1>
-                {{ device.name
-                }}<span
-                  :class="['badge', connected ? 'connected' : 'neutral']"
-                  >{{
-                    manualActive ? "手工会话" : connected ? "已连接" : "未连接"
-                  }}</span
-                >
-              </h1>
-              <p>
-                {{
-                  device.identity?.model ||
-                  platformLabel(devicePlatform(device))
-                }}<span class="separator">/</span
-                >{{
-                  activeEndpoint?.kind === "sim"
-                    ? "本地模拟设备"
-                    : activeEndpoint?.kind === "ssh"
-                      ? activeEndpoint?.host
-                      : activeEndpoint?.serialPort
-                }}
-              </p>
-            </div>
-            <div class="row">
-              <button
-                class="icon-button bordered"
-                aria-label="编辑设备"
-                :disabled="connected || busy || manualActive"
-                @click="
-                  editing = device;
-                  showDevice = true;
-                "
-              >
-                <Icon name="settings" /></button
-              ><button
-                v-if="connected"
-                @click="disconnect"
-                :disabled="operationBusy"
-              >
-                断开</button
-              ><button
-                v-if="connected"
-                class="primary"
-                :disabled="operationBusy"
-                @click="collect"
-              >
-                <Icon name="refresh" :size="17" />{{
-                  busy ? "处理中…" : "读取配置"
-                }}</button
-              ><button
-                v-else-if="!manualActive"
-                class="primary"
-                @click="startConnection()"
-                :disabled="busy || manualActive"
-              >
-                <Icon name="plug" :size="18" />连接设备
-              </button>
-            </div>
-          </div>
-          <div
-            :class="[
-              'environment-banner',
-              simulation ? 'simulation' : 'production',
-            ]"
-          >
-            <Icon :name="simulation ? 'box' : 'shield'" :size="18" /><strong>{{
-              simulation
-                ? "模拟实验室"
-                : manualActive
-                  ? "手工维护"
-                  : "自动化只读"
-            }}</strong
-            ><span>{{
-              manualActive
-                ? "手工命令直接在设备上执行，请核对当前视图、影响范围与保存结果。"
-                : devicePlatform(device) === "auto"
-                  ? "连接后自动识别系统分支并读取配置；也可在档案中手动指定系统。"
-                  : readOnly
-                    ? "只读试验适配：可查看配置原文和查询结果，资源编辑、保存与清空尚未实现。"
-                    : simulation
-                      ? "在隔离环境演练完整工作流，验证结果不代表实机认证。"
-                      : "当前无精确固件认证；可读取和审阅，自动写入、保存与清空已关闭。"
-            }}</span
-            ><button
-              class="text-button"
-              @click="enterEnvironment(simulation ? 'real' : 'sim')"
-            >
-              {{ simulation ? "切换到真实设备" : "切换到模拟实验室" }}
-            </button>
-          </div>
+          ><DeviceHeader
+            :device="device"
+            :active-endpoint="activeEndpoint"
+            :platform-id="devicePlatform(device)"
+            :platform-label="platformLabel(devicePlatform(device))"
+            :connected="connected"
+            :manual-active="manualActive"
+            :busy="busy"
+            :operation-busy="operationBusy"
+            :simulation="simulation"
+            :read-only="readOnly"
+            @edit="
+              editing = device;
+              showDevice = true;
+            "
+            @connect="startConnection()"
+            @disconnect="disconnect"
+            @collect="collect"
+            @environment="enterEnvironment"
+          />
           <div class="tabs" role="tablist">
             <button
               v-for="t in tabs"
@@ -572,6 +411,7 @@ onMounted(async () => {
             :snapshots-next="!!snapshotsNext"
             :loading="moreLoading"
             @older="loadOlder"
+            @latest="action(() => history())"
             @snapshot="viewSnapshot"
             @cancel="cancel"
           />
@@ -634,7 +474,7 @@ onMounted(async () => {
                 :read-only="readOnly"
                 :editing-disabled="editingDisabled"
                 :batch="batch"
-                :capabilities="session?.capabilities || []"
+                :capabilities="capabilities"
                 @plan="preview"
                 @save="saveCurrent"
                 @tab="tab = $event"
@@ -677,6 +517,7 @@ onMounted(async () => {
               :tab="tab"
               :busy="editingDisabled"
               :batch="batch"
+              :capabilities="capabilities"
               @plan="preview"
             />
             <ConfigText v-else-if="tab === 'config'" :snapshot="snapshot" />
@@ -685,6 +526,7 @@ onMounted(async () => {
               :snapshot="snapshot"
               :simulation="simulation"
               :busy="editingDisabled"
+              :capabilities="capabilities"
               @plan="preview"
               @reset="preview({}, 'reset')"
             />
@@ -739,8 +581,9 @@ onMounted(async () => {
       @close="showDevice = false"
       @saved="saved"
     /><ConnectDialog
-      v-if="showConnect && device"
-      :device="device"
+      v-if="showConnect && connectionDevice"
+      :key="connectionDevice.id"
+      :device="connectionDevice"
       :manual="manualConnect"
       :connected="connected"
       @close="showConnect = false"
@@ -753,6 +596,7 @@ onMounted(async () => {
       :plan="plan"
       :busy="busy"
       :save-requested="saveRequested"
+      :can-persist="!!connected && enabled(capabilities, 'config.persist')"
       @close="plan = undefined"
       @execute="execute"
     />

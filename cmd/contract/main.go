@@ -16,7 +16,7 @@ import (
 
 type generator struct{ types, shapes map[string]string }
 
-var names = map[string]string{"Interface": "Port", "Entry": "CommandReference", "Family": "Platform"}
+var names = map[string]string{"Interface": "Port", "Entry": "CommandReference"}
 
 func typeName(t reflect.Type) string {
 	if n := names[t.Name()]; n != "" {

@@ -19,7 +19,7 @@ import (
 
 const (
 	maxBackupRecords        = 10000000
-	backupMagic             = "NWBK5"
+	backupMagic             = "NWBK6"
 	backupHeaderSize        = 5 + 16 + 12
 	maxBackupRecord         = maxRecord + 1024
 	MaxBackupFileSize int64 = 64 << 30
@@ -47,8 +47,8 @@ func backupNonce(header []byte, sequence uint32) []byte {
 	binary.BigEndian.PutUint32(nonce[8:], sequence)
 	return nonce
 }
-func writeBackupFrame(w io.Writer, aead cipher.AEAD, header []byte, sequence uint32, plain []byte) (int64, error) {
-	packed, err := packRecord(plain)
+func writeBackupFrame(packer *recordPacker, w io.Writer, aead cipher.AEAD, header []byte, sequence uint32, plain []byte) (int64, error) {
+	packed, err := packer.pack(plain)
 	if err != nil {
 		return 0, err
 	}
@@ -91,6 +91,7 @@ func (s *Store) ExportTo(ctx context.Context, w io.Writer, password string) erro
 	}
 	defer rows.Close()
 	var count uint32
+	var packer recordPacker
 	total := int64(backupHeaderSize)
 	for rows.Next() {
 		if err := ctx.Err(); err != nil {
@@ -120,7 +121,7 @@ func (s *Store) ExportTo(ctx context.Context, w io.Writer, password string) erro
 		if plain.Len() > maxBackupRecord {
 			return fmt.Errorf("备份记录超过大小限制")
 		}
-		n, err := writeBackupFrame(w, aead, header, count, plain.Bytes())
+		n, err := writeBackupFrame(&packer, w, aead, header, count, plain.Bytes())
 		if err != nil {
 			return err
 		}
@@ -137,7 +138,7 @@ func (s *Store) ExportTo(ctx context.Context, w io.Writer, password string) erro
 	if err := tx.Commit(); err != nil {
 		return err
 	}
-	_, err = writeBackupFrame(w, aead, header, count, nil)
+	_, err = writeBackupFrame(&packer, w, aead, header, count, nil)
 	return err
 }
 
@@ -152,7 +153,7 @@ func (s *Store) ImportFrom(ctx context.Context, reader io.Reader, password strin
 	source := &io.LimitedReader{R: reader, N: MaxBackupFileSize + 1}
 	header := make([]byte, backupHeaderSize)
 	if _, err := io.ReadFull(source, header); err != nil || string(header[:5]) != backupMagic {
-		return fmt.Errorf("备份格式无效；仅支持当前 NWBK5 格式")
+		return fmt.Errorf("备份格式无效；仅支持当前 NWBK6 格式")
 	}
 	aead := backupCipher(password, header[5:21])
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -167,7 +168,7 @@ func (s *Store) ImportFrom(ctx context.Context, reader io.Reader, password strin
 	if occupied {
 		return fmt.Errorf("恢复须使用空数据目录，避免覆盖现有记录")
 	}
-	insert, err := tx.Prepare("INSERT INTO records(kind,id,body,updated,device,summary,pending) VALUES(?,?,?,?,?,?,?)")
+	insert, err := tx.Prepare("INSERT INTO records(kind,id,body,updated,device,summary,pending,identity) VALUES(?,?,?,?,?,?,?,?)")
 	if err != nil {
 		return err
 	}
@@ -263,7 +264,11 @@ func (s *Store) ImportFrom(ctx context.Context, reader io.Reader, password strin
 		if err != nil {
 			return err
 		}
-		if _, err := insert.Exec(r.Kind, r.ID, encrypted, r.Updated, device, summary, pending); err != nil {
+		identity, err := s.identityIndex(r.Kind, r.ID, r.Body)
+		if err != nil {
+			return err
+		}
+		if _, err := insert.Exec(r.Kind, r.ID, encrypted, r.Updated, device, summary, pending, identity); err != nil {
 			return err
 		}
 	}

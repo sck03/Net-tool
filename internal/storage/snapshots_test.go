@@ -109,7 +109,7 @@ func TestSnapshotViewAndSourceReadOnlyRequestedRecord(t *testing.T) {
 	}
 	defer s.Close()
 	snap := domain.Snapshot{ID: domain.ID(), DeviceID: domain.ID(), Raw: strings.Repeat("running\n", 8192), Main: domain.ConfigFile{Raw: "saved"}}
-	if err = s.Put("snapshot", snap.ID, snap); err != nil {
+	if err = putSnapshotFixture(s, snap); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = s.db.Exec("UPDATE records SET body=x'000102' WHERE kind='source' AND id=?", sourceID(snap.ID, "running")); err != nil {
@@ -139,7 +139,7 @@ func TestSnapshotSourcesRestoreTogetherOrRollback(t *testing.T) {
 	}
 	defer s.Close()
 	snap := domain.Snapshot{ID: domain.ID(), DeviceID: domain.ID(), Raw: "running 中文", StartupRaw: "startup", Main: domain.ConfigFile{Path: "main.cfg", Raw: "main"}, Backup: domain.ConfigFile{Path: "backup.cfg", Raw: "backup"}}
-	if err = s.Put("snapshot", snap.ID, snap); err != nil {
+	if err = putSnapshotFixture(s, snap); err != nil {
 		t.Fatal(err)
 	}
 	for _, missing := range []bool{false, true} {

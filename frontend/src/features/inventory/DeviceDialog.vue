@@ -4,6 +4,7 @@ import { api, errorText } from "../../shared/api";
 import { blankEndpoint, type Device, type Endpoint } from "../../shared/types";
 import Icon from "../../shared/Icon.vue";
 import SSHCompatibility from "./SSHCompatibility.vue";
+import ModalFrame from "../../shared/ModalFrame.vue";
 import { validateText } from "../../shared/validation";
 const props = defineProps<{
   device?: Device;
@@ -75,16 +76,12 @@ async function ports(index: number) {
 }
 </script>
 <template>
-  <div
-    class="modal-backdrop"
-    @click.self="!busy && !detecting && emit('close')"
+  <ModalFrame
+    :locked="busy || detecting"
+    labelledby="device-dialog-title"
+    @close="emit('close')"
   >
-    <section
-      class="dialog"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="device-dialog-title"
-    >
+    <section class="dialog">
       <header>
         <div>
           <span class="eyebrow">DEVICE INVENTORY</span>
@@ -262,5 +259,5 @@ async function ports(index: number) {
         </fieldset>
       </form>
     </section>
-  </div>
+  </ModalFrame>
 </template>

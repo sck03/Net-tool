@@ -1,0 +1,71 @@
+param([switch]$Apply)
+$ErrorActionPreference = 'Stop'
+$projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$prefix = $projectRoot + [IO.Path]::DirectorySeparatorChar
+$workRoot = Join-Path $projectRoot 'work'
+$buildRoot = Join-Path $projectRoot 'build'
+$versionMatch = [regex]::Match([IO.File]::ReadAllText((Join-Path $projectRoot 'internal/domain/model.go')), 'const Version = "([^"]+)"')
+if (-not $versionMatch.Success) { throw 'Cannot identify the current version.' }
+$version = $versionMatch.Groups[1].Value
+
+# A fixed allowlist of disposable development artifacts. Unknown directories,
+# local-only, current dependencies, application data and .git are never candidates.
+$candidates = [Collections.Generic.List[string]]::new()
+if (Test-Path -LiteralPath $workRoot) {
+    foreach ($item in Get-ChildItem -LiteralPath $workRoot -Force) {
+        if ($item.Name -match '^(audit-[A-Za-z0-9._-]+|ci-review(?:-[0-9]+)?|review[0-9.]+(?:-[A-Za-z0-9._-]+)?|research|portable-smoke)$') {
+            $candidates.Add($item.FullName)
+        }
+    }
+    $oldToolchain = Join-Path $workRoot 'toolchain'
+    if (Test-Path -LiteralPath $oldToolchain) {
+        Push-Location $projectRoot
+        try { $goBinary = python -c "import sys; from pathlib import Path; sys.path.insert(0,'scripts'); from toolchain import find_go; print(find_go(Path.cwd()))" } finally { Pop-Location }
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $goBinary -PathType Leaf)) { throw 'A working replacement Go toolchain is required.' }
+        if ([IO.Path]::GetFullPath($goBinary).StartsWith($oldToolchain + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'The work/toolchain copy is still in use.' }
+        $candidates.Add($oldToolchain)
+    }
+}
+$releaseRoot = Join-Path $buildRoot 'release'
+if (Test-Path -LiteralPath $releaseRoot) {
+    foreach ($item in Get-ChildItem -LiteralPath $releaseRoot -File) {
+        if ($item.Name -match '^NetWorkbench-(0\.2\.0-review\.[0-9]+)-windows-amd64(?:-portable)?\.zip$' -and $Matches[1] -ne $version) {
+            $candidates.Add($item.FullName)
+        }
+    }
+}
+if (Test-Path -LiteralPath $buildRoot) {
+    foreach ($item in Get-ChildItem -LiteralPath $buildRoot -Directory) {
+        if ($item.Name -match '^review[0-9]+$') { $candidates.Add($item.FullName) }
+    }
+}
+foreach ($relative in @('frontend/test-results', 'frontend/playwright-report', 'frontend/wailsjs', 'scripts/__pycache__')) {
+    $path = Join-Path $projectRoot $relative
+    if (Test-Path -LiteralPath $path) { $candidates.Add($path) }
+}
+# Empty historical staging directories are safe; nonempty unknown data is kept.
+foreach ($relative in @('pending-delete','runtime-data')) {
+    $path = Join-Path $projectRoot $relative
+    if ((Test-Path -LiteralPath $path -PathType Container) -and @(Get-ChildItem -LiteralPath $path -Force).Count -eq 0) { $candidates.Add($path) }
+}
+if ($Apply) {
+    $running = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) })
+    if ($running.Count) { throw 'Close workspace applications and tests before cleanup.' }
+    foreach ($name in @('NetWorkbench.exe','NetWorkbench-review.exe')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $buildRoot "bin/$name") -PathType Leaf)) { throw 'Build and keep the current applications before deleting old artifacts.' }
+    }
+}
+$deleted = 0L
+foreach ($candidate in $candidates) {
+    $resolved = [IO.Path]::GetFullPath((Resolve-Path -LiteralPath $candidate).Path)
+    if (-not $resolved.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { throw "Target escapes workspace: $resolved" }
+    $item = Get-Item -LiteralPath $resolved -Force
+    if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Refusing linked target: $resolved" }
+    $entries = if ($item.PSIsContainer) { @(Get-ChildItem -LiteralPath $resolved -Recurse -Force) } else { @($item) }
+    if (@($entries | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }).Count) { throw "Refusing linked descendant: $resolved" }
+    $bytes = ($entries | Where-Object { -not $_.PSIsContainer } | Measure-Object Length -Sum).Sum
+    [PSCustomObject]@{Path=$resolved; MiB=[math]::Round($bytes/1MB,2); Action=$(if ($Apply) {'Delete'} else {'Preview'})}
+    if ($Apply) { Remove-Item -LiteralPath $resolved -Recurse -Force }
+    $deleted += $bytes
+}
+Write-Host ("{0}: {1:N2} MiB" -f $(if ($Apply) {'Deleted'} else {'Eligible'}), ($deleted/1MB))

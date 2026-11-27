@@ -3,11 +3,13 @@ import { computed, ref } from "vue";
 import ResourcePager from "../../shared/ResourcePager.vue";
 import type { Plan } from "../../shared/types";
 import Icon from "../../shared/Icon.vue";
+import ModalFrame from "../../shared/ModalFrame.vue";
 const props = defineProps<{
   plan: Plan;
   busy: boolean;
   saveRequested?: boolean;
   readOnly?: boolean;
+  canPersist?: boolean;
 }>();
 const emit = defineEmits<{
   close: [];
@@ -26,13 +28,13 @@ const visibleSteps = computed(() =>
 );
 </script>
 <template>
-  <div class="drawer-backdrop" @click.self="!busy && emit('close')">
-    <section
-      class="drawer"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="plan-title"
-    >
+  <ModalFrame
+    drawer
+    :locked="busy"
+    labelledby="plan-title"
+    @close="emit('close')"
+  >
+    <section class="drawer">
       <header>
         <div>
           <span class="eyebrow">REVIEW CHANGE</span>
@@ -131,7 +133,7 @@ const visibleSteps = computed(() =>
         <label v-if="plan.kind !== 'reset'" class="checkbox"
           ><input
             v-model="save"
-            :disabled="busy || saveRequested"
+            :disabled="busy || saveRequested || !canPersist"
             type="checkbox"
           />配置验证通过后保存整个运行配置</label
         ><label class="checkbox"
@@ -145,7 +147,12 @@ const visibleSteps = computed(() =>
           <button @click="emit('close')" :disabled="busy">返回修改</button
           ><button
             :class="plan.kind === 'reset' ? 'danger' : 'primary'"
-            :disabled="!reviewed || !plan.executable || busy"
+            :disabled="
+              !reviewed ||
+              !plan.executable ||
+              busy ||
+              (plan.kind !== 'reset' && (save || saveRequested) && !canPersist)
+            "
             @click="emit('execute', plan.kind === 'reset' ? false : save)"
           >
             {{
@@ -159,5 +166,5 @@ const visibleSteps = computed(() =>
         </div>
       </footer>
     </section>
-  </div>
+  </ModalFrame>
 </template>

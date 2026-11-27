@@ -72,6 +72,86 @@ async function sshFixture(page: Page) {
   return device;
 }
 
+test("connection modal traps keyboard focus and preserves saved settings after failure", async ({
+  page,
+}) => {
+  const device = await sshFixture(page);
+  const target = page.getByRole("button", { name: /^SSH Regression UI/ });
+  await page.route("**/api/SaveConnection", async (route) => {
+    const args = route.request().postDataJSON();
+    Object.assign(device.endpoints[0]!, {
+      fingerprint: args[2],
+      legacySSH: args[3],
+    });
+    await route.fulfill({ json: { result: device } });
+  });
+  await page.route("**/api/Connect", async (route) => {
+    expect(route.request().postDataJSON()[0]).toBe(device.id);
+    await route.fulfill({ json: { error: "connection fixture failed" } });
+  });
+  await page.getByRole("button", { name: "连接设备", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await target.evaluate((node) => (node as HTMLButtonElement).focus());
+  expect(await target.evaluate((node) => node === document.activeElement)).toBe(
+    false,
+  );
+  for (let i = 0; i < 18; i++) {
+    await page.keyboard.press("Tab");
+    expect(
+      await dialog.evaluate((node) => node.contains(document.activeElement)),
+    ).toBe(true);
+  }
+  await dialog.getByLabel("旧设备 SSH 兼容（仅此端点）").check();
+  await dialog.getByRole("button", { name: "连接并读取", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toContainText(
+    "connection fixture failed",
+  );
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button", { name: "连接设备", exact: true }).click();
+  await expect(dialog.getByLabel("旧设备 SSH 兼容（仅此端点）")).toBeChecked();
+  await expect(dialog).toContainText("SSH Regression");
+});
+
+test("backup import refreshes storage statistics and rejects an older response", async ({
+  page,
+}) => {
+  await page.goto("/");
+  let reads = 0;
+  const first = barrier();
+  const release = barrier();
+  await page.route("**/api/StorageStats", async (route) => {
+    const call = ++reads;
+    if (call === 1) {
+      first.release();
+      await release.promise;
+    }
+    await route.fulfill({
+      json: {
+        result: {
+          databaseBytes: (call === 1 ? 1 : 3) * 1048576,
+          recordBytes: 0,
+          records: { snapshot: call === 1 ? 0 : 17 },
+        },
+      },
+    });
+  });
+  await page.route("**/api/ImportBackup", (route) =>
+    route.fulfill({ json: { result: "恢复成功" } }),
+  );
+  await page.getByRole("button", { name: "数据与帮助", exact: true }).click();
+  await first.promise;
+  await page
+    .getByLabel("恢复包口令", { exact: true })
+    .fill("fixture-passphrase-2026");
+  await page.getByRole("button", { name: "从恢复包导入", exact: true }).click();
+  await expect(page.locator(".settings-layout")).toContainText("3.00 MiB");
+  release.release();
+  await page.waitForLoadState("networkidle");
+  await expect(page.locator(".settings-layout")).toContainText("17 / 0 / 0");
+  await expect(page.locator(".settings-layout")).not.toContainText("1.00 MiB");
+});
+
 test("saved credentials stay intact and authentication payload contains only the selected method", async ({
   page,
 }) => {

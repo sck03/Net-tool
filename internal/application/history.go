@@ -7,7 +7,7 @@ import (
 	"networkworkbench/internal/ports"
 )
 
-func historyPage[T any](repo ports.Repository, kind, device, cursor string) (domain.Page[T], error) {
+func historyPage[T any](repo ports.HistoryRepository, kind, device, cursor string) (domain.Page[T], error) {
 	page := domain.Page[T]{Items: []T{}}
 	raw, err := repo.History(kind, device, cursor, 30)
 	if err != nil {

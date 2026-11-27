@@ -1,6 +1,6 @@
 # 开发、构建与扩展
 
-版本：0.2.0-review.26。工具链 Go 1.27.3 / Node 24.18.0 / npm 11.16.0 / Python 3.13.3。运行发行 EXE 不需要开发工具。架构和前端维护要求见 [项目维护规范](35-project-maintenance.md)。
+版本：0.2.0-review.27。工具链 Go 1.27.3 / Node 24.18.0 / npm 11.16.0 / Python 3.13.3。运行发行 EXE 不需要开发工具。架构和前端维护要求见 [项目维护规范](35-project-maintenance.md)。
 
 ## 构建和检查
 
@@ -85,7 +85,7 @@ Repository.Records 是有界驻留的读取迭代器；消费循环中不要再�
 
 ## 数据与恢复
 
-当前 `user_version=7`，只接受当前格式或新空目录。History 按类型/设备/序号分页；id 为空表示全部设备（含已删除档案），cursor 首页为空，返回 items/next。JobSummary 不含事件字段，JobEvents(id, after) 返回最多 50 条事件及 next/total，after 为已读取序号。Connect/Collect/Snapshot 返回 SnapshotView，不含原文字段；SnapshotSource 单独解密指定来源。Sessions 只返回活动连接或手工租约，缺席表示未连接。NWBK5 验证事件顺序和完整快照来源；恢复仅进入空库，完成结果保留、中断结果未知。见 [当前契约](38-atomic-evidence-read-models.md)。
+当前 `user_version=8`，只接受当前格式或新空目录。History 按类型/设备/序号分页；id 为空表示全部设备（含已删除档案），cursor 首页为空，返回 items/next。JobSummary 不含事件字段，JobEvents(id, after) 返回最多 50 条事件及 next/total，after 为已读取序号。Connect/Collect/Snapshot 返回 SnapshotView，不含原文字段；SnapshotSource 解密指定来源或其同快照引用。Sessions 只返回活动连接或手工租约，缺席表示未连接。NWBK6 验证事件顺序、完整快照来源及身份唯一性；恢复仅进入空库，完成结果保留、中断结果未知。见 [当前契约](39-boundaries-resource-optimization.md)。
 
 备份基准：`go test ./internal/storage -run '^$' -bench BenchmarkBackupExport -benchmem -benchtime=3x -count=3`。100 条各 64 KiB，包含加密存储读取和 Argon2id，不含建库。固定查询仅使用 RunQuery / api.runQuery，旧 Terminal 接口已移除；手工 Open/Read/WriteTerminal 契约独立。
 
@@ -105,12 +105,12 @@ package_release.py 从 domain.Version 读取版本，生成含源码的审阅 ZI
 
 review.17 采集基准：`go test ./internal/adapters/comware -run '^$' -bench '^BenchmarkCollectTrunkConfiguration$' -benchmem -benchtime=20x -count=3`，48 个允许全 VLAN 的端口，包含运行状态解析、主备共用启动文件及指纹计算，排除真实传输/存储。SSH 三阶段超时测试每轮约 15 秒（子用例并行）；测试服务端的 25 秒关闭仅为失败兜底。
 
-review.18 脱敏基准：`go test ./internal/bridge -run '^$' -bench BenchmarkRedactSharedConfiguration -benchmem -count=3`；约 232 KB running/main/backup 相同配置。等价策略模糊测试：`go test ./internal/session/cli -run '^$' -fuzz FuzzRedactMatchesLinePolicy -fuzztime=10s`。基线失效覆盖应用故障回归及 `frontend/tests/baseline.spec.ts` 刷新后恢复流程。
+review.18 脱敏基准：`go test ./internal/bridge -run '^$' -bench BenchmarkRedactSharedConfiguration -benchmem -count=3`；约 232 KB running/main/backup 相同配置。当前模糊测试检查结构和幂等性：`go test ./internal/session/cli -run '^$' -fuzz FuzzRedactPreservesStructure -fuzztime=10s`，另用独立厂商凭据样本验证秘密移除，避免复制同一正则作为判断依据。基线失效覆盖应用故障回归及 `frontend/tests/baseline.spec.ts` 刷新后恢复流程。
 
 review.19 终端基准：`go test ./internal/session/terminal -run '^$' -bench BenchmarkBufferedOutput -benchmem -count=3`，分别覆盖 32 KiB 和 1 MiB 积压，每轮确认/补入一页。TypeScript 7.0.2 与当前 vue-tsc 缺少 lib/tsc 导出而构建失败，锁定 6.0.3；Wails 3.1 已稳定但本轮未迁移桌面 API，详见 [技术评估](31-runtime-terminal-review.md)。
 
 ## 定向验证与共享工具链
 
-`./scripts/build.ps1 -Package -Validation Targeted` 运行 application/storage/audit/cli/bridge 与架构回归和 vet，再检查文档/目录并构建。默认 Full 保留完整 Go 检查；Playwright 按变更选择文件。`-GoBinary` 可指定 Go，否则优先 PATH，再使用 go.mod 指定的共享 toolchain 缓存；构建不依赖 work/toolchain 副本，本机目录清理限制见 [验证记录](review.24-checks.md)。
+`./scripts/build.ps1 -Package -Validation Targeted` 运行 application/storage/audit/cli/bridge 与架构回归和 vet，再检查文档/目录并构建。默认 Full 保留完整 Go 检查；Playwright 按变更选择文件。`-GoBinary` 可指定 Go，否则优先 PATH，再使用 go.mod 指定的共享 toolchain 缓存；构建不依赖 work/toolchain 副本。`./scripts/clean_workspace.ps1` 默认预览已知旧产物；显式 `-Apply` 才删除，保留当前程序、依赖及现场资料。本轮自动审批限制及预览结果见 [验证记录](review.27-checks.md)。
 
 bridge/contract_test.go 对照前端方法/参数及 Plan、Job、Snapshot DTO；TypeScript 在调用点推断参数和结果。新增 API 同步修改 contract.ts、桥接和 review 允许表。

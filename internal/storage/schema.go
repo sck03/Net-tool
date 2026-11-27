@@ -7,7 +7,7 @@ import (
 	"networkworkbench/internal/domain"
 )
 
-const schemaVersion = 7
+const schemaVersion = 8
 const maxRecord = 16 << 20
 
 // Pre-production layouts are deliberately not migrated. Never delete user data.
@@ -34,13 +34,14 @@ func initializeSchema(db *sql.DB) error {
 		return err
 	}
 	defer tx.Rollback()
-	_, err = tx.Exec(`CREATE TABLE records (revision INTEGER PRIMARY KEY AUTOINCREMENT,kind TEXT NOT NULL,id TEXT NOT NULL,body BLOB NOT NULL,updated TEXT NOT NULL,device TEXT NOT NULL DEFAULT '',summary BLOB,pending INTEGER NOT NULL DEFAULT 0,UNIQUE(kind,id));
+	_, err = tx.Exec(`CREATE TABLE records (revision INTEGER PRIMARY KEY AUTOINCREMENT,kind TEXT NOT NULL,id TEXT NOT NULL,body BLOB NOT NULL,updated TEXT NOT NULL,device TEXT NOT NULL DEFAULT '',summary BLOB,pending INTEGER NOT NULL DEFAULT 0,identity BLOB,UNIQUE(kind,id));
 		CREATE TABLE claims (plan TEXT PRIMARY KEY,request TEXT UNIQUE NOT NULL,job TEXT NOT NULL);
 		CREATE INDEX records_recent ON records(kind,revision DESC);
 		CREATE INDEX records_history ON records(kind,device,revision DESC);
 		CREATE INDEX snapshot_observed ON records(device,updated) WHERE kind='snapshot';
 		CREATE INDEX unfinished_jobs ON records(id) WHERE kind='job' AND pending=1;
-		PRAGMA user_version=7;`)
+		CREATE UNIQUE INDEX device_identity ON records(identity) WHERE kind='device' AND identity IS NOT NULL;
+		PRAGMA user_version=8;`)
 	if err != nil {
 		return err
 	}

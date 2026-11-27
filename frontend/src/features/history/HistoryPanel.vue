@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { onUnmounted, ref } from "vue";
 import type { JobSummary, SnapshotSummary, Plan } from "../../shared/types";
 import { api, errorText } from "../../shared/api";
 import JobDetails from "./JobDetails.vue";
@@ -16,11 +16,15 @@ const emit = defineEmits<{
   snapshot: [string];
   cancel: [string];
   older: ["jobs" | "snapshots"];
+  latest: [];
 }>();
 const open = ref("");
 const storedPlan = ref<Plan>();
 const error = ref("");
 let planRequest = 0;
+onUnmounted(() => {
+  planRequest++;
+});
 async function showPlan(id: string) {
   const request = ++planRequest;
   error.value = "";
@@ -76,12 +80,24 @@ const date = (v: string) =>
   new Date(v).toLocaleString("zh-CN", { hour12: false });
 </script>
 <template>
+  <div class="row">
+    <p class="muted">
+      每次显示一页，每页最多 30 条；翻页不影响正在运行的作业。
+    </p>
+    <button
+      class="text-button"
+      :disabled="loading.jobs || loading.snapshots"
+      @click="emit('latest')"
+    >
+      返回最新记录
+    </button>
+  </div>
   <div class="history-grid">
     <p v-if="error" class="error-box" role="alert">{{ error }}</p>
     <section class="card">
       <div class="card-heading">
         <h3>变更作业</h3>
-        <span class="badge">已加载 {{ jobs.length }} 项</span>
+        <span class="badge">本页 {{ jobs.length }} 项</span>
       </div>
       <div v-if="!jobs.length" class="empty compact">
         <Icon name="history" :size="36" />

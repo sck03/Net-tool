@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ModalFrame from "../../shared/ModalFrame.vue";
 import {
   computed,
   nextTick,
@@ -305,17 +306,12 @@ onUnmounted(() => {
         </article>
       </template>
     </details>
-    <div
+    <ModalFrame
       v-if="paste !== undefined"
-      class="modal-backdrop"
-      @click.self="paste = undefined"
+      label="审阅终端粘贴"
+      @close="paste = undefined"
     >
-      <section
-        class="dialog narrow"
-        role="dialog"
-        aria-modal="true"
-        aria-label="审阅终端粘贴"
-      >
+      <section class="dialog narrow">
         <h3>审阅终端粘贴</h3>
         <p>换行会执行命令；发送后不会自动补回车。请核对目标设备及每一行。</p>
         <textarea
@@ -349,7 +345,7 @@ onUnmounted(() => {
           </button>
         </footer>
       </section>
-    </div>
+    </ModalFrame>
   </section>
 </template>
 <style scoped>

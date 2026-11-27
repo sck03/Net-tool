@@ -29,11 +29,11 @@ func sealBackup(plain []byte, password string) ([]byte, error) {
 		records = []json.RawMessage{plain}
 	}
 	for i, record := range records {
-		if _, err := writeBackupFrame(out, aead, header, uint32(i), record); err != nil {
+		if _, err := writeBackupFrame(&recordPacker{}, out, aead, header, uint32(i), record); err != nil {
 			return nil, err
 		}
 	}
-	_, err := writeBackupFrame(out, aead, header, uint32(len(records)), nil)
+	_, err := writeBackupFrame(&recordPacker{}, out, aead, header, uint32(len(records)), nil)
 	return out.Bytes(), err
 }
 
@@ -153,7 +153,7 @@ func TestBackupPreservesHistoryAndCompletedOutcome(t *testing.T) {
 	// IDs intentionally sort opposite to insertion order, as happens with random IDs.
 	ids := []string{"ffffffffffffffffffffffffffffffff", "00000000000000000000000000000000"}
 	for i, id := range ids {
-		if err := s.Put("snapshot", id, domain.Snapshot{ID: id, DeviceID: domain.ID(), At: domain.Now()}); err != nil {
+		if err := putSnapshotFixture(s, domain.Snapshot{ID: id, DeviceID: domain.ID(), At: domain.Now()}); err != nil {
 			t.Fatal(err)
 		}
 		stamp := []string{"2026-11-07T10:00:00.100000000Z", "2026-11-07T10:00:00.110000000Z"}[i]
@@ -227,7 +227,7 @@ func BenchmarkBackupExport(b *testing.B) {
 	}
 	for range 100 {
 		id := domain.ID()
-		if err := s.Put("snapshot", id, domain.Snapshot{ID: id, DeviceID: "benchmark-device", Raw: string(payload)}); err != nil {
+		if err := putSnapshotFixture(s, domain.Snapshot{ID: id, DeviceID: "benchmark-device", Raw: string(payload)}); err != nil {
 			b.Fatal(err)
 		}
 	}

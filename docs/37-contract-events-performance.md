@@ -2,7 +2,7 @@
 
 日期：2026-11-27（Asia/Shanghai）；版本：0.2.0-review.25。
 
-本文保留 review.25 的历史设计。当前数据格式及事件/快照接口见 [review.26 设计](38-atomic-evidence-read-models.md)，当前清理结果见 [review.26 验证记录](review.26-checks.md)。
+本文保留 review.25 的历史设计。当前数据格式及事件/快照接口见 [review.27 设计](39-boundaries-resource-optimization.md)，当前清理结果见 [review.27 验证记录](review.27-checks.md)。
 
 本轮保持模块化单体：domain 定义数据，application 协调用例，ports 定义存储能力，storage 管理数据库与归档，bridge 只负责本地交互与展示副本。真实设备自动写入、保存和清空的认证组合仍为 0。
 

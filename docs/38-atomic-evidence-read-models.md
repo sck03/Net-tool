@@ -2,6 +2,8 @@
 
 日期：2026-11-27（Asia/Shanghai）；版本：0.2.0-review.26。
 
+本文保留 review.26 的历史设计记录。当前格式、来源去重、身份索引及分页行为以 [review.27](39-boundaries-resource-optimization.md) 为准。
+
 ## 证据生命周期
 
 application 完成硬件身份、平台和保护接口检查后，通过 ports.Repository.ArchiveSnapshot 提交观察。storage 在同一事务写入四份 source、结构化 snapshot、device 和可选 job；读回校验结构身份与指纹，提交成功后才更新调用方证据列表、释放已持久事件并发布规划基线。任何写入失败均回滚；保存已确认但归档失败仍显示 storage_failed，失败快照不成为证据链接。

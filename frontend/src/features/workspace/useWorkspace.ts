@@ -144,22 +144,11 @@ export function useWorkspace(reportError: (error: unknown) => void) {
       const page = await api[kind](selected.value, cursor);
       if (!current() || serial !== historySerial || cursor !== next.value)
         return;
-      // A refresh or job update may move a record to a newer page. Keep one copy.
+      // Keep one bounded page. Active jobs are owned by the tracker separately.
       if (kind === "jobs") {
-        const ids = new Set(jobs.value.map((item) => item.id));
-        jobs.value.push(
-          ...tracker
-            .observe(page.items as JobSummary[])
-            .filter((item) => !ids.has(item.id)),
-        );
+        jobs.value = tracker.observe(page.items as JobSummary[]);
       } else {
-        const ids = new Set(snapshots.value.map((item) => item.id));
-        snapshots.value = [
-          ...snapshots.value,
-          ...(page.items as SnapshotSummary[]).filter(
-            (item) => !ids.has(item.id),
-          ),
-        ];
+        snapshots.value = page.items as SnapshotSummary[];
       }
       next.value = page.next;
     } catch (error) {
@@ -173,7 +162,10 @@ export function useWorkspace(reportError: (error: unknown) => void) {
     job = tracker.submitted(job);
     if (job.deviceId !== selected.value) return;
     ++historySerial;
-    jobs.value = [job, ...jobs.value.filter((item) => item.id !== job.id)];
+    jobs.value = [
+      job,
+      ...jobs.value.filter((item) => item.id !== job.id),
+    ].slice(0, 30);
   }
   function acceptSnapshot(value: SnapshotView) {
     if (value.deviceId !== selected.value) return;

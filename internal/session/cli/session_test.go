@@ -83,14 +83,53 @@ func TestRebootDoesNotSaveOldRunning(t *testing.T) {
 		io.WriteString(c, "\r\nReboot the device? [Y/N]")
 		answers <- command(c)
 		io.WriteString(c, "\r\n<H3C>")
+		command(c)
+		io.WriteString(c, "display version\r\nComware\r\n<H3C>")
 		time.Sleep(20 * time.Millisecond)
 	})
-	_, err := s.Execute(context.Background(), domain.Step{Command: "reboot", Replies: []domain.Reply{{Pattern: `(?i)save the current configuration.*\[Y/N\]`, Answer: "n"}, {Pattern: `(?i)reboot the device.*\[Y/N\]`, Answer: "y"}}})
+	s.host = "EDGE-BEFORE-RESET"
+	_, err := s.Execute(context.Background(), domain.Step{Command: "reboot", RestartPrompt: "H3C", Replies: []domain.Reply{{Pattern: `(?i)save the current configuration.*\[Y/N\]`, Answer: "n"}, {Pattern: `(?i)reboot the device.*\[Y/N\]`, Answer: "y"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if <-answers != "n" || <-answers != "y" {
 		t.Fatal("incorrect confirmation answers")
+	}
+	if _, err := s.Execute(context.Background(), domain.Step{Command: "display version"}); err != nil || s.host != "H3C" {
+		t.Fatalf("restart did not bind new host: %v", err)
+	}
+}
+
+func TestRestartPromptRequiresExplicitConfirmationAndExactHost(t *testing.T) {
+	for _, tc := range []struct {
+		name, output     string
+		restart, confirm bool
+	}{
+		{"ordinary command", "<H3C>", false, false},
+		{"missing confirmation", "<H3C>", true, false},
+		{"wrong hostname", "<Unexpected>", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := wire(t, func(c net.Conn) {
+				command(c)
+				if tc.confirm {
+					io.WriteString(c, "Reboot? [Y/N]")
+					command(c)
+				}
+				io.WriteString(c, "\r\n"+tc.output)
+				io.Copy(io.Discard, c)
+			})
+			s.host = "EDGE"
+			step := domain.Step{Command: "display version"}
+			if tc.restart {
+				step = domain.Step{Command: "reboot", RestartPrompt: "H3C", Replies: []domain.Reply{{Pattern: `Reboot\? \[Y/N\]`, Answer: "y"}}}
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
+			defer cancel()
+			if _, err := s.Execute(ctx, step); err == nil {
+				t.Fatal("unconfirmed/unexpected prompt accepted")
+			}
+		})
 	}
 }
 func TestTimeoutCancelsBlockedIO(t *testing.T) {

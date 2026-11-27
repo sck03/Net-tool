@@ -3,6 +3,7 @@ import { ref, watch } from "vue";
 import type { SnapshotView, Capability, Intent } from "../../shared/types";
 import Icon from "../../shared/Icon.vue";
 import CapabilityPanel from "./CapabilityPanel.vue";
+import { implemented } from "../../shared/capabilities";
 const props = defineProps<{
   snapshot: SnapshotView;
   platformName: string;
@@ -99,7 +100,10 @@ const date = (value: string) =>
         </div>
         <Icon name="edit" />
       </div>
-      <form @submit.prevent="emit('plan', { sysname })">
+      <form
+        v-if="implemented(capabilities, 'system.name')"
+        @submit.prevent="emit('plan', { sysname })"
+      >
         <label
           >系统名称<input
             v-model="sysname"
@@ -117,7 +121,11 @@ const date = (value: string) =>
         ><button @click="emit('tab', 'bootstrap')">
           <Icon name="reset" /><span>清空与重新开局</span
           ><Icon name="chevron" :size="15" /></button
-        ><button :disabled="editingDisabled" @click="emit('save')">
+        ><button
+          v-if="implemented(capabilities, 'config.persist')"
+          :disabled="editingDisabled"
+          @click="emit('save')"
+        >
           <Icon name="file" /><span>审阅并保存当前配置</span
           ><Icon name="chevron" :size="15" />
         </button>

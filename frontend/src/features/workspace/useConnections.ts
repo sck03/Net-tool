@@ -1,4 +1,4 @@
-import { computed, ref, type Ref } from "vue";
+import { computed, ref, shallowRef, watch, type Ref } from "vue";
 import { api } from "../../shared/api";
 import type { Device, SnapshotView, TerminalInfo } from "../../shared/types";
 import type { useWorkspace } from "./useWorkspace";
@@ -27,6 +27,10 @@ type UI = {
 // shell only chooses navigation and hosts the shared connection dialog.
 export function useConnections(workspace: Workspace, ui: UI) {
   const showConnect = ref(false);
+  const connectionDevice = shallowRef<Device>();
+  watch(workspace.selected, () => {
+    showConnect.value = false;
+  });
   const manualConnect = ref(false);
   const manualActive = computed(() => !!workspace.session.value?.manualId);
   const manualSessions = computed(() =>
@@ -53,6 +57,8 @@ export function useConnections(workspace: Workspace, ui: UI) {
   );
 
   function startConnection(manual = false) {
+    if (!workspace.device.value) return;
+    connectionDevice.value = workspace.device.value;
     manualConnect.value = manual;
     showConnect.value = true;
   }
@@ -110,6 +116,7 @@ export function useConnections(workspace: Workspace, ui: UI) {
   }
   return {
     showConnect,
+    connectionDevice,
     manualConnect,
     manualActive,
     manualSessions,

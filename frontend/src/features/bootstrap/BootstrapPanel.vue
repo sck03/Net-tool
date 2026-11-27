@@ -7,10 +7,13 @@ import {
   type Intent,
 } from "../../shared/types";
 import Icon from "../../shared/Icon.vue";
+import type { Capability } from "../../shared/types";
+import { implemented } from "../../shared/capabilities";
 const props = defineProps<{
   snapshot: SnapshotView;
   busy: boolean;
   simulation: boolean;
+  capabilities: Capability[];
 }>();
 const emit = defineEmits<{ plan: [Intent]; reset: [] }>();
 const hostname = ref("");
@@ -99,7 +102,12 @@ async function prepare() {
         <Icon name="network" />
       </div>
       <form @submit.prevent="prepare">
-        <fieldset :disabled="busy || preparing" class="form-fields">
+        <fieldset
+          :disabled="
+            busy || preparing || !implemented(capabilities, 'bootstrap.ssh')
+          "
+          class="form-fields"
+        >
           <div class="form-grid">
             <label
               >设备系统名<input
@@ -173,7 +181,12 @@ async function prepare() {
       </p>
       <button
         class="danger-outline full-width"
-        :disabled="busy || preparing"
+        :disabled="
+          busy ||
+          preparing ||
+          !implemented(capabilities, 'reset.startup') ||
+          !implemented(capabilities, 'system.reboot')
+        "
         @click="emit('reset')"
       >
         生成清空与重启计划

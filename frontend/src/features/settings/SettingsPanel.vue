@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { onMounted, onUnmounted, ref } from "vue";
 import type { StorageStats } from "../../shared/types";
 import { api, errorText } from "../../shared/api";
 import Icon from "../../shared/Icon.vue";
@@ -13,19 +13,30 @@ const busy = ref(false);
 const message = ref("");
 const stats = ref<StorageStats>();
 const mib = (bytes: number) => (bytes / 1048576).toFixed(2) + " MiB";
-onMounted(async () => {
-  try {
-    stats.value = await api.storageStats();
-  } catch (e) {
-    message.value = errorText(e);
-  }
+let statsRequest = 0;
+let disposed = false;
+onUnmounted(() => {
+  disposed = true;
+  statsRequest++;
 });
+async function refreshStats() {
+  const request = ++statsRequest;
+  try {
+    const value = await api.storageStats();
+    if (!disposed && request === statsRequest) stats.value = value;
+  } catch (e) {
+    if (!disposed && request === statsRequest)
+      message.value += ` 统计刷新失败：${errorText(e)}`;
+  }
+}
+onMounted(refreshStats);
 async function maintain() {
   if (busy.value) return;
   busy.value = true;
   message.value = "";
   try {
     const result = await api.maintainStorage();
+    ++statsRequest;
     stats.value = result.after;
     const count = Object.values(result.deleted).reduce((a, b) => a + b, 0);
     message.value = `已清理 ${count} 条过期或无引用记录，数据库页占用 ${mib(result.before.databaseBytes)} → ${mib(result.after.databaseBytes)}。`;
@@ -46,6 +57,7 @@ async function archive(importing = false) {
       : await api.exportBackup(password.value);
     password.value = "";
     emit("changed");
+    if (importing) await refreshStats();
   } catch (e) {
     message.value = errorText(e);
   } finally {
@@ -83,7 +95,7 @@ async function archive(importing = false) {
           placeholder="至少 12 字节，请自行妥善保存"
       /></label>
       <p class="muted">
-        恢复包包含设备凭据、配置和历史，采用 NWBK5
+        恢复包包含设备凭据、配置和历史，采用 NWBK6
         流式压缩加密，仅支持当前格式。恢复必须使用空数据目录，历史作业不会自动继续。
       </p>
       <div class="row">

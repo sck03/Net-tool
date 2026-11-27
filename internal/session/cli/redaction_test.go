@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"regexp"
 	"strings"
 	"testing"
 )
@@ -22,11 +21,24 @@ func TestRedactionPreservesLinesAndRemovesSecrets(t *testing.T) {
 	}
 }
 
-func FuzzRedactMatchesLinePolicy(f *testing.F) {
+func TestRedactionRemovesIndependentVendorCredentialFixtures(t *testing.T) {
+	for _, line := range []string{
+		" key authentication simple RADIUS-opaque-2026",
+		"radius-server key 0 RADIUS-opaque-2026",
+		"snmp-agent usm-user v3 operator group authentication-mode sha AUTH-opaque-2026 privacy-mode aes128 PRIV-opaque-2026",
+		"snmp-server host 192.0.2.1 version 2c COMMUNITY-opaque-2026",
+		"local-user operator password irreversible-cipher HASH-opaque-2026",
+	} {
+		if got := Redact("sysname CORE\n" + line + "\nreturn"); got != "sysname CORE\n[敏感配置已隐藏]\nreturn" {
+			t.Fatalf("credential fixture leaked: %q", got)
+		}
+	}
+}
+
+func FuzzRedactPreservesStructure(f *testing.F) {
 	for _, seed := range []string{"", "sysname CORE\nreturn\n", "password cipher SECRET\r\n", "中文\xff\nsecret A\nsecret B", "\x1b]title\aoutput"} {
 		f.Add(seed)
 	}
-	policy := regexp.MustCompile(`(?im)^.*(?:password|cipher|secret|community|private-key|public-key-code|authentication-key|pre-shared-key).*$`)
 	f.Fuzz(func(t *testing.T, input string) {
 		if len(input) > MaxOutput {
 			t.Skip()
@@ -37,9 +49,18 @@ func FuzzRedactMatchesLinePolicy(f *testing.F) {
 		if got := Normalize(input); got != normalized {
 			t.Fatalf("normalization differs: %q != %q", got, normalized)
 		}
-		want := policy.ReplaceAllString(normalized, "[敏感配置已隐藏]")
-		if got := Redact(input); got != want {
-			t.Fatalf("redaction differs: %q != %q", got, want)
+		got := Redact(input)
+		if Redact(got) != got {
+			t.Fatal("redaction is not idempotent")
+		}
+		before, after := strings.Split(normalized, "\n"), strings.Split(got, "\n")
+		if len(before) != len(after) {
+			t.Fatal("line structure changed")
+		}
+		for i, line := range after {
+			if line != before[i] && line != "[敏感配置已隐藏]" {
+				t.Fatal("partial secret or unrelated rewrite")
+			}
 		}
 	})
 }

@@ -22,7 +22,7 @@ func BenchmarkReadModels(b *testing.B) {
 	}
 	raw := strings.Repeat("interface GigabitEthernet1/0/1\n description Office East\n#\n", 20000)
 	snap := domain.Snapshot{ID: domain.ID(), DeviceID: j.DeviceID, Raw: raw, Main: domain.ConfigFile{Raw: raw}, Backup: domain.ConfigFile{Raw: raw}}
-	if err = s.Put("snapshot", snap.ID, snap); err != nil {
+	if err = putSnapshotFixture(s, snap); err != nil {
 		b.Fatal(err)
 	}
 	for name, run := range map[string]func() error{

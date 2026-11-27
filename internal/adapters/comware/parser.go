@@ -2,6 +2,7 @@
 package comware
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"net/netip"
@@ -42,6 +43,13 @@ func ParseIdentity(version, hardware, mode string) domain.Identity {
 	return id
 }
 func ParseVLANs(s string) ([]int, error) {
+	expanded := 0
+	return parseVLANs(s, &expanded)
+}
+
+var errVLANBudget = errors.New("累计 VLAN 展开超过 262144 项解析上限")
+
+func parseVLANs(s string, expanded *int) ([]int, error) {
 	f := strings.Fields(s)
 	if len(f) == 0 {
 		return nil, fmt.Errorf("VLAN 列表不能为空")
@@ -57,6 +65,10 @@ func ParseVLANs(s string) ([]int, error) {
 		}
 	}
 	if len(f) == 1 && f[0] == "all" {
+		*expanded += 4094
+		if *expanded > 262144 {
+			return nil, errVLANBudget
+		}
 		for n := 1; n <= 4094; n++ {
 			add(n)
 		}
@@ -76,6 +88,10 @@ func ParseVLANs(s string) ([]int, error) {
 					return nil, fmt.Errorf("VLAN 范围无效")
 				}
 				i += 2
+			}
+			*expanded += end - start + 1
+			if *expanded > 262144 {
+				return nil, errVLANBudget
 			}
 			for n := start; n <= end; n++ {
 				add(n)
@@ -107,13 +123,21 @@ func hasConfigTerminator(raw string) bool {
 
 func ParseConfig(raw string) (domain.State, error) {
 	state := domain.State{Sysname: "H3C", Interfaces: map[string]domain.Interface{}, VLANs: map[int]string{1: ""}, Routes: []domain.Route{}, SSHUsers: []string{}, Unknown: []string{}}
+	if len(raw) > 4<<20 {
+		return state, fmt.Errorf("配置超过 4 MiB 解析上限")
+	}
 	if !hasConfigTerminator(raw) {
 		return state, fmt.Errorf("配置缺少结束标记，不能证明采集完整")
 	}
 	scope := ""
 	vid := 0
 	name := ""
+	lines, expandedVLANs, mergedVLANs := 0, 0, 0
 	for line := range strings.SplitSeq(raw, "\n") {
+		lines++
+		if lines > 32768 {
+			return state, fmt.Errorf("配置超过 32768 行解析上限")
+		}
 		v := strings.TrimSpace(line)
 		if v == "" || v == "#" {
 			scope = ""
@@ -134,6 +158,10 @@ func ParseConfig(raw string) (domain.State, error) {
 				continue
 			}
 			state.Interfaces[name] = DefaultInterface(name)
+			if len(state.Interfaces) > 512 {
+				delete(state.Interfaces, name)
+				return state, fmt.Errorf("接口数量超过 512 个解析上限")
+			}
 			scope = "interface"
 			continue
 		case strings.HasPrefix(v, "vlan "):
@@ -150,6 +178,9 @@ func ParseConfig(raw string) (domain.State, error) {
 		case strings.HasPrefix(v, "local-user "):
 			f := strings.Fields(v)
 			if len(f) >= 2 {
+				if len(state.SSHUsers) >= 4096 {
+					return state, fmt.Errorf("用户数量超过 4096 个解析上限")
+				}
 				state.SSHUsers = append(state.SSHUsers, f[1])
 			}
 			scope = "user"
@@ -164,6 +195,9 @@ func ParseConfig(raw string) (domain.State, error) {
 				p, e := prefix(f[2], f[3])
 				n, e2 := netip.ParseAddr(f[4])
 				if e == nil && e2 == nil && n.Is4() {
+					if len(state.Routes) >= 4096 {
+						return state, fmt.Errorf("静态路由超过 4096 条解析上限")
+					}
 					state.Routes = append(state.Routes, domain.Route{Prefix: netip.MustParsePrefix(p).Masked().String(), NextHop: n.String()})
 					scope = ""
 					continue
@@ -208,17 +242,31 @@ func ParseConfig(raw string) (domain.State, error) {
 			case v == "undo port access vlan":
 				p.AccessVLAN = 1
 			case strings.HasPrefix(v, "port trunk permit vlan "):
-				vs, e := ParseVLANs(strings.TrimPrefix(v, "port trunk permit vlan "))
+				vs, e := parseVLANs(strings.TrimPrefix(v, "port trunk permit vlan "), &expandedVLANs)
+				if errors.Is(e, errVLANBudget) {
+					return state, e
+				}
 				if e != nil {
 					p.Unknown = append(p.Unknown, v)
 				} else {
+					mergedVLANs += len(p.Allowed) + len(vs)
+					if mergedVLANs > 1<<20 {
+						return state, fmt.Errorf("累计 VLAN 集合处理超过 1048576 项解析上限")
+					}
 					p.Allowed = union(p.Allowed, vs)
 				}
 			case strings.HasPrefix(v, "undo port trunk permit vlan "):
-				vs, e := ParseVLANs(strings.TrimPrefix(v, "undo port trunk permit vlan "))
+				vs, e := parseVLANs(strings.TrimPrefix(v, "undo port trunk permit vlan "), &expandedVLANs)
+				if errors.Is(e, errVLANBudget) {
+					return state, e
+				}
 				if e != nil {
 					p.Unknown = append(p.Unknown, v)
 				} else {
+					mergedVLANs += len(p.Allowed) + len(vs)
+					if mergedVLANs > 1<<20 {
+						return state, fmt.Errorf("累计 VLAN 集合处理超过 1048576 项解析上限")
+					}
 					p.Allowed = subtract(p.Allowed, vs)
 				}
 			case strings.HasPrefix(v, "ip address "):

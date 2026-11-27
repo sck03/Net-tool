@@ -20,7 +20,7 @@ func BenchmarkSnapshotHistory(b *testing.B) {
 	b.Cleanup(func() { s.Close(); db.Close() })
 	for i := range 120 {
 		snap := domain.Snapshot{ID: fmt.Sprintf("%032d", i), DeviceID: "device", At: domain.Now(), Raw: strings.Repeat("x", 128<<10), Complete: true}
-		if err := db.Put("snapshot", snap.ID, snap); err != nil {
+		if err := db.ArchiveSnapshot(snap, domain.Device{ID: snap.DeviceID}, nil); err != nil {
 			b.Fatal(err)
 		}
 	}

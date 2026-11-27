@@ -13,25 +13,38 @@ import (
 var compressedRecord = []byte{'N', 'W', 'Z', 1}
 
 func packRecord(plain []byte) ([]byte, error) {
+	var packer recordPacker
+	return packer.pack(plain)
+}
+
+// Reused within one export only; no process-wide cache retains configuration
+// buffers. Returned bytes are valid until the next pack call.
+type recordPacker struct {
+	out    bytes.Buffer
+	writer *gzip.Writer
+}
+
+func (p *recordPacker) pack(plain []byte) ([]byte, error) {
 	if len(plain) < 1024 {
 		return plain, nil
 	}
-	var out bytes.Buffer
-	out.Write(compressedRecord)
-	w, err := gzip.NewWriterLevel(&out, gzip.BestSpeed)
-	if err != nil {
+	p.out.Reset()
+	p.out.Write(compressedRecord)
+	if p.writer == nil {
+		p.writer, _ = gzip.NewWriterLevel(&p.out, gzip.BestSpeed)
+	} else {
+		p.writer.Reset(&p.out)
+	}
+	if _, err := p.writer.Write(plain); err != nil {
 		return nil, err
 	}
-	if _, err = w.Write(plain); err != nil {
+	if err := p.writer.Close(); err != nil {
 		return nil, err
 	}
-	if err = w.Close(); err != nil {
-		return nil, err
-	}
-	if out.Len() >= len(plain) {
+	if p.out.Len() >= len(plain) {
 		return plain, nil
 	}
-	return out.Bytes(), nil
+	return p.out.Bytes(), nil
 }
 
 func unpackRecord(body []byte, limit int64) ([]byte, error) {

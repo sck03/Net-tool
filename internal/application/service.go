@@ -27,7 +27,6 @@ type Service struct {
 	drivers    map[string]ports.Driver
 	detector   ports.PlatformDetector
 	mu         sync.Mutex
-	identityMu sync.Mutex
 	volatile   map[string]domain.Job
 	live       map[string]*live
 	manual     map[string]*manualLive
