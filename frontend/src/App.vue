@@ -74,7 +74,7 @@ const {
   run: runQuery,
 } = useDeviceQueries(
   selected,
-  { started: invalidate, settled: refresh },
+  { started: invalidate, settled: workspace.refreshSessions },
   computed(() => device.value?.identity?.os || ""),
 );
 const platforms = ref<Awaited<ReturnType<typeof api.platforms>>>([]);
@@ -346,7 +346,10 @@ onMounted(async () => {
           </button>
         </div>
         <ConfigAudit v-if="page === 'audit'" />
-        <HistoryBrowser v-else-if="page === 'archive'" />
+        <HistoryBrowser
+          v-else-if="page === 'archive'"
+          :tracker="workspace.tracker"
+        />
         <template v-else-if="page === 'settings'"
           ><div class="page-heading">
             <div>

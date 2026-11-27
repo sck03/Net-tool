@@ -1,12 +1,12 @@
 # 项目完成进度
 
-更新：2026-11-28（Asia/Shanghai）；版本：**0.2.0-review.28**。本轮入口：[边界修复与资源优化](40-lifecycle-index-maintenance.md)、[系统架构](03-architecture.md)、[手工命令参考](manual-command-reference.md)。
+更新：2026-11-28（Asia/Shanghai）；版本：**0.2.0-review.29**。本轮入口：[规划、校验与历史修复](41-planning-validation-history.md)、[系统架构](03-architecture.md)、[手工命令参考](manual-command-reference.md)。
 
 **已交付可运行的审阅版程序、源码、测试和构建流程。生产首版验收尚未完成。** 不把模拟成功记为设备认证，不把 Windows 编译成功记为原生界面或干净安装验收。
 
 状态：完成＝该列范围有证据；待验证＝实现存在但验收未完成；计划＝未实现；受阻＝需要外部条件。实现与原规划发布门槛分列。
 
-本轮修复与证据：[重构说明](40-lifecycle-index-maintenance.md)、[定向验证](review.28-checks.md)。
+本轮修复与证据：[重构说明](41-planning-validation-history.md)、[定向验证](review.29-checks.md)。
 
 ## 产品工作项
 
@@ -106,3 +106,4 @@ review.2 的 computer-use 检查返回 `Module not found: @oai/sky`；review.3�
 | 0.2.0-review.27 / 2026-11-27 | 连接与导入刷新修复、共用模态焦点、按动作能力适配；资源/导航/领域拆分，有界历史页；解析预算、显式重启主机名、身份唯一索引、原文去重与导出压缩复用；SQLite v8 / NWBK6 |
 
 | 0.2.0-review.28 / 2026-11-28 | 提示符、采集切换、终态回调与终端续接/释放修复；共享领域状态契约、类型化作业保存、宿主隔离；SQLite v9 引用索引维护预览、事务压缩复用、大配置分段展示和旧产物清理（旧工具链残留受自动审批限制） |
+| 0.2.0-review.29 / 2026-11-28 | 配置文本分片误判、最终资源预算和 IPv4 语义修复；全局历史共享跟踪、端点凭据解除引用、模拟单端点和导航分页；收敛查询刷新、更新契约、文档与旧产物清理 |

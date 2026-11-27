@@ -72,6 +72,40 @@ async function sshFixture(page: Page) {
   return device;
 }
 
+test("forgetting a saved credential updates only the selected endpoint", async ({
+  page,
+}) => {
+  const device = await sshFixture(page);
+  let calls = 0;
+  await page.route("**/api/ForgetCredentials", async (route) => {
+    expect(route.request().postDataJSON()).toEqual([
+      device.id,
+      device.endpoints[0]!.id,
+    ]);
+    calls++;
+    device.endpoints[0]!.credentialRef = "";
+    await route.fulfill({ json: { result: device } });
+  });
+  await page.getByRole("button", { name: "连接设备", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "忘记此端点凭据" }).click();
+  await expect(dialog.getByRole("status")).toContainText("下次连接需重新输入");
+  await expect(
+    dialog.getByRole("button", { name: "忘记此端点凭据" }),
+  ).toHaveCount(0);
+  await expect(dialog.getByLabel("用户名", { exact: true })).toHaveAttribute(
+    "required",
+    "",
+  );
+  await expect(dialog).toContainText("SHA256:fixture");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "连接设备", exact: true }).click();
+  await expect(page.getByRole("dialog")).not.toContainText(
+    "留空用户名使用已保存凭据",
+  );
+  expect(calls).toBe(1);
+});
+
 test("connection modal traps keyboard focus and preserves saved settings after failure", async ({
   page,
 }) => {

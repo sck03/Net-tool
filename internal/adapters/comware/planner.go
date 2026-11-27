@@ -230,6 +230,9 @@ func (d Driver) Plan(s domain.Snapshot, intent domain.Intent) (domain.Plan, erro
 		}
 		interfaces[change.Name] = next
 	}
+	if err := checkFinalInterfaces(s.State, interfaces); err != nil {
+		return p, err
+	}
 	if err := checkVLANDeletions(s.State, interfaces, deleted); err != nil {
 		return p, err
 	}
@@ -264,19 +267,37 @@ func (d Driver) Plan(s domain.Snapshot, intent domain.Intent) (domain.Plan, erro
 		routes = slices.Clone(s.State.Routes)
 		slices.SortFunc(routes, compareRoute)
 	}
+	finalRoutes := len(s.State.Routes)
 	for _, r := range intent.Routes {
 		_, exists := slices.BinarySearchFunc(routes, r.Route, compareRoute)
-		if exists == !r.Delete {
-			continue
+		if r.Delete && exists {
+			finalRoutes--
+		} else if !r.Delete && !exists {
+			finalRoutes++
 		}
-		ip, mask := IPMask(r.Prefix)
-		cmd := "ip route-static " + ip + " " + mask + " " + r.NextHop
-		if r.Delete {
-			cmd = "undo " + cmd
+	}
+	if finalRoutes > domain.MaxRoutes {
+		return p, fmt.Errorf("变更后静态路由超过 %d 条读取上限", domain.MaxRoutes)
+	}
+	// Delete before adding so a replacement at the limit never exceeds the budget.
+	for _, deleting := range []bool{true, false} {
+		for _, r := range intent.Routes {
+			if r.Delete != deleting {
+				continue
+			}
+			_, exists := slices.BinarySearchFunc(routes, r.Route, compareRoute)
+			if exists == !r.Delete {
+				continue
+			}
+			ip, mask := IPMask(r.Prefix)
+			cmd := "ip route-static " + ip + " " + mask + " " + r.NextHop
+			if r.Delete {
+				cmd = "undo " + cmd
+			}
+			add(cmd, "变更静态路由")
+			diff("route."+r.Prefix+"."+r.NextHop, exists, !r.Delete)
+			require("route.static.ipv4")
 		}
-		add(cmd, "变更静态路由")
-		diff("route."+r.Prefix+"."+r.NextHop, exists, !r.Delete)
-		require("route.static.ipv4")
 	}
 	if intent.SSH != nil {
 		i := intent.SSH
@@ -287,6 +308,9 @@ func (d Driver) Plan(s domain.Snapshot, intent domain.Intent) (domain.Plan, erro
 			}
 		}
 		if !exists {
+			if len(s.State.SSHUsers) >= domain.MaxSSHUsers {
+				return p, fmt.Errorf("变更后用户超过 %d 个读取上限", domain.MaxSSHUsers)
+			}
 			p.Warnings = append(p.Warnings, "开局将创建管理账户并设置 VTY 为 SSH/scheme；需要新 SSH 会话核对身份后才可保存。")
 			add("ssh server enable", "启用 SSH 服务")
 			cmd := "local-user " + i.Username

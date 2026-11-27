@@ -66,6 +66,12 @@ func (a *App) SaveConnection(id, endpoint, fingerprint string, legacy bool, c *d
 func (a *App) StoreCredentials(c domain.Credentials) (string, error) {
 	return a.service.StoreCredentials(c)
 }
+func (a *App) ForgetCredentials(id, endpoint string) (domain.Device, error) {
+	if a.options.Review {
+		return domain.Device{}, fmt.Errorf("浏览器审阅服务不修改真实 SSH 连接设置")
+	}
+	return a.service.ForgetCredentials(id, endpoint)
+}
 func (a *App) Connect(id, endpoint string, c domain.Credentials) (domain.SnapshotView, error) {
 	ctx, cancel := context.WithTimeout(a.ctx, 2*time.Minute)
 	defer cancel()

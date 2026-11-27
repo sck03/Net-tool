@@ -33,7 +33,7 @@ func TestPlanningLeavesObservedResourcesUnchanged(t *testing.T) {
 }
 
 func BenchmarkPlanSparseChange(b *testing.B) {
-	for _, ports := range []int{48, 2048} {
+	for _, ports := range []int{48, domain.MaxInterfaces} {
 		s := trunkSnapshot(ports)
 		name, description := "Renamed", "updated"
 		for label, intent := range map[string]domain.Intent{

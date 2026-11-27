@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, watch } from "vue";
 import Icon from "../../shared/Icon.vue";
+import ResourcePager from "../../shared/ResourcePager.vue";
+import { useResourcePage } from "../../shared/useResourcePage";
 import type { Device, SessionInfo } from "../../shared/types";
 import type { Environment } from "./useEnvironment";
 import { devicePlatform } from "./platforms";
@@ -15,6 +17,19 @@ const props = defineProps<{
 }>();
 const page = defineModel<string>("page", { required: true });
 const search = defineModel<string>("search", { required: true });
+const {
+  page: devicePage,
+  pageSize,
+  visible,
+} = useResourcePage(computed(() => props.filtered));
+watch(
+  [() => props.selected, () => props.filtered],
+  () => {
+    const index = props.filtered.findIndex((d) => d.id === props.selected);
+    devicePage.value = index < 0 ? 1 : Math.floor(index / pageSize) + 1;
+  },
+  { immediate: true },
+);
 const emit = defineEmits<{
   select: [string];
   environment: [Environment];
@@ -83,7 +98,7 @@ const connectedIds = computed(
     /></label>
     <nav class="device-nav">
       <button
-        v-for="d in filtered"
+        v-for="d in visible"
         :key="d.id"
         :class="{ selected: selected === d.id && page === 'workspace' }"
         @click="emit('select', d.id)"
@@ -118,6 +133,13 @@ const connectedIds = computed(
         }}
       </p>
     </nav>
+    <ResourcePager
+      class="device-pages"
+      aria-label="设备分页"
+      v-model="devicePage"
+      :total="filtered.length"
+      :page-size="pageSize"
+    />
     <button class="demo-link" @click="emit('environment', 'all')">
       <Icon name="arrow" :size="16" />返回环境选择
     </button>
@@ -128,3 +150,25 @@ const connectedIds = computed(
     </div>
   </aside>
 </template>
+
+<style scoped>
+.device-pages {
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 0;
+  font-size: 11px;
+  color: #cfdee8;
+}
+.device-pages :deep(span) {
+  order: -1;
+  flex-basis: 100%;
+  text-align: center;
+}
+.device-pages :deep(button) {
+  flex: 1;
+  background: #1e394b;
+  border-color: #345064;
+  color: #cfdee8;
+  font-size: 11px;
+}
+</style>

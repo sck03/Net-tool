@@ -17,7 +17,7 @@ import (
 // depend on each other. The desktop bridge currently owns native utilities.
 var allowed = map[string][]string{
 	"domain":             {},
-	"audit":              {},
+	"audit":              {"domain"},
 	"ports":              {"domain"},
 	"application":        {"domain", "ports"},
 	"adapters/commands":  {},
@@ -98,6 +98,8 @@ func TestDependencyPolicyRejectsReverseAndVendorCoupling(t *testing.T) {
 		want               bool
 	}{
 		{"domain", "encoding/json", true},
+		{"audit", "networkworkbench/internal/domain", true},
+		{"audit", "networkworkbench/internal/storage", false},
 		{"application", "networkworkbench/internal/ports", true},
 		{"domain", "networkworkbench/internal/application", false},
 		{"ports", "networkworkbench/internal/application", false},

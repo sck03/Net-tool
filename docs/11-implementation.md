@@ -1,6 +1,6 @@
 # 实现与需求对照
 
-版本：0.2.0-review.28。本文描述实际源码；设计中尚未落实的内容以本表和 [STATUS](STATUS.md)为准。最新的模态交互、能力契约、资源预算和存储优化见 [本轮设计](40-lifecycle-index-maintenance.md)，扩展约束见 [维护规范](35-project-maintenance.md)。
+版本：0.2.0-review.29。本文描述实际源码；设计中尚未落实的内容以本表和 [STATUS](STATUS.md)为准。最新的校验、规划、历史与资源优化见 [本轮设计](41-planning-validation-history.md)，扩展约束见 [维护规范](35-project-maintenance.md)。
 
 ## 需求到代码
 
@@ -57,4 +57,6 @@ review.19 的交付见 [依赖与终端](31-runtime-terminal-review.md)：更新
 
 review.4 修正见 [驱动接口回归](../internal/application/driver_support_test.go)、[历史摘要回归](../internal/application/service_test.go)与 [模块依赖守护](../internal/architecture/dependencies_test.go)。[关闭生命周期回归](../internal/application/lifecycle_test.go)、[便携目录](../internal/bootstrap/portable.go)和 [界面回归](../frontend/tests/workflows.spec.ts)继续保障已有行为。发布脚本入口和交付差异见 [发布说明](14-release-notes.md)。
 
-review.28 补充：采集及作业完成同步见 useWorkspace/useJobTracker；手工会话 Attach 代次保护与自动释放见 application/terminal.go；维护预览、引用索引和事务压缩见 storage/maintenance.go、references.go。作业保存使用类型化 SaveJob；NativeHost 可替换桌面对话框和系统 I/O。详情见 [本轮设计](40-lifecycle-index-maintenance.md)。
+review.28 补充：采集及作业完成同步见 useWorkspace/useJobTracker；手工会话 Attach 代次保护与自动释放见 application/terminal.go；维护预览、引用索引和事务压缩见 storage/maintenance.go、references.go。作业保存使用类型化 SaveJob；NativeHost 可替换桌面对话框和系统 I/O。详情见 [前轮设计](40-lifecycle-index-maintenance.md)。
+
+review.29 补充：`domain/limits.go` / `ipv4.go` 统一资源和地址约束，`comware/budgets.go` 计入未修改接口的 VLAN，路由与用户按最终总量检查；`cli/session.go` 区分配置文本行与交互提示。`features/history/useJobTracker.ts` 同时服务工作台与全局历史，导航每页 50 台；`application/inventory.go` / ConnectDialog 提供忘记单个端点凭据。后端保留权威校验，前端 `shared/validation.ts` 提供相同语义的快速反馈。

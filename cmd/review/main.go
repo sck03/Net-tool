@@ -54,6 +54,7 @@ func main() {
 		fmt.Fprint(w, token)
 	})
 	allowed := map[string]bool{}
+	allowed["ForgetCredentials"] = true
 	for _, method := range []string{"OpenTerminal", "AttachTerminal", "ReadTerminal", "WriteTerminal", "ResizeTerminal", "CloseTerminal", "CommandReference", "ReviewConfigs"} {
 		allowed[method] = true
 	}

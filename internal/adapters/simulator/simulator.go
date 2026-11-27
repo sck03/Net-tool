@@ -321,7 +321,11 @@ func (s *session) Execute(ctx context.Context, step domain.Step) (string, error)
 			if e != nil {
 				return "", e
 			}
-			p.IPv4 = parsed.Interfaces[p.Name].IPv4
+			address := parsed.Interfaces[p.Name].IPv4
+			if address == "" || domain.ValidateIntent(domain.Intent{Interfaces: []domain.InterfaceChange{{Name: p.Name, IPv4: &address}}}) != nil {
+				return "", fmt.Errorf("接口 IPv4 地址无效")
+			}
+			p.IPv4 = address
 		default:
 			return "", fmt.Errorf("模拟器未实现此接口命令")
 		}
@@ -336,6 +340,9 @@ func (s *session) Execute(ctx context.Context, step domain.Step) (string, error)
 			return "", fmt.Errorf("路由命令无效")
 		}
 		r := parsed.Routes[0]
+		if !del && domain.ValidateIntent(domain.Intent{Routes: []domain.RouteChange{{Route: r}}}) != nil {
+			return "", fmt.Errorf("路由下一跳无效")
+		}
 		routes := []domain.Route{}
 		for _, cur := range m.State.Routes {
 			if cur != r {

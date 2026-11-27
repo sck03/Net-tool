@@ -1,6 +1,6 @@
 # 系统架构与设计决策
 
-状态：0.2.0-review.28 已实现审阅版。本文列出当前目录和契约；源码以 [ports.go](../internal/ports/ports.go) 为准。本轮维护边界见 [项目维护规范](35-project-maintenance.md)，需求映射见 [实现对照](11-implementation.md)。
+状态：0.2.0-review.29 已实现审阅版。本文列出当前目录和契约；源码以 [ports.go](../internal/ports/ports.go) 为准。本轮维护边界见 [项目维护规范](35-project-maintenance.md)，需求映射见 [实现对照](11-implementation.md)。
 
 review.28 将状态同步与选择展示分离：作业终态在统一入口检测，采集完成无论当前页面均刷新运行状态；设备列表只在档案或身份变化后读取。终端 Attach 返回代次、已确认游标和输入序号，所有界面 I/O 校验代次；流结束释放设备租约，尾部最多保留 30 秒。SQLite v9 同事务更新不透明引用索引，清理不读取历史正文；压缩器只在单次事务或导出中复用。见 [生命周期与索引维护](40-lifecycle-index-maintenance.md)。
 
@@ -214,3 +214,11 @@ Wails 边界为 Collect、CreatePlan、Execute、Job、Cancel 等 DTO 方法；E
 - `bridge/native.go` 的 NativeHost 封装文件对话框、端口枚举和指纹探测。默认桌面实现仍在外围，测试可注入；核心层没有 Wails/系统依赖。
 - `record_refs` 保存不透明 ID 关系，作业恢复窗口单独索引。索引从认证正文构造并与所有者事务提交；导入重新生成，禁止由恢复包直接提供索引。
 - 维护预览与执行共用同一候选查询，SQLite 临时表持有候选集合。普通保留周期不变；作业证据无隐式过期策略。
+
+## review.29 校验与状态共享
+
+资源预算统一在 `domain/limits.go`，地址语义统一在 `domain/ipv4.go`。Comware 解析与规划使用同一资源上限，规划检查合并后的接口 VLAN、路由和用户总量；等量路由替换先删除再新增。离线审计仅新增对纯领域函数的依赖，导入守护仍禁止其访问 application/storage/transport。
+
+`features/history/useJobTracker.ts` 由工作台根组合一次，通过类型化参数提供给全部历史；两个视图都按作业身份解析当前状态。每轮最多并发 8 个状态请求，保留活动任务和最近 100 个终态，完成同步保留重试语义。设备导航分页不改变库存搜索范围，当前库存以浅响应式数组及 ID 索引读取。
+
+ForgetCredentials 经 inventory 和设备锁解除指定 SSH 端点的凭据引用，与 SaveConnection 共用更新路径。存储继续按引用索引保留秘密，不能为界面“忘记”操作破坏历史计划。详细边界见 [本轮设计](41-planning-validation-history.md)。

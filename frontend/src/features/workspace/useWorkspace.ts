@@ -1,6 +1,6 @@
 import { computed, onUnmounted, ref, shallowRef, watch } from "vue";
 import { api } from "../../shared/api";
-import { useJobTracker } from "./useJobTracker";
+import { useJobTracker } from "../history/useJobTracker";
 import type {
   Device,
   SessionInfo,
@@ -12,12 +12,12 @@ import type {
 
 // Own selection and read models here; forms and mutations stay in their features.
 export function useWorkspace(reportError: (error: unknown) => void) {
-  const devices = ref<Device[]>([]);
+  const devices = shallowRef<Device[]>([]);
   const sessions = ref<SessionInfo[]>([]);
   const selected = ref("");
   const snapshot = shallowRef<SnapshotView>();
   const snapshots = shallowRef<SnapshotSummary[]>([]);
-  const jobs = ref<JobSummary[]>([]);
+  const jobPage = shallowRef<JobSummary[]>([]);
   const jobsNext = ref("");
   const snapshotsNext = ref("");
   const moreLoading = ref({ jobs: false, snapshots: false });
@@ -31,18 +31,16 @@ export function useWorkspace(reportError: (error: unknown) => void) {
   let disposed = false;
   let sessionTimer: ReturnType<typeof setTimeout> | undefined;
 
-  const device = computed(() =>
-    devices.value.find((d) => d.id === selected.value),
+  const deviceById = computed(
+    () => new Map(devices.value.map((d) => [d.id, d])),
   );
-  const session = computed(() =>
-    sessions.value.find((s) => s.deviceId === selected.value),
+  const sessionByDevice = computed(
+    () => new Map(sessions.value.map((s) => [s.deviceId, s])),
   );
+  const device = computed(() => deviceById.value.get(selected.value));
+  const session = computed(() => sessionByDevice.value.get(selected.value));
   const connected = computed(() => !!session.value?.connected);
   const tracker = useJobTracker({
-    updated(updates) {
-      const byId = new Map(updates.map((job) => [job.id, job]));
-      jobs.value = jobs.value.map((job) => byId.get(job.id) || job);
-    },
     async completed(completed) {
       const current = selectionGuard();
       const id = selected.value;
@@ -52,6 +50,7 @@ export function useWorkspace(reportError: (error: unknown) => void) {
     },
     error: reportError,
   });
+  const jobs = computed(() => jobPage.value.map(tracker.resolve));
   const running = computed(() =>
     tracker.active.value.some((job) => job.deviceId === selected.value),
   );
@@ -87,13 +86,11 @@ export function useWorkspace(reportError: (error: unknown) => void) {
   }
   async function acceptSessions(next: SessionInfo[]) {
     const previousLatest = session.value?.latestSnapshotId;
+    const connectedIds = new Set(
+      next.filter((item) => item.connected).map((item) => item.deviceId),
+    );
     for (const previous of sessions.value) {
-      if (
-        previous.connected &&
-        !next.some(
-          (item) => item.deviceId === previous.deviceId && item.connected,
-        )
-      )
+      if (previous.connected && !connectedIds.has(previous.deviceId))
         invalidate(previous.deviceId);
     }
     sessions.value = next;
@@ -131,7 +128,7 @@ export function useWorkspace(reportError: (error: unknown) => void) {
       if (disposed) return;
       const statuses = tracker.observe(js.items);
       if (id === selected.value && current() && serial === historySerial) {
-        jobs.value = statuses;
+        jobPage.value = statuses;
         snapshots.value = snaps.items;
         jobsNext.value = js.next;
         snapshotsNext.value = snaps.next;
@@ -155,7 +152,7 @@ export function useWorkspace(reportError: (error: unknown) => void) {
         return;
       // Keep one bounded page. Active jobs are owned by the tracker separately.
       if (kind === "jobs") {
-        jobs.value = tracker.observe(page.items as JobSummary[]);
+        jobPage.value = tracker.observe(page.items as JobSummary[]);
       } else {
         snapshots.value = page.items as SnapshotSummary[];
       }
@@ -171,7 +168,7 @@ export function useWorkspace(reportError: (error: unknown) => void) {
     job = tracker.submitted(job);
     if (job.deviceId !== selected.value) return;
     ++historySerial;
-    jobs.value = [
+    jobPage.value = [
       job,
       ...jobs.value.filter((item) => item.id !== job.id),
     ].slice(0, 30);
@@ -185,7 +182,7 @@ export function useWorkspace(reportError: (error: unknown) => void) {
   function invalidate(id: string, blockPrevious = true) {
     if (id === selected.value) ++snapshotSerial;
     ++sessionSerial;
-    const live = sessions.value.find((s) => s.deviceId === id);
+    const live = sessionByDevice.value.get(id);
     invalidated.value.set(
       id,
       blockPrevious
@@ -223,7 +220,7 @@ export function useWorkspace(reportError: (error: unknown) => void) {
     ++snapshotSerial;
     const current = selectionGuard();
     snapshot.value = undefined;
-    jobs.value = [];
+    jobPage.value = [];
     snapshots.value = [];
     jobsNext.value = "";
     snapshotsNext.value = "";
@@ -242,6 +239,8 @@ export function useWorkspace(reportError: (error: unknown) => void) {
   });
 
   return {
+    tracker,
+    deviceById,
     devices,
     sessions,
     selected,

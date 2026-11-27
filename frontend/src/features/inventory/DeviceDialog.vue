@@ -141,6 +141,7 @@ async function ports(index: number) {
           <div class="section-heading">
             <h3>接入端点</h3>
             <button
+              v-if="!simulated"
               type="button"
               class="text-button"
               @click="form.endpoints.push(newEndpoint())"

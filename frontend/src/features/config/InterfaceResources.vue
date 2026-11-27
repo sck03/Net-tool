@@ -6,7 +6,11 @@ import { useResourcePage } from "../../shared/useResourcePage";
 import { implemented } from "../../shared/capabilities";
 import type { ResourceProps } from "./resourceTypes";
 import type { Intent, InterfaceChange } from "../../shared/types";
-import { validateText, utf8Length } from "../../shared/validation";
+import {
+  validateText,
+  validateIPv4Interface,
+  utf8Length,
+} from "../../shared/validation";
 const props = defineProps<ResourceProps>();
 const emit = defineEmits<{ plan: [Intent] }>();
 const selected = ref("");
@@ -72,7 +76,10 @@ function planPort() {
       change.addVlans = vlans(add.value);
       change.removeVlans = vlans(remove.value);
     }
-    if (ipv4.value !== p.ipv4) change.ipv4 = ipv4.value;
+    if (ipv4.value !== p.ipv4) {
+      if (ipv4.value) validateIPv4Interface(ipv4.value);
+      change.ipv4 = ipv4.value;
+    }
     emit("plan", { interfaces: [change] });
   } catch (e) {
     error.value = String(e);

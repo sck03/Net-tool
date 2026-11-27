@@ -364,6 +364,7 @@ export interface BridgeContract {
     arg4: boolean,
   ): Promise<JobSummary>;
   ExportBackup(arg1: string): Promise<string>;
+  ForgetCredentials(arg1: string, arg2: string): Promise<Device>;
   ImportBackup(arg1: string): Promise<string>;
   Info(): Promise<AppInfo>;
   JobEvents(arg1: string, arg2: number): Promise<EventPage>;
@@ -499,6 +500,7 @@ const shapes: Record<keyof BridgeContract, Shape> = {
   Disconnect: null,
   Execute: "JobSummary",
   ExportBackup: null,
+  ForgetCredentials: "Device",
   ImportBackup: null,
   Info: null,
   JobEvents: "EventPage",

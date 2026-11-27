@@ -6,6 +6,8 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+
+	"networkworkbench/internal/domain"
 )
 
 func ReviewConfigs(ctx context.Context, input AuditInput) (AuditReport, error) {
@@ -28,7 +30,7 @@ func ReviewConfigs(ctx context.Context, input AuditInput) (AuditReport, error) {
 	reserved := []netip.Addr{}
 	for _, s := range input.Reserved {
 		a, e := netip.ParseAddr(strings.TrimSpace(s))
-		if e != nil || !a.Is4() || a.IsUnspecified() || a.IsMulticast() || a == netip.MustParseAddr("255.255.255.255") {
+		if e != nil || !domain.ValidIPv4Unicast(a) {
 			return r, fmt.Errorf("拟新增静态地址必须为有效 IPv4 单播地址")
 		}
 		if !slices.Contains(reserved, a) {

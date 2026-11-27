@@ -1,6 +1,6 @@
 # 开发、构建与扩展
 
-版本：0.2.0-review.28。工具链 Go 1.27.3 / Node 24.18.0 / npm 11.16.0 / Python 3.13.3。运行发行 EXE 不需要开发工具。架构和前端维护要求见 [项目维护规范](35-project-maintenance.md)。
+版本：0.2.0-review.29。工具链 Go 1.27.3 / Node 24.18.0 / npm 11.16.0 / Python 3.13.3。运行发行 EXE 不需要开发工具。架构和前端维护要求见 [项目维护规范](35-project-maintenance.md)。
 
 ## 构建和检查
 
@@ -111,8 +111,8 @@ review.19 终端基准：`go test ./internal/session/terminal -run '^$' -bench B
 
 ## 定向验证与共享工具链
 
-`./scripts/build.ps1 -Package -Validation Targeted` 运行 application/storage/audit/cli/bridge 与架构回归和 vet，再检查文档/目录并构建。默认 Full 保留完整 Go 检查；Playwright 按变更选择文件。`-GoBinary` 可指定 Go，否则优先 PATH，再使用 go.mod 指定的共享 toolchain 缓存；构建不依赖 work/toolchain 副本。`./scripts/clean_workspace.ps1` 默认预览已知旧产物；显式 `-Apply` 才删除，`-KeepToolchain` 可明确跳过工具链副本，保留当前程序、依赖及现场资料。本轮执行结果与清理记录见 [验证记录](review.28-checks.md)。
+`./scripts/build.ps1 -Package -Validation Targeted` 运行 application/storage/audit/cli/bridge 与架构回归和 vet，再检查文档/目录并构建。默认 Full 保留完整 Go 检查；Playwright 按变更选择文件。`-GoBinary` 可指定 Go，否则优先 PATH，再使用 go.mod 指定的共享 toolchain 缓存；构建不依赖 work/toolchain 副本。`./scripts/clean_workspace.ps1` 默认预览已知旧产物；显式 `-Apply` 才删除，`-KeepToolchain` 可明确跳过工具链副本，保留当前程序、依赖及现场资料。本轮执行结果与清理记录见 [验证记录](review.29-checks.md)。
 
-bridge/contract_test.go 对照前端方法/参数及 Plan、Job、Snapshot DTO；TypeScript 在调用点推断参数和结果。新增 API 同步修改 contract.ts、桥接和 review 允许表。
+bridge/contract_test.go 对照前端方法/参数及 Plan、Job、Snapshot DTO；TypeScript 在调用点推断参数和结果。新增 API 修改桥接、shared/api.ts 和 review 允许表，再从仓库根运行 `go run ./cmd/contract`，不要手改 generated-contract.ts。
 
-review.28 的浏览器关键回归为 `tests/lifecycle.spec.ts tests/recovery.spec.ts`，自动 CI 同步运行；完整前端测试仍按发布需要手动触发。终端调用必须先 AttachTerminal，后续 Read/Write/Resize/Close 携带 epoch；不要在刷新后从零猜测游标或重发输入。新增状态在 `internal/domain/statuses.go` 定义，运行契约生成器，避免手写另一份前端状态枚举。
+review.29 的基础 CI 保留 `tests/lifecycle.spec.ts tests/recovery.spec.ts`，并加入 `tests/boundaries.spec.ts tests/connection-regressions.spec.ts`。本地仍按变更使用 `--grep` 选择场景，本轮仅执行 11 项浏览器回归；完整前端测试按发布需要手动触发。终端调用必须先 AttachTerminal，后续 Read/Write/Resize/Close 携带 epoch；不要在刷新后从零猜测游标或重发输入。新增状态在 `internal/domain/statuses.go` 定义，运行契约生成器，避免手写另一份前端状态枚举。

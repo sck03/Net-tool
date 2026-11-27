@@ -66,7 +66,7 @@ func parseVLANs(s string, expanded *int) ([]int, error) {
 	}
 	if len(f) == 1 && f[0] == "all" {
 		*expanded += 4094
-		if *expanded > 262144 {
+		if *expanded > domain.MaxVLANExpansion {
 			return nil, errVLANBudget
 		}
 		for n := 1; n <= 4094; n++ {
@@ -90,7 +90,7 @@ func parseVLANs(s string, expanded *int) ([]int, error) {
 				i += 2
 			}
 			*expanded += end - start + 1
-			if *expanded > 262144 {
+			if *expanded > domain.MaxVLANExpansion {
 				return nil, errVLANBudget
 			}
 			for n := start; n <= end; n++ {
@@ -123,7 +123,7 @@ func hasConfigTerminator(raw string) bool {
 
 func ParseConfig(raw string) (domain.State, error) {
 	state := domain.State{Sysname: "H3C", Interfaces: map[string]domain.Interface{}, VLANs: map[int]string{1: ""}, Routes: []domain.Route{}, SSHUsers: []string{}, Unknown: []string{}}
-	if len(raw) > 4<<20 {
+	if len(raw) > domain.MaxConfigBytes {
 		return state, fmt.Errorf("配置超过 4 MiB 解析上限")
 	}
 	if !hasConfigTerminator(raw) {
@@ -135,7 +135,7 @@ func ParseConfig(raw string) (domain.State, error) {
 	lines, expandedVLANs, mergedVLANs := 0, 0, 0
 	for line := range strings.SplitSeq(raw, "\n") {
 		lines++
-		if lines > 32768 {
+		if lines > domain.MaxConfigLines {
 			return state, fmt.Errorf("配置超过 32768 行解析上限")
 		}
 		v := strings.TrimSpace(line)
@@ -158,7 +158,7 @@ func ParseConfig(raw string) (domain.State, error) {
 				continue
 			}
 			state.Interfaces[name] = DefaultInterface(name)
-			if len(state.Interfaces) > 512 {
+			if len(state.Interfaces) > domain.MaxInterfaces {
 				delete(state.Interfaces, name)
 				return state, fmt.Errorf("接口数量超过 512 个解析上限")
 			}
@@ -178,7 +178,7 @@ func ParseConfig(raw string) (domain.State, error) {
 		case strings.HasPrefix(v, "local-user "):
 			f := strings.Fields(v)
 			if len(f) >= 2 {
-				if len(state.SSHUsers) >= 4096 {
+				if len(state.SSHUsers) >= domain.MaxSSHUsers {
 					return state, fmt.Errorf("用户数量超过 4096 个解析上限")
 				}
 				state.SSHUsers = append(state.SSHUsers, f[1])
@@ -195,7 +195,7 @@ func ParseConfig(raw string) (domain.State, error) {
 				p, e := prefix(f[2], f[3])
 				n, e2 := netip.ParseAddr(f[4])
 				if e == nil && e2 == nil && n.Is4() {
-					if len(state.Routes) >= 4096 {
+					if len(state.Routes) >= domain.MaxRoutes {
 						return state, fmt.Errorf("静态路由超过 4096 条解析上限")
 					}
 					state.Routes = append(state.Routes, domain.Route{Prefix: netip.MustParsePrefix(p).Masked().String(), NextHop: n.String()})
@@ -250,7 +250,7 @@ func ParseConfig(raw string) (domain.State, error) {
 					p.Unknown = append(p.Unknown, v)
 				} else {
 					mergedVLANs += len(p.Allowed) + len(vs)
-					if mergedVLANs > 1<<20 {
+					if mergedVLANs > domain.MaxVLANWork {
 						return state, fmt.Errorf("累计 VLAN 集合处理超过 1048576 项解析上限")
 					}
 					p.Allowed = union(p.Allowed, vs)
@@ -264,7 +264,7 @@ func ParseConfig(raw string) (domain.State, error) {
 					p.Unknown = append(p.Unknown, v)
 				} else {
 					mergedVLANs += len(p.Allowed) + len(vs)
-					if mergedVLANs > 1<<20 {
+					if mergedVLANs > domain.MaxVLANWork {
 						return state, fmt.Errorf("累计 VLAN 集合处理超过 1048576 项解析上限")
 					}
 					p.Allowed = subtract(p.Allowed, vs)

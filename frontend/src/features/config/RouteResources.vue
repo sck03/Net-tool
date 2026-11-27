@@ -6,10 +6,24 @@ import { useResourcePage } from "../../shared/useResourcePage";
 import { implemented } from "../../shared/capabilities";
 import type { ResourceProps } from "./resourceTypes";
 import type { Intent } from "../../shared/types";
+import { validateIPv4Route } from "../../shared/validation";
+import { errorText } from "../../shared/api";
 const props = defineProps<ResourceProps>();
 const emit = defineEmits<{ plan: [Intent] }>();
 const prefix = ref("0.0.0.0/0");
 const nextHop = ref("");
+const error = ref("");
+function planRoute() {
+  error.value = "";
+  try {
+    validateIPv4Route(prefix.value, nextHop.value);
+    emit("plan", {
+      routes: [{ prefix: prefix.value, nextHop: nextHop.value, delete: false }],
+    });
+  } catch (e) {
+    error.value = errorText(e);
+  }
+}
 const routes = computed(() => props.snapshot.state.routes);
 const { page, pageSize, visible: visibleRoutes } = useResourcePage(routes);
 </script>
@@ -60,11 +74,7 @@ const { page, pageSize, visible: visibleRoutes } = useResourcePage(routes);
         <h3>添加静态路由</h3>
         <Icon name="route" />
       </div>
-      <form
-        @submit.prevent="
-          emit('plan', { routes: [{ prefix, nextHop, delete: false }] })
-        "
-      >
+      <form @submit.prevent="planRoute">
         <fieldset
           class="form-fields"
           :disabled="busy || !implemented(capabilities, 'route.static.ipv4')"
@@ -83,6 +93,7 @@ const { page, pageSize, visible: visibleRoutes } = useResourcePage(routes);
           <p class="muted">
             仅管理明确选择的路由；IPv6、VRF、跟踪和多参数路由保留在原配置中。
           </p>
+          <p v-if="error" class="error-box" role="alert">{{ error }}</p>
           <button
             class="primary full-width"
             :disabled="busy || !implemented(capabilities, 'route.static.ipv4')"

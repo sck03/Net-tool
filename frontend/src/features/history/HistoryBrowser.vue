@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { api, errorText } from "../../shared/api";
 import type {
   JobSummary,
@@ -8,7 +8,10 @@ import type {
 } from "../../shared/types";
 import HistoryPanel from "./HistoryPanel.vue";
 import ConfigText from "../config/ConfigText.vue";
+import type { JobTracker } from "./useJobTracker";
+const props = defineProps<{ tracker: JobTracker }>();
 const jobs = ref<JobSummary[]>([]);
+const currentJobs = computed(() => jobs.value.map(props.tracker.resolve));
 const snapshots = ref<SnapshotSummary[]>([]);
 const next = ref({ jobs: "", snapshots: "" });
 const loading = ref({ jobs: false, snapshots: false });
@@ -26,7 +29,8 @@ async function load(kind: "jobs" | "snapshots", more = false) {
   try {
     const page = await api[kind]("", more ? next.value[kind] : "");
     if (disposed) return;
-    if (kind === "jobs") jobs.value = page.items as JobSummary[];
+    if (kind === "jobs")
+      jobs.value = props.tracker.observe(page.items as JobSummary[]);
     else snapshots.value = page.items as SnapshotSummary[];
     next.value[kind] = page.next;
   } catch (e) {
@@ -85,7 +89,7 @@ onMounted(() => Promise.all([load("jobs"), load("snapshots")]));
   /></template>
   <HistoryPanel
     v-else
-    :jobs="jobs"
+    :jobs="currentJobs"
     :snapshots="snapshots"
     :jobs-next="!!next.jobs"
     :snapshots-next="!!next.snapshots"

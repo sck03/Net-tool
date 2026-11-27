@@ -78,13 +78,13 @@ func EndpointKey(e Endpoint) string {
 }
 
 func ValidateIntent(i Intent) error {
-	if len(i.VLANs) > 4094 || len(i.Interfaces) > 512 || len(i.Routes) > 4096 {
+	if len(i.VLANs) > MaxVLANID || len(i.Interfaces) > MaxInterfaces || len(i.Routes) > MaxRoutes {
 		return fmt.Errorf("单次意图超过资源数量上限")
 	}
 	if i.Sysname != nil && !NamePattern.MatchString(*i.Sysname) {
 		return fmt.Errorf("系统名须为 1–32 位字母、数字、点、下划线或连字符，并以字母开头")
 	}
-	vlan := func(v int) bool { return v >= 1 && v <= 4094 }
+	vlan := func(v int) bool { return v >= 1 && v <= MaxVLANID }
 	seen := map[string]bool{}
 	for _, v := range i.VLANs {
 		k := fmt.Sprint("vlan", v.ID)
@@ -102,6 +102,7 @@ func ValidateIntent(i Intent) error {
 			return fmt.Errorf("删除 VLAN 不能同时指定名称")
 		}
 	}
+	expanded := 0
 	for _, p := range i.Interfaces {
 		if seen["if"+p.Name] {
 			return fmt.Errorf("接口意图重复")
@@ -118,8 +119,12 @@ func ValidateIntent(i Intent) error {
 				return fmt.Errorf("VLAN 须为 1–4094")
 			}
 		}
-		if len(p.AddVLANs) > 4094 || len(p.RemoveVLANs) > 4094 {
+		if len(p.AddVLANs) > MaxVLANID || len(p.RemoveVLANs) > MaxVLANID {
 			return fmt.Errorf("Trunk VLAN 列表超过 4094 项")
+		}
+		expanded += len(p.AddVLANs) + len(p.RemoveVLANs)
+		if expanded > MaxVLANExpansion {
+			return fmt.Errorf("单次意图累计 VLAN 操作超过 %d 项", MaxVLANExpansion)
 		}
 		// Bounded membership validates both lists without concatenating them or
 		// repeatedly scanning the opposite list in each vendor's planner.
@@ -134,7 +139,7 @@ func ValidateIntent(i Intent) error {
 		}
 		if p.IPv4 != nil && *p.IPv4 != "" {
 			a, err := netip.ParsePrefix(*p.IPv4)
-			if err != nil || !a.Addr().Is4() || a.Bits() == 0 || a.Addr().IsUnspecified() || a.Addr().IsMulticast() {
+			if err != nil || !ValidIPv4Interface(a) {
 				return fmt.Errorf("IPv4 接口须使用有效地址/前缀，如 192.0.2.1/24")
 			}
 		}
@@ -146,7 +151,7 @@ func ValidateIntent(i Intent) error {
 			return fmt.Errorf("路由目的须为规范 IPv4 网络前缀")
 		}
 		n, err := netip.ParseAddr(r.NextHop)
-		if err != nil || !n.Is4() || n.IsUnspecified() || n.IsMulticast() {
+		if err != nil || !n.Is4() || !r.Delete && !ValidIPv4Unicast(n) {
 			return fmt.Errorf("路由下一跳无效")
 		}
 		if _, duplicate := routes[r.Route]; duplicate {
@@ -159,7 +164,7 @@ func ValidateIntent(i Intent) error {
 			return fmt.Errorf("SSH 账户和秘密引用必填")
 		}
 		ip, err := netip.ParseAddr(i.SSH.ManagementHost)
-		if err != nil || !ip.Is4() || i.SSH.Fingerprint == "" {
+		if err != nil || !ValidIPv4Unicast(ip) || i.SSH.Fingerprint == "" {
 			return fmt.Errorf("开局必须提供管理 IPv4 地址及核对后的 SSH 指纹")
 		}
 	}

@@ -94,6 +94,38 @@ func TestInvalidReplyRejectedBeforeSending(t *testing.T) {
 	}
 }
 
+func TestConfigurationPromptTextIsFragmentInvariant(t *testing.T) {
+	for _, command := range []string{"display current-configuration", "display saved-configuration", "more flash:/startup.cfg", "show running-config"} {
+		for _, value := range []string{"Contact username:", "Password:", "Press Enter to continue", "Continue? [Y/N]", "confirm?"} {
+			first := command + "\r\ninterface GigabitEthernet1/0/1\r\n description " + value
+			last := "\r\n#\r\n" + configTerminator(command) + "\r\n<H3C>"
+			for _, size := range []int{1, len(first), 4096} {
+				stream := newReplay(first+last, size)
+				s := New(stream)
+				s.timeout = time.Second
+				out, err := s.Execute(context.Background(), domain.Step{Command: command})
+				s.Close()
+				if err != nil || !strings.Contains(out, "description "+value) || stream.writes != 1 {
+					t.Fatalf("%s/%s fragment %d: %q %v writes=%d", command, value, size, out, err, stream.writes)
+				}
+			}
+		}
+	}
+}
+
+func TestUnexpectedLoginStillClosesReadSession(t *testing.T) {
+	for _, text := range []string{"Password:", "Username:", "Login:", "Please input password:", "Press ENTER to continue", "Erase all disks? [Y/N]"} {
+		s := New(newReplay(text, 1))
+		s.timeout = time.Second
+		_, err := s.Execute(context.Background(), domain.Step{Command: "display current-configuration"})
+		closed := s.Closed()
+		s.Close()
+		if err == nil || !strings.Contains(err.Error(), "未声明") || !closed {
+			t.Fatalf("unexpected prompt was not rejected: %q %v", text, err)
+		}
+	}
+}
+
 func TestNormalizeStringTerminatedOSC(t *testing.T) {
 	if got := Normalize("before\x1b]0;window title\x1b\\after"); got != "beforeafter" {
 		t.Fatalf("OSC title leaked into CLI text: %q", got)

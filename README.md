@@ -2,11 +2,11 @@
 
 本地优先的 Windows 网络工程师工具，通过 Console 串口或 SSH 读取设备。Comware 5/7 提供配置规划与模拟闭环；新增华为 VRP 5/8、锐捷 RGOS 11/12 只读试验适配。
 
-**当前版本：0.2.0-review.28，可构建的桌面审阅版。** 已实现应用程序、加密存储、连接层、Comware 资源规划、普通变更、清空重开局、模拟设备、界面与自动化测试。**真实设备认证组合仍为 0**：MSR3610-X1-DP、S5120-28C-EI 的完整固件与现场测试尚缺，真实设备自动写入、保存和清空保持关闭。模拟器可完整演练这些操作。
+**当前版本：0.2.0-review.29，可构建的桌面审阅版。** 已实现应用程序、加密存储、连接层、Comware 资源规划、普通变更、清空重开局、模拟设备、界面与自动化测试。**真实设备认证组合仍为 0**：MSR3610-X1-DP、S5120-28C-EI 的完整固件与现场测试尚缺，真实设备自动写入、保存和清空保持关闭。模拟器可完整演练这些操作。
 
 ## 运行与审阅
 
-双击根目录 `Build-Portable.cmd`，或执行 `./scripts/build-portable.ps1`，即可验证、编译并生成 Windows x64 绿色便携版（构建机器需要下述工具链）。输出 `build/release/NetWorkbench-0.2.0-review.28-windows-amd64-portable.zip`；同时保留含完整源码的审阅 ZIP。
+双击根目录 `Build-Portable.cmd`，或执行 `./scripts/build-portable.ps1`，即可验证、编译并生成 Windows x64 绿色便携版（构建机器需要下述工具链）。输出 `build/release/NetWorkbench-0.2.0-review.29-windows-amd64-portable.zip`；同时保留含完整源码的审阅 ZIP。
 
 解压便携 ZIP 到可写目录，双击 `NetWorkbench.exe`。随包 `portable.txt` 将数据和浏览器缓存定位到 EXE 旁的 `data/`；无需安装本程序或管理员权限。目标电脑需要 Microsoft Edge WebView2 Runtime，不需要 Go、Node、Python；本包不捆绑或自动安装运行时。跨电脑/用户迁移使用加密备份导出导入。
 
@@ -25,7 +25,7 @@ review.22 增加按端点启用的旧设备 SSH 兼容选项，指纹探测和�
 
 **已内置基础手工终端。** 在“手工终端 → 打开手工终端”中通过 SSH/Console 直接登录并输入命令，支持控制键、ANSI/VT、搜索、复制及粘贴审阅。采用 xterm.js，参考 Tabby 等开源终端；无需安装 PuTTY。手工会话独占设备，关闭后重新连接并采集。真实手工输入已开放，自动化写入仍独立认证；功能、边界与验收见 [本轮交付](docs/18-manual-terminal.md)。
 
-review.28 修复同前缀主机名误判、采集切换后的基线恢复、历史先返回终态和终端刷新续接；端点校验统一，启动原文能力补齐。作业/能力状态由领域常量生成 TypeScript 联合类型，原生宿主依赖可注入。SQLite v9 引用索引支持不解密历史正文的清理预览，写入事务复用压缩器；大配置按片显示。数据库仅接受 v9，新空目录初始化，无旧库迁移；恢复包沿用 NWBK6 并重建当前索引。见 [当前设计](docs/40-lifecycle-index-maintenance.md)、[维护规范](docs/35-project-maintenance.md)和[定向验证](docs/review.28-checks.md)。
+review.29 修复配置正文中的登录/确认字样随分片误判、规划后资源总量超限和特殊 IPv4 地址漏校验。全部历史与工作台共享任务跟踪，支持忘记单个 SSH 端点凭据；模拟设备只提供单端点。设备导航每页 50 项，只读查询完成只刷新会话，任务状态最多并发查询 8 项。数据库仍仅接受 SQLite v9，备份为 NWBK6，无旧库迁移。见 [当前设计](docs/41-planning-validation-history.md)、[维护规范](docs/35-project-maintenance.md)和[定向验证](docs/review.29-checks.md)。
 
 ## 开发
 
@@ -50,7 +50,7 @@ npm test
 
 | 文档 | 内容 |
 |---|---|
-| [本轮生命周期与索引维护](docs/40-lifecycle-index-maintenance.md) / [验证](docs/review.28-checks.md) | 状态同步、终端接管、引用索引、压缩与清理 |
+| [本轮规划、校验与历史修复](docs/41-planning-validation-history.md) / [验证](docs/review.29-checks.md) | CLI 分片、最终资源预算、地址规则、任务共享状态、凭据与清理 |
 | [审阅总览](docs/00-review.md) | 本次交付与关键决策 |
 | [本轮通用配置检查](docs/33-config-review.md) | 多设备地址、DHCP、路由、版本、NAT 回程和报告导出 |
 | [项目维护规范](docs/35-project-maintenance.md) | 模块边界、界面规范、文件收录、定向验证与清理 |

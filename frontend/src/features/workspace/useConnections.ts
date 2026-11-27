@@ -6,7 +6,7 @@ import type { useWorkspace } from "./useWorkspace";
 type Workspace = Pick<
   ReturnType<typeof useWorkspace>,
   | "selected"
-  | "devices"
+  | "deviceById"
   | "device"
   | "sessions"
   | "session"
@@ -48,9 +48,7 @@ export function useConnections(workspace: Workspace, ui: UI) {
           endpointId: session.endpointId,
         },
         platform: ui.platformOf(
-          workspace.devices.value.find(
-            (device) => device.id === session.deviceId,
-          ),
+          workspace.deviceById.value.get(session.deviceId),
         ),
       })),
   );

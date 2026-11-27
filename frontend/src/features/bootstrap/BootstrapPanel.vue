@@ -9,6 +9,10 @@ import {
 import Icon from "../../shared/Icon.vue";
 import type { Capability } from "../../shared/types";
 import { implemented } from "../../shared/capabilities";
+import {
+  validateIPv4Interface,
+  validateIPv4Host,
+} from "../../shared/validation";
 const props = defineProps<{
   snapshot: SnapshotView;
   busy: boolean;
@@ -51,6 +55,8 @@ async function prepare() {
     snapshot: props.snapshot.id,
   };
   try {
+    if (draft.address) validateIPv4Interface(draft.address);
+    if (draft.gateway) validateIPv4Host(draft.gateway, "默认路由下一跳");
     const intent: Intent = {};
     if (draft.hostname) intent.sysname = draft.hostname;
     if (draft.iface && draft.address)

@@ -127,6 +127,28 @@ func (s *Service) StoreCredentials(c domain.Credentials) (string, error) {
 
 // A nil credential explicitly reuses the existing secret reference.
 func (s *Service) SaveConnection(id, endpointID, fingerprint string, legacy bool, credential *domain.Credentials) (domain.Device, error) {
+	return s.updateSSHConnection(id, endpointID, func(e *domain.Endpoint) (*domain.Credentials, error) {
+		e.Fingerprint, e.LegacySSH = fingerprint, legacy
+		if credential != nil {
+			if err := domain.ValidateCredentials(*credential); err != nil {
+				return nil, err
+			}
+			e.CredentialRef = domain.ID()
+		}
+		return credential, nil
+	})
+}
+
+// ForgetCredentials removes only this endpoint's reference. Historical plans may
+// still need the secret; reference-aware maintenance reclaims it once unreferenced.
+func (s *Service) ForgetCredentials(id, endpointID string) (domain.Device, error) {
+	return s.updateSSHConnection(id, endpointID, func(e *domain.Endpoint) (*domain.Credentials, error) {
+		e.CredentialRef = ""
+		return nil, nil
+	})
+}
+
+func (s *Service) updateSSHConnection(id, endpointID string, update func(*domain.Endpoint) (*domain.Credentials, error)) (domain.Device, error) {
 	unlock, err := s.gate("inventory")
 	if err != nil {
 		return domain.Device{}, err
@@ -152,21 +174,20 @@ func (s *Service) SaveConnection(id, endpointID, fingerprint string, legacy bool
 		if e.Kind != "ssh" {
 			return d, fmt.Errorf("仅 SSH 端点支持凭据和指纹设置")
 		}
-		e.Fingerprint, e.LegacySSH = fingerprint, legacy
+		credential, err := update(e)
+		if err != nil {
+			return d, err
+		}
 		if err := domain.ValidateDevice(d); err != nil {
 			return d, err
 		}
 		if credential == nil {
 			return d, s.repo.Put("device", d.ID, d)
 		}
-		if err := domain.ValidateCredentials(*credential); err != nil {
-			return d, err
-		}
 		repo, ok := s.repo.(ports.CredentialRepository)
 		if !ok {
 			return d, fmt.Errorf("存储不支持原子凭据更新")
 		}
-		e.CredentialRef = domain.ID()
 		return d, repo.SaveDeviceCredentials(d, e.CredentialRef, *credential)
 	}
 	return d, fmt.Errorf("端点不存在")

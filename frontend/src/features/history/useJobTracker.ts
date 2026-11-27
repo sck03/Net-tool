@@ -3,7 +3,6 @@ import { api } from "../../shared/api";
 import type { JobSummary } from "../../shared/types";
 
 type Callbacks = {
-  updated: (jobs: JobSummary[]) => void;
   completed: (jobs: JobSummary[]) => Promise<void>;
   error: (error: unknown) => void;
 };
@@ -56,17 +55,21 @@ export function useJobTracker(callbacks: Callbacks) {
     if (disposed || polling) return;
     polling = true;
     try {
-      const results = await Promise.allSettled(
-        active.value.map((job) => api.jobStatus(job.id)),
-      );
-      if (disposed) return;
-      const updates: JobSummary[] = [];
-      for (const result of results) {
-        if (result.status === "fulfilled") updates.push(result.value);
-        else callbacks.error(result.reason);
+      const pendingJobs = active.value;
+      for (let start = 0; start < pendingJobs.length; start += 8) {
+        const results = await Promise.allSettled(
+          pendingJobs
+            .slice(start, start + 8)
+            .map((job) => api.jobStatus(job.id)),
+        );
+        if (disposed) return;
+        const updates: JobSummary[] = [];
+        for (const result of results) {
+          if (result.status === "fulfilled") updates.push(result.value);
+          else callbacks.error(result.reason);
+        }
+        observe(updates);
       }
-      const accepted = observe(updates);
-      callbacks.updated(accepted);
       if (completions.size) {
         const pending = [...completions.values()];
         await callbacks.completed(pending);
@@ -90,5 +93,8 @@ export function useJobTracker(callbacks: Callbacks) {
   function submitted(job: JobSummary) {
     return observe([job], true)[0]!;
   }
-  return { active, observe, submitted };
+  const resolve = (job: JobSummary) => known.value.get(job.id) || job;
+  return { active, observe, submitted, resolve };
 }
+
+export type JobTracker = ReturnType<typeof useJobTracker>;

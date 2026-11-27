@@ -26,7 +26,37 @@ var rejection = regexp.MustCompile(`(?im)^\s*(?:%\s*(?:Unrecognized|Wrong|Error|
 // A pager occupies a whole control line. Marker text inside descriptions or
 // command output is data and must neither trigger input nor be stripped.
 var pager = regexp.MustCompile(`(?m)^[ \t]*(?:----[ \t]*More[ \t]*----|--More--)[ \t]*$`)
-var question = regexp.MustCompile(`(?i)(?:\[(?:y/n|yes/no)\]\s*[:?]?|(?:password|username|login)\s*:|press[^\r\n]*(?:enter|return)[^\r\n]*|(?:continue|confirm)\s*\?)\s*\z`)
+var question = regexp.MustCompile(`(?i)(?:\[(?:y/n|yes/no)\]\s*[:?]?|^\s*(?:(?:please\s+)?(?:input|enter)\s+)?(?:password|user\s*name|login)\s*:|^\s*press[^\r\n]*(?:enter|return)[^\r\n]*|^\s*(?:continue|confirm)\s*\?)\s*\z`)
+
+func configTerminator(command string) string {
+	switch command {
+	case "display current-configuration", "display saved-configuration":
+		return "return"
+	case "show running-config", "show startup-config":
+		return "end"
+	}
+	if strings.HasPrefix(command, "more ") {
+		return "return"
+	}
+	return ""
+}
+
+// Free-form configuration values and echoed commands are not control prompts,
+// even when a transport fragment ends exactly at "password:" or "[Y/N]".
+func dataLine(line []byte, command, terminator string) bool {
+	text := bytes.TrimSpace(line)
+	if bytes.Equal(text, []byte(command)) {
+		return true
+	}
+	if terminator != "" {
+		for _, prefix := range []string{"description ", "name ", "sysname ", "header "} {
+			if bytes.HasPrefix(text, []byte(prefix)) {
+				return true
+			}
+		}
+	}
+	return false
+}
 
 type chunk struct {
 	b   []byte
@@ -154,6 +184,7 @@ drained:
 	pageAt := -1
 	replyAt := 0
 	rejected := false
+	terminator := configTerminator(step.Command)
 	for {
 		select {
 		case <-ctx.Done():
@@ -181,6 +212,9 @@ drained:
 				continue
 			}
 			tail, tailStart := output.tail()
+			if dataLine(tail, step.Command, terminator) {
+				continue
+			}
 			last := pager.FindIndex(tail)
 			if last != nil && tailStart+last[0] != pageAt && last[1] == len(tail) {
 				pages++
@@ -247,16 +281,6 @@ drained:
 				s.host = expected
 				body := bytes.TrimSpace(output.data[:tailStart])
 				// A running/startup dump needs its structural terminator as well as a prompt.
-				terminator := ""
-				switch step.Command {
-				case "display current-configuration", "display saved-configuration":
-					terminator = "return"
-				case "show running-config", "show startup-config":
-					terminator = "end"
-				}
-				if strings.HasPrefix(step.Command, "more ") {
-					terminator = "return"
-				}
 				lastLine := body[bytes.LastIndexByte(body, '\n')+1:]
 				if !rejected && terminator != "" && string(bytes.TrimSpace(lastLine)) != terminator {
 					continue

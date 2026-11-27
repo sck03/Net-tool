@@ -65,7 +65,26 @@ foreach ($candidate in $candidates) {
     if (@($entries | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }).Count) { throw "Refusing linked descendant: $resolved" }
     $bytes = ($entries | Where-Object { -not $_.PSIsContainer } | Measure-Object Length -Sum).Sum
     [PSCustomObject]@{Path=$resolved; MiB=[math]::Round($bytes/1MB,2); Action=$(if ($Apply) {'Delete'} else {'Preview'})}
-    if ($Apply) { Remove-Item -LiteralPath $resolved -Recurse -Force }
+    if ($Apply) {
+        # Remove known leaves before their parents. Recursive provider deletion on
+        # Windows can otherwise stop at a directory whose children are pending deletion.
+        foreach ($leaf in $entries | Where-Object { -not $_.PSIsContainer }) {
+            Remove-Item -LiteralPath $leaf.FullName -Force
+        }
+        if ($item.PSIsContainer) {
+            $directories = @($entries | Where-Object { $_.PSIsContainer } | Sort-Object { $_.FullName.Length } -Descending) + @($item)
+            foreach ($directory in $directories) {
+                if (@(Get-ChildItem -LiteralPath $directory.FullName -Force).Count) { throw "Directory changed during cleanup: $($directory.FullName)" }
+                for ($attempt = 0; $attempt -lt 3; $attempt++) {
+                    try { Remove-Item -LiteralPath $directory.FullName -Force -ErrorAction Stop; break }
+                    catch {
+                        if ($attempt -eq 2 -or ($_.Exception.HResult -band 0xffff) -ne 145) { throw }
+                        Start-Sleep -Milliseconds 200
+                    }
+                }
+            }
+        }
+    }
     $deleted += $bytes
 }
 Write-Host ("{0}: {1:N2} MiB" -f $(if ($Apply) {'Deleted'} else {'Eligible'}), ($deleted/1MB))

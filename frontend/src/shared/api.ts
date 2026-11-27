@@ -54,6 +54,8 @@ export const api = {
     credential: Credentials | null,
   ) => call("SaveConnection", id, endpoint, fingerprint, legacy, credential),
   deleteDevice: (id: string) => call("DeleteDevice", id),
+  forgetCredentials: (id: string, endpoint: string) =>
+    call("ForgetCredentials", id, endpoint),
   connect: (id: string, endpoint: string, credential: Credentials) =>
     call("Connect", id, endpoint, credential),
   disconnect: (id: string) => call("Disconnect", id),

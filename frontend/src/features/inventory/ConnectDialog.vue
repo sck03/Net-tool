@@ -32,6 +32,7 @@ const trust = ref(false);
 const saveCredential = ref(false);
 const candidate = ref("");
 const error = ref("");
+const notice = ref("");
 const busy = ref(false);
 const reuseCredential = computed(
   () => !!selected.value.credentialRef && !credentials.value.username.trim(),
@@ -45,7 +46,26 @@ watch(auth, () => {
 watch(endpoint, () => {
   credentials.value = blankCredentials();
   saveCredential.value = false;
+  notice.value = "";
 });
+async function forgetCredentials() {
+  if (busy.value || props.connected) return;
+  busy.value = true;
+  error.value = "";
+  notice.value = "";
+  try {
+    form.value = await api.forgetCredentials(form.value.id, endpoint.value);
+    credentials.value = blankCredentials();
+    saveCredential.value = false;
+    clearProbe();
+    notice.value = "已解除此端点的凭据保存，下次连接需重新输入。";
+    emit("changed");
+  } catch (e) {
+    error.value = errorText(e);
+  } finally {
+    busy.value = false;
+  }
+}
 function clearProbe() {
   candidate.value = "";
   trust.value = false;
@@ -214,6 +234,18 @@ async function connect() {
             <p v-if="selected.credentialRef" class="muted">
               留空用户名使用已保存凭据；填写用户名后可更新认证信息。
             </p>
+            <button
+              v-if="selected.credentialRef"
+              type="button"
+              class="text-button danger-text"
+              :disabled="busy || connected"
+              @click="forgetCredentials"
+            >
+              忘记此端点凭据
+            </button>
+            <p v-if="selected.credentialRef && connected" class="muted">
+              请先断开连接，再忘记凭据。
+            </p>
           </div>
           <p v-else class="notice">
             {{
@@ -225,6 +257,7 @@ async function connect() {
             }}
           </p>
           <p v-if="error" class="error-box" role="alert">{{ error }}</p>
+          <p v-if="notice" class="notice" role="status">{{ notice }}</p>
           <footer>
             <button type="button" :disabled="busy" @click="emit('close')">
               取消</button

@@ -80,3 +80,41 @@ func TestSaveDeviceRejectsDuplicateEndpointIDs(t *testing.T) {
 		t.Fatal("save mutated input endpoints")
 	}
 }
+
+func TestForgetCredentialsPreservesOtherReferences(t *testing.T) {
+	f := setup(t, "comware5")
+	d, err := f.s.SaveDevice(domain.Device{Name: "ssh", Platform: "comware5", Endpoints: []domain.Endpoint{
+		{Kind: "ssh", Host: "192.0.2.1", Port: 22},
+		{Kind: "ssh", Host: "192.0.2.2", Port: 22},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err = f.s.SaveConnection(d.ID, d.Endpoints[0].ID, "fingerprint", true, &domain.Credentials{Username: "admin", Password: "test-only"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	secret := d.Endpoints[0].CredentialRef
+	d.Endpoints[1].CredentialRef = secret
+	d, err = f.s.SaveDevice(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err = f.s.ForgetCredentials(d.ID, d.Endpoints[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, err := f.s.Device(d.ID)
+	if err != nil || saved.Endpoints[0].CredentialRef != "" || saved.Endpoints[1].CredentialRef != secret || saved.Endpoints[0].Fingerprint != "fingerprint" || !saved.Endpoints[0].LegacySSH {
+		t.Fatalf("forget damaged endpoint settings: %+v %v", saved, err)
+	}
+	if _, err := (storage.Secrets{Store: f.db}).Get(secret); err != nil {
+		t.Fatalf("shared secret deleted: %v", err)
+	}
+	if _, err := f.s.ForgetCredentials(d.ID, "missing"); err == nil {
+		t.Fatal("unknown endpoint accepted")
+	}
+	if _, err := f.s.ForgetCredentials(f.d.ID, f.d.Endpoints[0].ID); err == nil {
+		t.Fatal("sim endpoint accepted")
+	}
+}
