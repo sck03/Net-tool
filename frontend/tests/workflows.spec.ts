@@ -255,6 +255,7 @@ test("browser harness rejects physical device endpoints", async ({ page }) => {
         protectedInterfaces: [],
         createdAt: "",
       },
+      crypto.randomUUID().replaceAll("-", ""),
     ],
   });
   expect(response.status()).toBe(400);

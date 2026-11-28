@@ -43,3 +43,63 @@ func BenchmarkMaximumAudit(b *testing.B) {
 		}
 	}
 }
+
+func repeatedAddressFixture() AuditInput {
+	var input AuditInput
+	for device := range 16 {
+		var config strings.Builder
+		for iface := range 256 {
+			fmt.Fprintf(&config, "interface LoopBack%d\n ip address 192.0.2.1 24\nquit\n", iface)
+		}
+		input.Devices = append(input.Devices, AuditDevice{Name: fmt.Sprintf("device-%d", device), Platform: "comware7", Config: config.String()})
+	}
+	return input
+}
+func TestAuditRepeatedAddressRetainsAllDistinctDevicePairs(t *testing.T) {
+	r, err := ReviewConfigs(context.Background(), repeatedAddressFixture())
+	if err != nil {
+		t.Fatal(err)
+	}
+	duplicates := 0
+	for _, f := range r.Findings {
+		if f.Code == "duplicate-address" {
+			duplicates++
+		}
+	}
+	// 120 pairs between devices and 16 within-device duplicates.
+	if duplicates != 136 || len(r.Addresses) != 4096 {
+		t.Fatalf("lost findings or inventory: %d %d", duplicates, len(r.Addresses))
+	}
+}
+func BenchmarkAuditRepeatedAddress(b *testing.B) {
+	input := repeatedAddressFixture()
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, err := ReviewConfigs(context.Background(), input); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+func TestAuditOverlappingMasksAreDeduplicatedBeforeFormatting(t *testing.T) {
+	input := AuditInput{}
+	for device, bits := range []int{16, 24} {
+		var config strings.Builder
+		for iface := range 256 {
+			fmt.Fprintf(&config, "interface LoopBack%d\n ip address 10.0.0.%d %d\nquit\n", iface, iface%254+1, bits)
+		}
+		input.Devices = append(input.Devices, AuditDevice{Name: fmt.Sprintf("device-%d", device), Platform: "comware7", Config: config.String()})
+	}
+	r, err := ReviewConfigs(context.Background(), input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	overlaps := 0
+	for _, f := range r.Findings {
+		if f.Code == "overlapping-masks" {
+			overlaps++
+		}
+	}
+	if overlaps != 1 {
+		t.Fatalf("overlap semantics changed: %d", overlaps)
+	}
+}

@@ -21,6 +21,7 @@ test("collection completion restores the current baseline after A to B to A", as
         identity: undefined,
         endpoints: [endpoint],
       },
+      crypto.randomUUID().replaceAll("-", ""),
     ],
   });
   await page.reload();
@@ -104,7 +105,7 @@ test("history observed completion runs synchronization exactly once before any s
   await page.waitForLoadState("networkidle");
   let refreshes = 0;
   page.on("request", (request) => {
-    if (request.url().endsWith("/api/Devices")) refreshes++;
+    if (request.url().endsWith("/api/Sessions")) refreshes++;
   });
   await page.clock.runFor(1300);
   await expect.poll(() => refreshes).toBe(1);

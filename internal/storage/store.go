@@ -161,6 +161,9 @@ func (s *Store) putRecord(db recordWriter, kind, id string, value any, packer *r
 	if err != nil {
 		return err
 	}
+	if err := s.syncEndpointOwners(db, kind, id, plain); err != nil {
+		return err
+	}
 	return syncReferences(db, kind, id, plain)
 }
 func (s *Store) Get(kind, id string, value any) error {
@@ -220,6 +223,9 @@ func (s *Store) ClaimedJob(requestID string) (string, error) {
 	return id, err
 }
 func (s *Store) Delete(kind, id string) error {
+	if kind == "device" {
+		return s.DeleteDevice(id)
+	}
 	if kind == "snapshot" {
 		_, err := s.db.Exec("DELETE FROM records WHERE (kind='snapshot' AND id=?) OR (kind='source' AND device=?)", id, id)
 		return err

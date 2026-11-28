@@ -11,6 +11,11 @@ import (
 
 func (s *Store) StorageStats() (domain.StorageStats, error) {
 	r := domain.StorageStats{Records: map[string]int{}}
+	tx, err := s.readDB.BeginTx(context.Background(), &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return r, err
+	}
+	defer tx.Rollback()
 	var pages, free, size int64
 	for _, q := range []struct {
 		sql    string
@@ -19,12 +24,12 @@ func (s *Store) StorageStats() (domain.StorageStats, error) {
 		{"PRAGMA page_count", &pages}, {"PRAGMA freelist_count", &free}, {"PRAGMA page_size", &size},
 		{"SELECT coalesce(sum(length(body)+coalesce(length(summary),0)),0) FROM records", &r.RecordBytes},
 	} {
-		if err := s.db.QueryRow(q.sql).Scan(q.target); err != nil {
+		if err := tx.QueryRow(q.sql).Scan(q.target); err != nil {
 			return r, err
 		}
 	}
 	r.DatabaseBytes, r.ReclaimableBytes = pages*size, free*size
-	rows, err := s.db.Query("SELECT kind,count(*) FROM records GROUP BY kind")
+	rows, err := tx.Query("SELECT kind,count(*) FROM records GROUP BY kind")
 	if err != nil {
 		return r, err
 	}

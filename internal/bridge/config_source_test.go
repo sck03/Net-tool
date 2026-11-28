@@ -7,6 +7,7 @@ import (
 	"networkworkbench/internal/session/cli"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 )
 
@@ -81,5 +82,46 @@ func TestTextPagingNormalizesInvalidUTF8BeforeSplitting(t *testing.T) {
 	}
 	if joined.String() != cli.Redact(strings.ToValidUTF8(text, "�")) || strings.Contains(joined.String(), "invalid-byte-secret") {
 		t.Fatal("normalization lost visible text or exposed a secret")
+	}
+}
+
+func TestConfigSourceIdleExpiryAndRefresh(t *testing.T) {
+	repo := &sourceRepository{text: "fixture"}
+	service := application.New(repo, nil, nil, nil)
+	defer service.Close()
+	app, _ := New(service, Options{})
+	defer app.configSource.clear()
+	if _, err := app.SnapshotSource("snapshot", "running", 1); err != nil {
+		t.Fatal(err)
+	}
+	c := &app.configSource
+	c.Lock()
+	c.keepAlive(0)
+	// The old callback may be waiting for this lock. Renewing must protect the
+	// current pages even if stopping that callback is already too late.
+	c.keepAlive(time.Hour)
+	c.Unlock()
+	time.Sleep(10 * time.Millisecond)
+	if _, err := app.SnapshotSource("snapshot", "running", 1); err != nil || repo.reads != 1 {
+		t.Fatal("old expiry cleared refreshed source", err)
+	}
+	c.Lock()
+	c.keepAlive(time.Millisecond)
+	c.Unlock()
+	deadline := time.Now().Add(time.Second)
+	for {
+		c.Lock()
+		empty := c.offsets == nil
+		c.Unlock()
+		if empty {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("idle source retained")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if _, err := app.SnapshotSource("snapshot", "running", 1); err != nil || repo.reads != 2 {
+		t.Fatal("expired source could not reload", err)
 	}
 }

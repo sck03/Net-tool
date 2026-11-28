@@ -99,7 +99,16 @@ type SnapshotRepository interface {
 	SnapshotView(id string) (domain.SnapshotView, error)
 	SnapshotSource(id, source string) (string, error)
 }
+type InventoryRepository interface {
+	// The caller supplies a stable creation ID. Replays return the accepted device;
+	// deletion keeps the claim so a delayed create cannot resurrect it.
+	CreateDevice(domain.Device) (domain.Device, error)
+	// DeleteDevice atomically removes the inventory, endpoint ownership and simulator.
+	DeleteDevice(string) error
+}
+
 type Repository interface {
+	InventoryRepository
 	RecordRepository
 	HistoryRepository
 	JobRepository

@@ -66,10 +66,19 @@ func ValidateDevice(d Device) error {
 	return nil
 }
 
+// IP literals are compared by address, including IPv4-mapped IPv6. DNS names
+// are case-insensitive and their optional absolute-name suffix is immaterial.
+func NormalizeHost(host string) string {
+	if ip, err := netip.ParseAddr(host); err == nil {
+		return ip.Unmap().String()
+	}
+	return strings.TrimSuffix(strings.ToLower(host), ".")
+}
+
 func EndpointKey(e Endpoint) string {
 	switch e.Kind {
 	case "ssh":
-		return fmt.Sprintf("ssh/%s/%d", strings.ToLower(e.Host), e.Port)
+		return fmt.Sprintf("ssh/%s/%d", NormalizeHost(e.Host), e.Port)
 	case "serial":
 		return "serial/" + strings.ToLower(e.SerialPort)
 	default:

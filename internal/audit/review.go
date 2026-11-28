@@ -72,7 +72,7 @@ func ReviewConfigs(ctx context.Context, input AuditInput) (AuditReport, error) {
 			r.Addresses = append(r.Addresses, AuditAddress{ip.device, ip.iface, ip.prefix.String(), ip.prefix.Masked().String()})
 		}
 	}
-	if err := crossDeviceRules(ctx, input, parsed, reserved, add); err != nil {
+	if err := crossDeviceRules(ctx, input, parsed, reserved, add, func() bool { return len(r.Findings) >= 512 }); err != nil {
 		return r, err
 	}
 	if len(r.Findings) == 512 {

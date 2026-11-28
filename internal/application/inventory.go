@@ -2,6 +2,7 @@ package application
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"networkworkbench/internal/domain"
 	"networkworkbench/internal/ports"
@@ -28,12 +29,50 @@ func (s *Service) Device(id string) (domain.Device, error) {
 	return d, err
 }
 
-func (s *Service) SaveDevice(d domain.Device) (domain.Device, error) {
+// LookupDevice distinguishes absence from an unsuccessful read for UI reconciliation.
+func (s *Service) LookupDevice(id string) (*domain.Device, error) {
+	d, err := s.Device(id)
+	if errors.Is(err, ports.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &d, nil
+}
+
+func (s *Service) SaveDevice(d domain.Device, requestID string) (domain.Device, error) {
+	creating := d.ID == ""
+	if creating && !domain.ValidID(requestID) {
+		return d, fmt.Errorf("新建档案需要有效且稳定的请求标识")
+	}
+	if !creating && requestID != "" {
+		return d, fmt.Errorf("编辑档案不接受新建请求标识")
+	}
+	unlock, err := s.gate("inventory")
+	if err != nil {
+		return d, err
+	}
+	defer unlock()
+	if creating {
+		d.ID = requestID
+		accepted, err := s.Device(d.ID)
+		if err == nil {
+			return accepted, nil
+		}
+		if !errors.Is(err, ports.ErrNotFound) {
+			return d, err
+		}
+	}
+
 	if s.drivers[d.Platform] == nil && !(d.Platform == domain.AutoPlatform && s.detector != nil) {
 		return d, fmt.Errorf("系统分支尚未注册")
 	}
 	d.Endpoints = append([]domain.Endpoint(nil), d.Endpoints...)
 	for i := range d.Endpoints {
+		if d.Endpoints[i].Kind == "ssh" {
+			d.Endpoints[i].Host = domain.NormalizeHost(d.Endpoints[i].Host)
+		}
 		if d.Endpoints[i].ID == "" {
 			d.Endpoints[i].ID = domain.ID()
 		}
@@ -41,13 +80,7 @@ func (s *Service) SaveDevice(d domain.Device) (domain.Device, error) {
 	if err := domain.ValidateDevice(d); err != nil {
 		return d, err
 	}
-	unlock, err := s.gate("inventory")
-	if err != nil {
-		return d, err
-	}
-	defer unlock()
-	if d.ID == "" {
-		d.ID = domain.ID()
+	if creating {
 		d.CreatedAt = domain.Now()
 		d.Identity = nil
 	} else {
@@ -69,31 +102,10 @@ func (s *Service) SaveDevice(d domain.Device) (domain.Device, error) {
 	if _, e := s.liveFor(d.ID); e == nil {
 		return d, fmt.Errorf("修改档案前请先断开连接")
 	}
-	keys := make(map[string]struct{}, len(d.Endpoints))
-	for _, e := range d.Endpoints {
-		if e.Kind != "sim" {
-			keys[domain.EndpointKey(e)] = struct{}{}
-		}
+	if creating {
+		return s.repo.CreateDevice(d)
 	}
-	if len(keys) != 0 {
-		for b, err := range s.repo.Records("device") {
-			if err != nil {
-				return d, err
-			}
-			var other domain.Device
-			if err := json.Unmarshal(b, &other); err != nil {
-				return d, err
-			}
-			if other.ID == d.ID {
-				continue
-			}
-			for _, e := range other.Endpoints {
-				if _, exists := keys[domain.EndpointKey(e)]; exists {
-					return d, fmt.Errorf("端点已属于 %s，请在同一档案中管理", other.Name)
-				}
-			}
-		}
-	}
+
 	return d, s.repo.Put("device", d.ID, d)
 }
 
@@ -111,13 +123,13 @@ func (s *Service) DeleteDevice(id string) error {
 	if _, e := s.liveFor(id); e == nil {
 		return fmt.Errorf("删除档案前请断开连接")
 	}
-	if err := s.repo.Delete("device", id); err != nil {
+	if err := s.repo.DeleteDevice(id); err != nil {
 		return err
 	}
 	if cache, ok := s.connector.(ports.DeviceForgetter); ok {
 		cache.Forget(id)
 	}
-	return s.repo.Delete("sim", id)
+	return nil
 }
 
 func (s *Service) StoreCredentials(c domain.Credentials) (string, error) {

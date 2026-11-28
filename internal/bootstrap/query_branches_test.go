@@ -16,7 +16,7 @@ func TestRuntimeUsesExactFamilyQueryAllowlist(t *testing.T) {
 	}
 	defer runtime.Close()
 	for _, family := range commands.Families() {
-		d, err := runtime.Service.SaveDevice(domain.Device{Name: family.ID, Platform: family.ID, Endpoints: []domain.Endpoint{{Kind: "sim"}}})
+		d, err := runtime.Service.SaveDevice(domain.Device{Name: family.ID, Platform: family.ID, Endpoints: []domain.Endpoint{{Kind: "sim"}}}, domain.ID())
 		if err != nil {
 			t.Fatal(err)
 		}

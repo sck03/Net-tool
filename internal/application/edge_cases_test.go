@@ -88,7 +88,7 @@ func TestProtectedUnchangedInterfaceDoesNotBreakSaveVerification(t *testing.T) {
 	}
 	d, _ := f.s.Device(f.d.ID)
 	d.ProtectedInterfaces = []string{"GigabitEthernet1/0/24"}
-	d, err := f.s.SaveDevice(d)
+	d, err := f.s.SaveDevice(d, "")
 	if err != nil {
 		t.Fatal(err)
 	}

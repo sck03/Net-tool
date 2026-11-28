@@ -34,7 +34,7 @@ func New(service *application.Service, options Options) (*App, func(context.Cont
 	a := &App{service: service, ctx: context.Background(), options: options}
 	return a, func(ctx context.Context) { a.ctx = ctx }
 }
-func (a *App) Device(id string) (domain.Device, error)           { return a.service.Device(id) }
+func (a *App) Device(id string) (*domain.Device, error)          { return a.service.LookupDevice(id) }
 func (a *App) Devices() ([]domain.Device, error)                 { return a.service.Devices() }
 func (a *App) CommandReference(platform string) []commands.Entry { return commands.Reference(platform) }
 func (a *App) ReviewConfigs(input audit.AuditInput) (audit.AuditReport, error) {
@@ -44,7 +44,7 @@ func (a *App) ReviewConfigs(input audit.AuditInput) (audit.AuditReport, error) {
 }
 func (a *App) ReadCommands(id string) ([]string, error)     { return a.service.ReadCommands(id) }
 func (a *App) Sessions() ([]application.SessionInfo, error) { return a.service.Sessions() }
-func (a *App) SaveDevice(d domain.Device) (domain.Device, error) {
+func (a *App) SaveDevice(d domain.Device, requestID string) (domain.Device, error) {
 	if a.options.Review {
 		for _, e := range d.Endpoints {
 			if e.Kind != "sim" {
@@ -52,7 +52,7 @@ func (a *App) SaveDevice(d domain.Device) (domain.Device, error) {
 			}
 		}
 	}
-	return a.service.SaveDevice(d)
+	return a.service.SaveDevice(d, requestID)
 }
 func (a *App) DeleteDevice(id string) error               { return a.service.DeleteDevice(id) }
 func (a *App) StorageStats() (domain.StorageStats, error) { return a.service.StorageStats() }

@@ -7,7 +7,6 @@ import (
 	"crypto/cipher"
 	"crypto/rand"
 	"encoding/binary"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -19,7 +18,7 @@ import (
 
 const (
 	maxBackupRecords        = 10000000
-	backupMagic             = "NWBK6"
+	backupMagic             = "NWBK7"
 	backupHeaderSize        = 5 + 16 + 12
 	maxBackupRecord         = maxRecord + 1024
 	MaxBackupFileSize int64 = 64 << 30
@@ -153,7 +152,7 @@ func (s *Store) ImportFrom(ctx context.Context, reader io.Reader, password strin
 	source := &io.LimitedReader{R: reader, N: MaxBackupFileSize + 1}
 	header := make([]byte, backupHeaderSize)
 	if _, err := io.ReadFull(source, header); err != nil || string(header[:5]) != backupMagic {
-		return fmt.Errorf("备份格式无效；仅支持当前 NWBK6 格式")
+		return fmt.Errorf("备份格式无效；仅支持当前 NWBK7 格式")
 	}
 	aead := backupCipher(password, header[5:21])
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -246,7 +245,7 @@ func (s *Store) ImportFrom(ctx context.Context, reader io.Reader, password strin
 			if err := json.Unmarshal(r.Body, &j); err != nil {
 				return err
 			}
-			if j.ID != r.ID || !validRecordID(j.PlanID) || j.RequestID == "" || len(j.RequestID) > 128 {
+			if j.ID != r.ID || !domain.ValidID(j.PlanID) || j.RequestID == "" || len(j.RequestID) > 128 {
 				return fmt.Errorf("备份作业标识无效")
 			}
 			if len(j.Events) != 0 || j.EventCount < 0 {
@@ -272,6 +271,9 @@ func (s *Store) ImportFrom(ctx context.Context, reader io.Reader, password strin
 		if _, err := insert.Exec(r.Kind, r.ID, encrypted, r.Updated, device, summary, pending, identity); err != nil {
 			return err
 		}
+		if err := s.syncEndpointOwners(tx, r.Kind, r.ID, r.Body); err != nil {
+			return err
+		}
 		if err := syncReferences(tx, r.Kind, r.ID, r.Body); err != nil {
 			return err
 		}
@@ -279,21 +281,13 @@ func (s *Store) ImportFrom(ctx context.Context, reader io.Reader, password strin
 	return fmt.Errorf("备份未正常结束")
 }
 
-func validRecordID(id string) bool {
-	if len(id) != 32 {
-		return false
-	}
-	_, err := hex.DecodeString(id)
-	return err == nil
-}
-
 func validateBackupRecord(r backupRecord) error {
 	switch r.Kind {
-	case "device", "snapshot", "source", "plan", "job", "event", "secret", "sim":
+	case "device", "device-create", "snapshot", "source", "plan", "job", "event", "secret", "sim":
 	default:
 		return fmt.Errorf("备份记录类型无效")
 	}
-	if !validRecordID(r.ID) || len(r.Body) > maxRecord || !json.Valid(r.Body) {
+	if !domain.ValidID(r.ID) || len(r.Body) > maxRecord || !json.Valid(r.Body) {
 		return fmt.Errorf("备份记录无效或超过 16 MiB")
 	}
 	if r.Kind == "device" {

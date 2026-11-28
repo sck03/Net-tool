@@ -42,6 +42,7 @@ export async function createDevice(
         protectedInterfaces: [],
         createdAt: "",
       },
+      crypto.randomUUID().replaceAll("-", ""),
     ],
   });
   expect(response.ok()).toBeTruthy();

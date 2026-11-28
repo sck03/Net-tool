@@ -28,6 +28,7 @@ export function useWorkspace(reportError: (error: unknown) => void) {
   let sessionSerial = 0;
   let sessionUncertain = false;
   const deviceRequests = new Map<string, number>();
+  let deviceSerial = 0;
   let historySerial = 0;
   let snapshotSerial = 0;
   let disposed = false;
@@ -79,11 +80,12 @@ export function useWorkspace(reportError: (error: unknown) => void) {
     const serial = ++refreshSerial;
     const ds = await api.devices();
     if (disposed || serial !== refreshSerial) return;
+    deviceRequests.clear();
     devices.value = ds;
   }
   function acceptDevice(value: Device) {
     ++refreshSerial;
-    deviceRequests.set(value.id, (deviceRequests.get(value.id) || 0) + 1);
+    deviceRequests.delete(value.id);
     const index = devices.value.findIndex((d) => d.id === value.id);
     const next = [...devices.value];
     if (index < 0) next.push(value);
@@ -96,10 +98,17 @@ export function useWorkspace(reportError: (error: unknown) => void) {
     devices.value = devices.value.filter((d) => d.id !== id);
   }
   async function refreshDevice(id: string) {
-    const serial = (deviceRequests.get(id) || 0) + 1;
+    const serial = ++deviceSerial;
     deviceRequests.set(id, serial);
-    const value = await api.device(id);
-    if (!disposed && deviceRequests.get(id) === serial) acceptDevice(value);
+    try {
+      const value = await api.device(id);
+      if (disposed || deviceRequests.get(id) !== serial) return undefined;
+      if (value) acceptDevice(value);
+      else forgetDevice(id);
+      return value;
+    } finally {
+      if (deviceRequests.get(id) === serial) deviceRequests.delete(id);
+    }
   }
   async function reconcileConnection(id: string) {
     const current = selectionGuard();
@@ -315,6 +324,7 @@ export function useWorkspace(reportError: (error: unknown) => void) {
     selectionGuard,
     refresh,
     refreshDevices,
+    refreshDevice,
     acceptDevice,
     forgetDevice,
     reconcileConnection,

@@ -12,7 +12,7 @@ func TestQueryResultOwnershipAndRelease(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer runtime.Close()
-	d, err := runtime.App.SaveDevice(domain.Device{Name: "Query", Platform: "comware7", Endpoints: []domain.Endpoint{{Kind: "sim"}}})
+	d, err := runtime.App.SaveDevice(domain.Device{Name: "Query", Platform: "comware7", Endpoints: []domain.Endpoint{{Kind: "sim"}}}, domain.ID())
 	if err != nil {
 		t.Fatal(err)
 	}

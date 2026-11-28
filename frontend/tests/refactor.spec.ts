@@ -49,6 +49,7 @@ test("job completing while another device is selected restores the new baseline"
         identity: undefined,
         endpoints: [{ ...endpoint }],
       },
+      crypto.randomUUID().replaceAll("-", ""),
     ],
   });
   const second = (await response.json()).result;

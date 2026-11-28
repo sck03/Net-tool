@@ -17,6 +17,7 @@ test("A to B to A while status is pending keeps completion and restores baseline
         identity: undefined,
         endpoints: [{ ...endpoint }],
       },
+      crypto.randomUUID().replaceAll("-", ""),
     ],
   });
   // API fixture creation bypasses UI inventory mutations; reload its read model.

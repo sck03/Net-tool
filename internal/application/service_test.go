@@ -34,7 +34,7 @@ func setup(t *testing.T, platform string) fixture {
 	sim := simulator.New(db)
 	s := application.New(db, storage.Secrets{Store: db}, sim, map[string]ports.Driver{platform: comware.Driver{Platform: platform}})
 	t.Cleanup(func() { s.Close(); db.Close() })
-	d, err := s.SaveDevice(domain.Device{Name: "Test", Platform: platform, Endpoints: []domain.Endpoint{{Kind: "sim"}}})
+	d, err := s.SaveDevice(domain.Device{Name: "Test", Platform: platform, Endpoints: []domain.Endpoint{{Kind: "sim"}}}, domain.ID())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -341,7 +341,7 @@ func TestProtectedPortAndReadOnlyTerminal(t *testing.T) {
 	}
 	d, _ := f.s.Device(f.d.ID)
 	d.ProtectedInterfaces = []string{"GigabitEthernet1/0/24"}
-	if _, err := f.s.SaveDevice(d); err != nil {
+	if _, err := f.s.SaveDevice(d, ""); err != nil {
 		t.Fatal(err)
 	}
 	snap, err := f.s.Connect(context.Background(), d.ID, d.Endpoints[0].ID, domain.Credentials{})

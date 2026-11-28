@@ -1,12 +1,12 @@
 # 实现与需求对照
 
-版本：0.2.0-review.29。本文描述实际源码；设计中尚未落实的内容以本表和 [STATUS](STATUS.md)为准。最新的校验、规划、历史与资源优化见 [本轮设计](41-planning-validation-history.md)，扩展约束见 [维护规范](35-project-maintenance.md)。
+版本：0.2.0-review.32。本文描述实际源码；设计中尚未落实的内容以本表和 [STATUS](STATUS.md)为准。最新的库存一致性与资源优化见 [本轮设计](44-inventory-atomicity-audit-budget.md)，扩展约束见 [维护规范](35-project-maintenance.md)。
 
 ## 需求到代码
 
 | 需求 | 实现 | 验证 / 边界 |
 |---|---|---|
-| FR-01 档案/端点 | [inventory.go](../internal/application/inventory.go)、[DeviceDialog](../frontend/src/features/inventory/DeviceDialog.vue)、[useEnvironment](../frontend/src/features/workspace/useEnvironment.ts) | 多端点、分组、保护接口、端点去重、环境切换与返回、默认真实 SSH/Console、演示复用 |
+| FR-01 档案/端点 | [inventory.go](../internal/application/inventory.go)、[DeviceDialog](../frontend/src/features/inventory/DeviceDialog.vue)、[useEnvironment](../frontend/src/features/workspace/useEnvironment.ts) | 多端点、分组、保护接口、稳定创建标识、原子删除、规范化端点事务索引、定向结果核对、环境切换与演示复用 |
 | FR-02 Console | [transport.go](../internal/transport/transport.go) | COM 枚举、波特率、数据位、校验、停止位；仅无流控，需已登录用户视图；硬件未测 |
 | FR-03 SSH | 同上、[ConnectDialog](../frontend/src/features/inventory/ConnectDialog.vue) | 密码/私钥、候选指纹与显式信任、严格校验；按端点显式启用旧设备算法；弹窗目标固定、保存状态与连接结果分开刷新 |
 | FR-04 识别/能力 | [discovery](../internal/adapters/discovery/detector.go)、[版本签名](../internal/adapters/commands/identify.go)、各驱动、[catalog](../profiles/catalog.json) | 自动读取版本并选择六分支，手动指定仍校验；Comware 解析两款目标型号/序列号/模式，其他硬件字段待完善；实机写入无认证则关闭 |

@@ -1,7 +1,6 @@
 import type { Device, Credentials, Intent } from "./types";
 import type { AuditInput } from "./audit";
-import type { BridgeContract } from "./contract";
-import { normalizeResult } from "./generated-contract";
+import { normalizeResult, type BridgeContract } from "./generated-contract";
 declare global {
   interface Window {
     go?: { bridge?: { App?: Partial<BridgeContract> } };
@@ -46,7 +45,8 @@ export const api = {
   devices: () => call("Devices"),
   device: (id: string) => call("Device", id),
   sessions: () => call("Sessions"),
-  saveDevice: (device: Device) => call("SaveDevice", device),
+  saveDevice: (device: Device, requestID = "") =>
+    call("SaveDevice", device, requestID),
   saveConnection: (
     id: string,
     endpoint: string,

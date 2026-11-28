@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-const Version = "0.2.0-review.31"
+const Version = "0.2.0-review.32"
 
 func ID() string {
 	var b [16]byte
@@ -17,6 +17,14 @@ func ID() string {
 		panic(err)
 	}
 	return hex.EncodeToString(b[:])
+}
+
+func ValidID(id string) bool {
+	if len(id) != 32 {
+		return false
+	}
+	_, err := hex.DecodeString(id)
+	return err == nil
 }
 
 // Fixed precision preserves chronological order when persisted as indexed text.

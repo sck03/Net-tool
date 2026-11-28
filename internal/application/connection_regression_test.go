@@ -28,7 +28,7 @@ func regressionService(t *testing.T) (*Service, *storage.Store) {
 
 func TestConnectionCredentialsReuseAndExclusiveAuthentication(t *testing.T) {
 	s, db := regressionService(t)
-	d, err := s.SaveDevice(domain.Device{Name: "SSH", Platform: "comware5", Endpoints: []domain.Endpoint{{Kind: "ssh", Host: "192.0.2.1", Port: 22}}})
+	d, err := s.SaveDevice(domain.Device{Name: "SSH", Platform: "comware5", Endpoints: []domain.Endpoint{{Kind: "ssh", Host: "192.0.2.1", Port: 22}}}, domain.ID())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +62,7 @@ func TestConnectionCredentialsReuseAndExclusiveAuthentication(t *testing.T) {
 
 func TestClosedTransportInvalidatesLeaseAndAllowsReconnect(t *testing.T) {
 	s, _ := regressionService(t)
-	d, err := s.SaveDevice(domain.Device{Name: "Simulation", Platform: "comware5", Endpoints: []domain.Endpoint{{Kind: "sim"}}})
+	d, err := s.SaveDevice(domain.Device{Name: "Simulation", Platform: "comware5", Endpoints: []domain.Endpoint{{Kind: "sim"}}}, domain.ID())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestClosedTransportInvalidatesLeaseAndAllowsReconnect(t *testing.T) {
 
 func TestExistingSimulatorPlatformCannotBeChanged(t *testing.T) {
 	s, _ := regressionService(t)
-	d, err := s.SaveDevice(domain.Device{Name: "Simulation", Platform: "comware5", Endpoints: []domain.Endpoint{{Kind: "sim"}}})
+	d, err := s.SaveDevice(domain.Device{Name: "Simulation", Platform: "comware5", Endpoints: []domain.Endpoint{{Kind: "sim"}}}, domain.ID())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func TestExistingSimulatorPlatformCannotBeChanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Platform = "comware7"
-	if _, err := s.SaveDevice(d); err == nil {
+	if _, err := s.SaveDevice(d, ""); err == nil {
 		t.Fatal("changed platform of persisted simulator")
 	}
 	if _, err := s.Connect(context.Background(), d.ID, d.Endpoints[0].ID, domain.Credentials{}); err != nil {

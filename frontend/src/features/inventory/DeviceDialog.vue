@@ -28,6 +28,7 @@ const form = ref<Device>(
         createdAt: "",
       },
 );
+const creationID = props.device ? "" : crypto.randomUUID().replaceAll("-", "");
 const protectedNames = ref(form.value.protectedInterfaces.join(", "));
 const error = ref("");
 const busy = ref(false);
@@ -51,7 +52,18 @@ async function save() {
       .split(",")
       .map((v) => v.trim())
       .filter(Boolean);
-    emit("saved", await api.saveDevice(form.value));
+    let saved: Device;
+    try {
+      saved = await api.saveDevice(form.value, creationID);
+    } catch (failure) {
+      // A lost reply is not proof that creation failed. Reuse the same key on
+      // subsequent attempts and reconcile only this device, never all inventory.
+      if (!creationID) throw failure;
+      const accepted = await api.device(creationID).catch(() => null);
+      if (!accepted) throw failure;
+      saved = accepted;
+    }
+    emit("saved", saved);
   } catch (e) {
     error.value = errorText(e);
   } finally {

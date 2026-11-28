@@ -16,6 +16,7 @@ type Workspace = {
   sessions: Readonly<Ref<SessionInfo[]>>;
   selectionGuard: () => () => boolean;
   refreshDevices: () => Promise<void>;
+  refreshDevice: (id: string) => Promise<Device | null | undefined>;
   refreshSessions: () => Promise<void>;
   acceptDevice: (device: Device) => void;
   forgetDevice: (id: string) => void;
@@ -53,7 +54,14 @@ export function useDeviceActions(workspace: Workspace, ui: UI) {
     if (!device) return;
     const current = workspace.selectionGuard();
     await ui.action(async () => {
-      await api.deleteDevice(device.id);
+      try {
+        await api.deleteDevice(device.id);
+      } catch (failure) {
+        // Only a successful nullable lookup confirms absence; read failures or
+        // stale results must not remove an existing device from the UI.
+        const remaining = await workspace.refreshDevice(device.id);
+        if (remaining !== null) throw failure;
+      }
       if (current()) await ui.select("");
       workspace.forgetDevice(device.id);
       if (!workspace.device.value)

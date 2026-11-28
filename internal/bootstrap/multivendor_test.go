@@ -14,7 +14,7 @@ func TestMultiVendorReadOnlyWorkflow(t *testing.T) {
 	defer r.Close()
 	for _, platform := range []string{"vrp5", "vrp8", "rgos11", "rgos12"} {
 		t.Run(platform, func(t *testing.T) {
-			d, err := r.Service.SaveDevice(domain.Device{Name: platform, Platform: platform, Endpoints: []domain.Endpoint{{Kind: "sim"}}})
+			d, err := r.Service.SaveDevice(domain.Device{Name: platform, Platform: platform, Endpoints: []domain.Endpoint{{Kind: "sim"}}}, domain.ID())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -60,7 +60,7 @@ func TestMultiVendorReadOnlyWorkflow(t *testing.T) {
 			}
 		})
 	}
-	if _, err := r.Service.SaveDevice(domain.Device{Name: "unknown", Platform: "unknown", Endpoints: []domain.Endpoint{{Kind: "sim"}}}); err == nil {
+	if _, err := r.Service.SaveDevice(domain.Device{Name: "unknown", Platform: "unknown", Endpoints: []domain.Endpoint{{Kind: "sim"}}}, domain.ID()); err == nil {
 		t.Fatal("unknown platform accepted")
 	}
 }

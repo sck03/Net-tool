@@ -391,7 +391,7 @@ export interface BridgeContract {
     arg4: string,
   ): Promise<Plan>;
   DeleteDevice(arg1: string): Promise<void>;
-  Device(arg1: string): Promise<Device>;
+  Device(arg1: string): Promise<Device | null>;
   Devices(): Promise<Device[]>;
   Disconnect(arg1: string): Promise<void>;
   Execute(
@@ -442,7 +442,7 @@ export interface BridgeContract {
     arg4: boolean,
     arg5: Credentials | null,
   ): Promise<Device>;
-  SaveDevice(arg1: Device): Promise<Device>;
+  SaveDevice(arg1: Device, arg2: string): Promise<Device>;
   SerialPorts(): Promise<SerialPort[]>;
   Sessions(): Promise<SessionInfo[]>;
   SimulationFault(arg1: string, arg2: string): Promise<void>;

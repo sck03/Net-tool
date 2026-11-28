@@ -16,15 +16,18 @@ export async function ensureDemoDevices() {
           item.platform === platform &&
           item.endpoints.every((endpoint) => endpoint.kind === "sim"),
       ) ||
-      (await api.saveDevice({
-        id: "",
-        name,
-        platform,
-        group: "模拟实验室",
-        endpoints: [blankEndpoint()],
-        protectedInterfaces: protectedInterface ? [protectedInterface] : [],
-        createdAt: "",
-      }));
+      (await api.saveDevice(
+        {
+          id: "",
+          name,
+          platform,
+          group: "模拟实验室",
+          endpoints: [blankEndpoint()],
+          protectedInterfaces: protectedInterface ? [protectedInterface] : [],
+          createdAt: "",
+        },
+        crypto.randomUUID().replaceAll("-", ""),
+      ));
     first ||= device;
   }
   return first!;

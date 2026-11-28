@@ -2,11 +2,11 @@
 
 本地优先的 Windows 网络工程师工具，通过 Console 串口或 SSH 读取设备。Comware 5/7 提供配置规划与模拟闭环；新增华为 VRP 5/8、锐捷 RGOS 11/12 只读试验适配。
 
-**当前版本：0.2.0-review.31，可构建的桌面审阅版。** 已实现应用程序、加密存储、连接层、Comware 资源规划、普通变更、清空重开局、模拟设备、界面与自动化测试。**真实设备认证组合仍为 0**：MSR3610-X1-DP、S5120-28C-EI 的完整固件与现场测试尚缺，真实设备自动写入、保存和清空保持关闭。模拟器可完整演练这些操作。
+**当前版本：0.2.0-review.32，可构建的桌面审阅版。** 已实现应用程序、加密存储、连接层、Comware 资源规划、普通变更、清空重开局、模拟设备、界面与自动化测试。**真实设备认证组合仍为 0**：MSR3610-X1-DP、S5120-28C-EI 的完整固件与现场测试尚缺，真实设备自动写入、保存和清空保持关闭。模拟器可完整演练这些操作。
 
 ## 运行与审阅
 
-双击根目录 `Build-Portable.cmd`，或执行 `./scripts/build-portable.ps1`，即可验证、编译并生成 Windows x64 绿色便携版（构建机器需要下述工具链）。输出 `build/release/NetWorkbench-0.2.0-review.31-windows-amd64-portable.zip`；同时保留含完整源码的审阅 ZIP。
+双击根目录 `Build-Portable.cmd`，或执行 `./scripts/build-portable.ps1`，即可验证、编译并生成 Windows x64 绿色便携版（构建机器需要下述工具链）。输出 `build/release/NetWorkbench-0.2.0-review.32-windows-amd64-portable.zip`；同时保留含完整源码的审阅 ZIP。
 
 解压便携 ZIP 到可写目录，双击 `NetWorkbench.exe`。随包 `portable.txt` 将数据和浏览器缓存定位到 EXE 旁的 `data/`；无需安装本程序或管理员权限。目标电脑需要 Microsoft Edge WebView2 Runtime，不需要 Go、Node、Python；本包不捆绑或自动安装运行时。跨电脑/用户迁移使用加密备份导出导入。
 
@@ -21,11 +21,11 @@
 
 真实设备默认“自动识别”：连接后读取版本，识别 Comware 5/7、VRP 5/8 或 RGOS 11/12，保存并显示版本信息。仍保留手动指定分支，实际版本不匹配时停止采集；未知版本不套用相近模板。模拟设备需指定场景分支。华为/锐捷的自动化仅采集原文、运行固定查询，尚无结构化修改/保存/清空；六分支均可独立使用手工终端。
 
-review.22 增加按端点启用的旧设备 SSH 兼容选项，指纹探测和连接使用同一配置，仍强制核对主机指纹；通用“配置检查”继续支持多台 Comware 5/7 的 IPv4/DHCP/路由和 NAT 回程风险检查，不绑定单位业务。六系统现有 542 项命令参考。当前存储与备份已更新为 SQLite v9 / NWBK6，见 [SSH 兼容说明](docs/34-ssh-legacy-compatibility.md)与[配置检查](docs/33-config-review.md)。
+review.22 增加按端点启用的旧设备 SSH 兼容选项，指纹探测和连接使用同一配置，仍强制核对主机指纹；通用“配置检查”继续支持多台 Comware 5/7 的 IPv4/DHCP/路由和 NAT 回程风险检查，不绑定单位业务。六系统现有 542 项命令参考。当前存储与备份已更新为 SQLite v10 / NWBK7，见 [SSH 兼容说明](docs/34-ssh-legacy-compatibility.md)与[配置检查](docs/33-config-review.md)。
 
 **已内置基础手工终端。** 在“手工终端 → 打开手工终端”中通过 SSH/Console 直接登录并输入命令，支持控制键、ANSI/VT、搜索、复制及粘贴审阅。采用 xterm.js，参考 Tabby 等开源终端；无需安装 PuTTY。手工会话独占设备，关闭后重新连接并采集。真实手工输入已开放，自动化写入仍独立认证；功能、边界与验收见 [本轮交付](docs/18-manual-terminal.md)。
 
-review.31 修复连接响应丢失后的状态恢复、最终任务记录落盘后的界面同步、保存档案及返回环境时的导航竞态、开局 SSH 验证策略遗漏，以及首次密钥写入失败导致后续启动受阻。库存改为定向更新，固定查询复用 64 KiB 脱敏分页，单份缓存显式释放并在五分钟后过期。前后端契约同步生成，保留现有模块边界和界面规范；SQLite v9 / NWBK6 物理格式不变，无旧契约迁移。见 [当前设计](docs/43-reconciliation-bounded-reads.md)、[维护规范](docs/35-project-maintenance.md)和[定向验证](docs/review.31-checks.md)。
+review.32 修复新建设备响应丢失后的重复创建、删除部分提交和界面残留，以及等价 IPv6 地址绕过端点排重。端点归属改为事务中的加密摘要唯一索引，保存不再遍历解密全部库存；离线审计提前合并重复地址，配置原文一分钟无访问后释放，存储统计使用独立读连接。沿用模块化分层与现有界面规范；当前格式为 SQLite v10 / NWBK7，仅使用新空目录，不迁移旧应用格式。见 [当前设计](docs/44-inventory-atomicity-audit-budget.md)、[维护规范](docs/35-project-maintenance.md)和[定向验证](docs/review.32-checks.md)。
 
 ## 开发
 
@@ -50,7 +50,7 @@ npm test
 
 | 文档 | 内容 |
 |---|---|
-| [本轮状态恢复与有界读取](docs/43-reconciliation-bounded-reads.md) / [验证](docs/review.31-checks.md) | 连接恢复、记录落盘同步、导航隔离、SSH 验证、查询分页与空间清理 |
+| [本轮库存一致性与审计优化](docs/44-inventory-atomicity-audit-budget.md) / [验证](docs/review.32-checks.md) | 幂等创建、原子删除、端点索引、审计去重与空间清理 |
 | [审阅总览](docs/00-review.md) | 本次交付与关键决策 |
 | [本轮通用配置检查](docs/33-config-review.md) | 多设备地址、DHCP、路由、版本、NAT 回程和报告导出 |
 | [项目维护规范](docs/35-project-maintenance.md) | 模块边界、界面规范、文件收录、定向验证与清理 |

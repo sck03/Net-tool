@@ -49,7 +49,7 @@ func TestAutomaticDiscoverySelectsDriverAndPersistsFullVersion(t *testing.T) {
 			}
 			s := application.New(db, storage.Secrets{Store: db}, discoveredFixture{simulator.New(db), family.ID}, drivers, application.WithPlatformDetector(discovery.Detector{}))
 			defer s.Close()
-			d, err := s.SaveDevice(domain.Device{Name: "Auto", Platform: domain.AutoPlatform, Endpoints: []domain.Endpoint{{Kind: "ssh", Host: "192.0.2.1", Port: 22}}})
+			d, err := s.SaveDevice(domain.Device{Name: "Auto", Platform: domain.AutoPlatform, Endpoints: []domain.Endpoint{{Kind: "ssh", Host: "192.0.2.1", Port: 22}}}, domain.ID())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -77,7 +77,7 @@ func TestAutomaticDiscoverySelectsDriverAndPersistsFullVersion(t *testing.T) {
 					t.Fatal("auto detection enabled uncertified writes", cap)
 				}
 			}
-			if _, err := s.SaveDevice(domain.Device{Name: "Invalid Auto Simulation", Platform: domain.AutoPlatform, Endpoints: []domain.Endpoint{{Kind: "sim"}}}); err == nil {
+			if _, err := s.SaveDevice(domain.Device{Name: "Invalid Auto Simulation", Platform: domain.AutoPlatform, Endpoints: []domain.Endpoint{{Kind: "sim"}}}, domain.ID()); err == nil {
 				t.Fatal("automatic simulation has no scenario definition")
 			}
 		})
@@ -89,7 +89,7 @@ func TestManualFamilyMismatchStopsCollection(t *testing.T) {
 	f.s.Close()
 	s := application.New(f.db, storage.Secrets{Store: f.db}, discoveredFixture{f.sim, "comware5"}, map[string]ports.Driver{"comware7": comware.Driver{Platform: "comware7"}})
 	defer s.Close()
-	d, err := s.SaveDevice(domain.Device{Name: "Manual mismatch", Platform: "comware7", Endpoints: []domain.Endpoint{{Kind: "ssh", Host: "192.0.2.2", Port: 22}}})
+	d, err := s.SaveDevice(domain.Device{Name: "Manual mismatch", Platform: "comware7", Endpoints: []domain.Endpoint{{Kind: "ssh", Host: "192.0.2.2", Port: 22}}}, domain.ID())
 	if err != nil {
 		t.Fatal(err)
 	}

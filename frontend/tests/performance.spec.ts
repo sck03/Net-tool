@@ -132,7 +132,7 @@ test("query list refreshes when automatic identification arrives without changin
     await route.fulfill({ response });
   });
   await createDevice(page, "UI-AUTO-" + Date.now());
-  await expect(page.locator(".page-heading p")).toContainText("H3C Comware 5");
+  await expect(page.locator(".page-heading p")).toContainText("S5120-28C-EI");
   await page.getByRole("tab", { name: "设备查询", exact: true }).click();
   await expect(page.getByLabel("查询命令")).toHaveValue("display version");
   expect(emptyCatalogs).toBeGreaterThan(0);
