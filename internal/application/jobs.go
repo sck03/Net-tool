@@ -67,6 +67,9 @@ func (s *Service) Execute(planID, digest, requestID string, save bool) (domain.J
 	}
 	j := domain.Job{ID: domain.ID(), PlanID: p.ID, DeviceID: p.DeviceID, RequestID: requestID, Kind: p.Kind, At: domain.Now(), Status: "queued", Applied: "not_started", Verified: "not_checked", Persisted: "not_requested", Events: []domain.Event{}}
 	j.SaveRequested = save
+	if save {
+		j.Persisted = "not_attempted"
+	}
 	id, err = s.repo.Claim(j)
 	if err != nil {
 		release()
@@ -110,6 +113,8 @@ func (s *Service) checkpoint(j *domain.Job, stage domain.JobStatus, step int, me
 }
 
 func (s *Service) finish(j *domain.Job, status domain.JobStatus, err error) {
+	s.resultsMu.Lock()
+	defer s.resultsMu.Unlock()
 	j.Status = status
 	j.FinishedAt = domain.Now()
 	if err != nil {
@@ -118,15 +123,21 @@ func (s *Service) finish(j *domain.Job, status domain.JobStatus, err error) {
 	}
 	if e := s.repo.SaveJob(*j); e != nil {
 		// Surface the failure immediately without pretending this final state is durable.
-		j.Error += "；最终记录写入失败：" + e.Error()
-		j.Recovery = "当前结果仅在内存中。最后持久检查点保留，重启后必须核对设备，禁止自动重放。"
+		pending := pendingJobResult{job: *j, failure: e.Error()}
 		s.mu.Lock()
-		s.volatile[j.ID] = *j
+		s.volatile[j.ID] = pending
 		s.mu.Unlock()
+		select {
+		case s.resultWake <- struct{}{}:
+		default:
+		}
+		*j = pending.view()
 	}
 }
 
 func (s *Service) Jobs(device, cursor string) (domain.Page[domain.Job], error) {
+	s.resultsMu.RLock()
+	defer s.resultsMu.RUnlock()
 	page, err := historyPage[domain.Job](s.repo, "job", device, cursor)
 	if err != nil {
 		return page, err
@@ -135,8 +146,8 @@ func (s *Service) Jobs(device, cursor string) (domain.Page[domain.Job], error) {
 	defer s.mu.Unlock()
 	for i, j := range page.Items {
 		if live, ok := s.volatile[j.ID]; ok {
-			live.Events = nil
-			page.Items[i] = live
+			page.Items[i] = live.view()
+			page.Items[i].Events = nil
 		}
 	}
 	return page, nil
@@ -144,12 +155,15 @@ func (s *Service) Jobs(device, cursor string) (domain.Page[domain.Job], error) {
 
 // Status polls and history never load the event stream.
 func (s *Service) JobStatus(id string) (domain.Job, error) {
+	s.resultsMu.RLock()
+	defer s.resultsMu.RUnlock()
 	s.mu.Lock()
 	live, ok := s.volatile[id]
 	s.mu.Unlock()
 	if ok {
-		live.Events = nil
-		return live, nil
+		job := live.view()
+		job.Events = nil
+		return job, nil
 	}
 	return s.repo.JobStatus(id)
 }
@@ -166,6 +180,8 @@ func (s *Service) Cancel(id string) error {
 }
 
 func (s *Service) JobEvents(id string, after int) (domain.EventPage, error) {
+	s.resultsMu.RLock()
+	defer s.resultsMu.RUnlock()
 	const limit = 50
 	page, err := s.repo.JobEvents(id, after, limit)
 	if err != nil {
@@ -177,8 +193,8 @@ func (s *Service) JobEvents(id string, after int) (domain.EventPage, error) {
 	if !ok {
 		return page, nil
 	}
-	page.Total = live.EventCount
-	for _, event := range live.Events {
+	page.Total = live.job.EventCount
+	for _, event := range live.job.Events {
 		if event.Sequence <= page.Next {
 			continue
 		}

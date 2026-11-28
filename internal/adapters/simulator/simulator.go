@@ -34,6 +34,8 @@ type machine struct {
 	mu    sync.Mutex
 	data  Machine
 	fault string
+	refs  int // Guarded by Connector.mu; data and dirty use machine.mu.
+	dirty bool
 }
 
 func New(repo ports.Repository) *Connector {
@@ -71,8 +73,12 @@ func (c *Connector) Open(ctx context.Context, d domain.Device, e domain.Endpoint
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if credentials.Username != "" && (credentials.Username != m.data.Username || credentials.Password != m.data.Password || !m.data.State.SSHEnabled) {
+		if m.refs == 0 && !m.dirty {
+			delete(c.machines, d.ID)
+		}
 		return nil, fmt.Errorf("模拟 SSH 认证失败")
 	}
+	m.refs++
 	return &session{owner: c, id: d.ID, m: m}, nil
 }
 func (c *Connector) Fault(id, value string) error {
@@ -115,7 +121,30 @@ type session struct {
 	closed bool
 }
 
-func (s *session) Close() error { s.m.mu.Lock(); defer s.m.mu.Unlock(); s.closed = true; return nil }
+func (s *session) Close() error {
+	s.owner.mu.Lock()
+	defer s.owner.mu.Unlock()
+	s.m.mu.Lock()
+	defer s.m.mu.Unlock()
+	if s.closed {
+		return nil
+	}
+	s.closed = true
+	s.m.refs--
+	if s.m.refs != 0 {
+		return nil
+	}
+	// Do not evict the sole copy of a mutation whose durable write failed.
+	if s.m.dirty {
+		if _, err := s.persist(""); err != nil {
+			return err
+		}
+	}
+	if s.owner.machines[s.id] == s.m {
+		delete(s.owner.machines, s.id)
+	}
+	return nil
+}
 func (s *session) Closed() bool { s.m.mu.Lock(); defer s.m.mu.Unlock(); return s.closed }
 func (s *session) Execute(ctx context.Context, step domain.Step) (string, error) {
 	if err := ctx.Err(); err != nil {
@@ -139,6 +168,7 @@ func (s *session) Execute(ctx context.Context, step domain.Step) (string, error)
 		if s.m.fault == "verify" && s.scope == "changed" {
 			s.m.fault = ""
 			m.State.Sysname = "EXTERNAL-CHANGE"
+			s.m.dirty = true
 		}
 		return Render(m.State), nil
 	case "display startup":
@@ -379,9 +409,11 @@ func (s *session) Execute(ctx context.Context, step domain.Step) (string, error)
 	return "", fmt.Errorf("模拟器未实现此命令")
 }
 func (s *session) persist(output string) (string, error) {
+	s.m.dirty = true
 	if err := s.owner.Repo.Put("sim", s.id, s.m.data); err != nil {
 		return "", err
 	}
+	s.m.dirty = false
 	return output, nil
 }
 func combine(a, b []int, remove bool) []int {

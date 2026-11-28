@@ -168,9 +168,19 @@ test("large configuration pages remain bounded and return every character", asyn
     "config-start\n" +
     " interface fixture configuration\n".repeat(5000) +
     "config-end";
-  await page.route("**/api/SnapshotSource", (route) =>
-    route.fulfill({ json: { result: text } }),
-  );
+  await page.route("**/api/SnapshotSource", (route) => {
+    const [, , number] = route.request().postDataJSON();
+    return route.fulfill({
+      json: {
+        result: {
+          text: text.slice((number - 1) * 65536, number * 65536),
+          page: number,
+          pages: Math.ceil(text.length / 65536),
+          totalBytes: text.length,
+        },
+      },
+    });
+  });
   await page.getByRole("tab", { name: "配置原文", exact: true }).click();
   const output = page.locator(".config-output");
   await expect(output).toContainText("config-start");
@@ -181,7 +191,10 @@ test("large configuration pages remain bounded and return every character", asyn
     collected += part;
     const next = page.getByRole("button", { name: "下一页", exact: true });
     if (await next.isDisabled()) break;
+    const loaded = page.waitForResponse("**/api/SnapshotSource");
     await next.click();
+    await loaded;
+    await expect(output).toBeVisible();
   }
   expect(collected).toBe(text);
   await page.getByLabel("配置来源").selectOption("startup");

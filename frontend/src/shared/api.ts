@@ -61,8 +61,8 @@ export const api = {
   disconnect: (id: string) => call("Disconnect", id),
   collect: (id: string) => call("Collect", id),
   snapshot: (id: string) => call("Snapshot", id),
-  snapshotSource: (id: string, source: string) =>
-    call("SnapshotSource", id, source),
+  snapshotSource: (id: string, source: string, page = 1) =>
+    call("SnapshotSource", id, source, page),
   snapshots: (id: string, cursor = "") => call("Snapshots", id, cursor),
   plan: (id: string, snapshot: string, intent: Intent, kind = "change") =>
     call("CreatePlan", id, snapshot, intent, kind),
@@ -81,7 +81,8 @@ export const api = {
   runQuery: (id: string, query: string) => call("RunQuery", id, query),
   openTerminal: (id: string, endpoint: string, credential: Credentials) =>
     call("OpenTerminal", id, endpoint, credential, 100, 30),
-  attachTerminal: (id: string) => call("AttachTerminal", id),
+  attachTerminal: (id: string, clientID: string, recoverOnly = false) =>
+    call("AttachTerminal", id, clientID, recoverOnly),
   readTerminal: (id: string, epoch: number, cursor: number) =>
     call("ReadTerminal", id, epoch, cursor),
   writeTerminal: (id: string, epoch: number, sequence: number, data: string) =>

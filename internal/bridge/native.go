@@ -102,5 +102,6 @@ func (a *App) ImportBackup(password string) (string, error) {
 	if err = a.service.ImportBackup(a.ctx, file, password); err != nil {
 		return "", err
 	}
+	a.configSource.clear()
 	return "恢复完成；历史作业不会自动继续", nil
 }

@@ -29,7 +29,7 @@ func (s *Service) run(ctx context.Context, l *live, driver executionDriver, p do
 		s.finish(&j, "not_started", err)
 		return
 	}
-	original, err := s.Snapshot(p.SnapshotID)
+	original, err := s.repo.SnapshotView(p.SnapshotID)
 	if err != nil {
 		s.finish(&j, "not_started", err)
 		return
@@ -124,11 +124,12 @@ func (s *Service) run(ctx context.Context, l *live, driver executionDriver, p do
 		s.finish(&j, "applied_unsaved", nil)
 		return
 	}
+	j.Persisted = "unknown"
 	if err = s.checkpoint(&j, "persisting", -1, "保存整个运行配置并读回启动配置", "possible"); err != nil {
+		j.Persisted = "not_attempted"
 		s.finish(&j, "storage_failed", err)
 		return
 	}
-	j.Persisted = "unknown"
 	s.invalidateSnapshot(l)
 	saved, err := driver.persister.Persist(ctx, l.session, after)
 	if err != nil {

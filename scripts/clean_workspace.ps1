@@ -1,4 +1,4 @@
-param([switch]$Apply, [switch]$KeepToolchain)
+param([switch]$Apply, [switch]$KeepToolchain, [switch]$DevelopmentCache)
 $ErrorActionPreference = 'Stop'
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $prefix = $projectRoot + [IO.Path]::DirectorySeparatorChar
@@ -9,7 +9,8 @@ if (-not $versionMatch.Success) { throw 'Cannot identify the current version.' }
 $version = $versionMatch.Groups[1].Value
 
 # A fixed allowlist of disposable development artifacts. Unknown directories,
-# local-only, current dependencies, application data and .git are never candidates.
+# local-only, application data and .git are never candidates. Development caches
+# are opt-in and can be restored from package-lock.json by npm ci.
 $candidates = [Collections.Generic.List[string]]::new()
 if (Test-Path -LiteralPath $workRoot) {
     foreach ($item in Get-ChildItem -LiteralPath $workRoot -Force) {
@@ -42,6 +43,12 @@ if (Test-Path -LiteralPath $buildRoot) {
 foreach ($relative in @('frontend/test-results', 'frontend/playwright-report', 'frontend/wailsjs', 'scripts/__pycache__', 'storage.test.exe', 'test-results')) {
     $path = Join-Path $projectRoot $relative
     if (Test-Path -LiteralPath $path) { $candidates.Add($path) }
+}
+if ($DevelopmentCache) {
+    foreach ($relative in @('frontend/node_modules', 'frontend/dist')) {
+        $path = Join-Path $projectRoot $relative
+        if (Test-Path -LiteralPath $path) { $candidates.Add($path) }
+    }
 }
 # Empty historical staging directories are safe; nonempty unknown data is kept.
 foreach ($relative in @('pending-delete','runtime-data')) {

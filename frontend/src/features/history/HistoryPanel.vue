@@ -5,6 +5,9 @@ import type {
   SnapshotSummary,
   Plan,
   JobStatus,
+  AppliedState,
+  VerifiedState,
+  PersistedState,
 } from "../../shared/types";
 import { api, errorText } from "../../shared/api";
 import JobDetails from "./JobDetails.vue";
@@ -65,12 +68,14 @@ const statusText: Record<JobStatus, string> = {
   awaiting_bootstrap: "默认状态通过 · 等待新开局",
   not_started: "未执行",
 };
-const stateText: Record<string, string> = {
+const appliedText: Record<AppliedState, string> = {
   not_started: "未执行",
   unknown: "未知",
   partial: "部分执行",
   applied: "已应用",
   startup_cleared_and_rebooted: "已清空并重启",
+};
+const verifiedText: Record<VerifiedState, string> = {
   not_checked: "未验证",
   configuration_passed: "配置通过",
   management_passed: "SSH 通过",
@@ -78,7 +83,11 @@ const stateText: Record<string, string> = {
   failed: "失败",
   incomplete: "不完整",
   default_verified: "默认状态通过",
+};
+const persistedText: Record<PersistedState, string> = {
   not_requested: "未请求",
+  not_attempted: "已请求 · 尚未执行",
+  unknown: "已尝试 · 未确认",
   confirmed: "已确认",
 };
 const date = (v: string) =>
@@ -130,11 +139,11 @@ const date = (v: string) =>
         </button>
         <div class="job-states">
           <span
-            >生效 <b>{{ stateText[j.applied] || j.applied }}</b></span
+            >生效 <b>{{ appliedText[j.applied] || j.applied }}</b></span
           ><span
-            >验证 <b>{{ stateText[j.verified] || j.verified }}</b></span
+            >验证 <b>{{ verifiedText[j.verified] || j.verified }}</b></span
           ><span
-            >保存 <b>{{ stateText[j.persisted] || j.persisted }}</b></span
+            >保存 <b>{{ persistedText[j.persisted] || j.persisted }}</b></span
           >
         </div>
         <JobDetails

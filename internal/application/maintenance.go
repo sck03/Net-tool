@@ -16,6 +16,7 @@ func (s *Service) StorageStats() (domain.StorageStats, error) {
 }
 
 func (s *Service) MaintainStorage() (result domain.MaintenanceResult, err error) {
+	s.retryJobResults(true)
 	err = s.withMaintenance(func(ctx context.Context, repo ports.MaintenanceRepository, snapshots, sessions []string) error {
 		var err error
 		result, err = repo.Maintain(ctx, snapshots, sessions)
@@ -53,8 +54,8 @@ func (s *Service) withMaintenance(action func(context.Context, ports.Maintenance
 		}
 	}
 	for _, job := range s.volatile {
-		snapshots = append(snapshots, job.AfterSnapshotID)
-		snapshots = append(snapshots, job.EvidenceSnapshotIDs...)
+		snapshots = append(snapshots, job.job.AfterSnapshotID)
+		snapshots = append(snapshots, job.job.EvidenceSnapshotIDs...)
 	}
 	s.mu.Unlock()
 	defer func() { s.mu.Lock(); delete(s.gates, "maintenance"); s.mu.Unlock(); s.workers.Done() }()

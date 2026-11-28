@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, ref } from "vue";
 import { api, errorText } from "./shared/api";
-import { blankCredentials, type Device } from "./shared/types";
 import Icon from "./shared/Icon.vue";
 import WorkspaceSidebar from "./features/workspace/WorkspaceSidebar.vue";
 import DeviceHeader from "./features/workspace/DeviceHeader.vue";
@@ -30,7 +29,8 @@ import {
   type Environment,
 } from "./features/workspace/useEnvironment";
 import EnvironmentHome from "./features/workspace/EnvironmentHome.vue";
-import { ensureDemoDevices } from "./features/inventory/demo";
+import { useDeviceActions } from "./features/inventory/useDeviceActions";
+import { useWorkspaceAction } from "./features/workspace/useWorkspaceAction";
 
 const ManualTerminal = defineAsyncComponent(
   () => import("./features/terminal/ManualTerminal.vue"),
@@ -60,7 +60,6 @@ const {
   selectionGuard,
   refresh,
   history,
-  acceptSnapshot,
   loadSnapshot,
   acceptJob,
   invalidate,
@@ -86,16 +85,13 @@ const { environment, search, members, filtered, counts, remember, enter } =
   useEnvironment(devices);
 const tab = ref("overview");
 const page = ref("home");
-const busy = ref(false);
-const message = ref("");
-const showDevice = ref(false);
-const editing = ref<Device>();
-const defaultKind = ref<"ssh" | "sim">("ssh");
-function addDevice(real = environment.value !== "sim") {
-  editing.value = undefined;
-  defaultKind.value = real ? "ssh" : "sim";
-  showDevice.value = true;
-}
+const { busy, message, action } = useWorkspaceAction(
+  selectionGuard,
+  refresh,
+  error,
+);
+const { showDevice, editing, defaultKind, addDevice, saved, remove, seed } =
+  useDeviceActions(workspace, { action, message, environment, enter, select });
 async function enterEnvironment(target: Environment) {
   const id = enter(target);
   showConnect.value = false;
@@ -161,25 +157,6 @@ const tabs = [
   { id: "terminal", label: "设备查询", icon: "terminal" },
   { id: "manual", label: "手工终端", icon: "terminal" },
 ];
-async function action<T>(fn: () => Promise<T>) {
-  const current = selectionGuard();
-  busy.value = true;
-  error.value = "";
-  message.value = "";
-  try {
-    return await fn();
-  } catch (e) {
-    if (current()) error.value = errorText(e);
-    // Fatal command/collection failures may have closed the transport.
-    try {
-      await refresh();
-    } catch {
-      /* Preserve the original operation error. */
-    }
-  } finally {
-    busy.value = false;
-  }
-}
 async function select(id: string) {
   const target = devices.value.find((item) => item.id === id);
   if (target) environment.value = deviceEnvironment(target);
@@ -189,39 +166,6 @@ async function select(id: string) {
   error.value = "";
   message.value = "";
   await selectDevice(id);
-}
-async function seed() {
-  const current = selectionGuard();
-  await action(async () => {
-    const first = await ensureDemoDevices();
-    await refresh();
-    if (!current()) return;
-    enter("sim");
-    const selection = select(first.id);
-    const stillSelected = selectionGuard();
-    await selection;
-    if (!stillSelected()) return;
-    const existing = sessions.value.find((s) => s.deviceId === first.id);
-    if (existing?.connected || (existing?.manualId && !existing.manualClosed))
-      return;
-    const result = await api.connect(
-      first.id,
-      first.endpoints[0]!.id,
-      blankCredentials(),
-    );
-    if (stillSelected()) acceptSnapshot(result);
-    await refresh();
-    if (!stillSelected()) return;
-    await history();
-    message.value = "已载入两台模拟设备；所有操作仅发生在本机。";
-  });
-}
-async function saved(d: Device) {
-  showDevice.value = false;
-  editing.value = undefined;
-  await refresh();
-  enter(deviceEnvironment(d));
-  await select(d.id);
 }
 const {
   batch,
@@ -246,9 +190,11 @@ const {
   },
 });
 async function cancel(id: string) {
+  const current = selectionGuard();
   await action(async () => {
     await api.cancel(id);
-    message.value = "已请求停止后续步骤；已发送的命令可能继续生效。";
+    if (current())
+      message.value = "已请求停止后续步骤；已发送的命令可能继续生效。";
   });
 }
 async function viewSnapshot(id: string) {
@@ -260,18 +206,10 @@ async function viewSnapshot(id: string) {
   });
 }
 async function setFault() {
+  const current = selectionGuard();
   await action(async () => {
     await api.fault(selected.value, fault.value);
-    message.value = "故障注入已设置，仅下一次对应模拟操作触发。";
-  });
-}
-async function remove() {
-  if (!device.value) return;
-  await action(async () => {
-    await api.deleteDevice(device.value!.id);
-    await select("");
-    await refresh();
-    message.value = "档案已删除；既有加密历史记录仍保留。";
+    if (current()) message.value = "故障注入已设置，仅下一次对应模拟操作触发。";
   });
 }
 onMounted(async () => {

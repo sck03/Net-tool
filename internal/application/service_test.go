@@ -189,7 +189,7 @@ func TestFailedApplyAndSaveHaveDifferentOutcomes(t *testing.T) {
 			j := execute(t, f, p, true)
 			switch fault {
 			case "command":
-				if j.Status != "interrupted" || j.Persisted != "not_requested" {
+				if j.Status != "interrupted" || j.Persisted != "not_attempted" {
 					t.Fatalf("%+v", j)
 				}
 			case "save":
@@ -197,7 +197,7 @@ func TestFailedApplyAndSaveHaveDifferentOutcomes(t *testing.T) {
 					t.Fatalf("%+v", j)
 				}
 			case "verify":
-				if j.Status != "verification_failed" || j.Persisted != "not_requested" {
+				if j.Status != "verification_failed" || j.Persisted != "not_attempted" {
 					t.Fatalf("%+v", j)
 				}
 			}

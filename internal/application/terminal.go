@@ -18,6 +18,7 @@ type manualLive struct {
 	releaseOnce sync.Once
 	client      sync.RWMutex
 	epoch       uint64
+	clientID    string
 	done        chan struct{}
 }
 
@@ -106,14 +107,24 @@ func (s *Service) terminal(id string) (*manualLive, error) {
 	return nil, fmt.Errorf("手工会话已关闭或标识已过期")
 }
 
-func (s *Service) AttachTerminal(id string) (domain.TerminalAttachment, error) {
+func (s *Service) AttachTerminal(id, clientID string, recoverOnly bool) (domain.TerminalAttachment, error) {
+	if clientID == "" || len(clientID) > 128 {
+		return domain.TerminalAttachment{}, fmt.Errorf("终端界面标识无效")
+	}
 	m, err := s.terminal(id)
 	if err != nil {
 		return domain.TerminalAttachment{}, err
 	}
 	m.client.Lock() // Existing writes/resize finish or hit the transport deadline.
 	defer m.client.Unlock()
-	m.epoch++
+	// Recovering a lost reply must never take ownership from a newer screen.
+	if recoverOnly && m.epoch != 0 && m.clientID != clientID {
+		return domain.TerminalAttachment{}, fmt.Errorf("终端已由新界面接管，无法恢复旧界面的挂接")
+	}
+	if m.clientID != clientID {
+		m.epoch++
+		m.clientID = clientID
+	}
 	cursor, sequence := m.session.Position()
 	return domain.TerminalAttachment{Epoch: m.epoch, Cursor: cursor, Sequence: sequence}, nil
 }

@@ -82,7 +82,13 @@ const date = (value: string) =>
         ><span>备用启动配置</span
         ><strong>{{ snapshot.backup.path || snapshot.backup.status }}</strong
         ><span>备份范围</span
-        ><strong>配置文本 · 不包含不可导出密钥/证书</strong>
+        ><strong>{{
+          snapshot.restoreScope === "configuration_text_only"
+            ? "配置文本 · 不包含不可导出密钥/证书"
+            : snapshot.restoreScope === "unparsed_configuration_text"
+              ? "未解析的配置文本 · 不支持结构化恢复"
+              : "备份范围未确认"
+        }}</strong>
       </div>
       <div class="card-bottom">
         <Icon name="shield" :size="17" /><span

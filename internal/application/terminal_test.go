@@ -38,7 +38,7 @@ func TestManualTerminalOwnsDeviceAndInvalidatesPlans(t *testing.T) {
 	if err != nil || sessions[0].ManualID != info.ID || sessions[0].Connected {
 		t.Fatalf("%+v %v", sessions, err)
 	}
-	attachment, err := f.s.AttachTerminal(info.ID)
+	attachment, err := f.s.AttachTerminal(info.ID, domain.ID(), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestTerminalReattachmentFencesOldClientAndResumesPosition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	first, err := f.s.AttachTerminal(info.ID)
+	first, err := f.s.AttachTerminal(info.ID, domain.ID(), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func TestTerminalReattachmentFencesOldClientAndResumesPosition(t *testing.T) {
 	if err := f.s.WriteTerminal(ctx, info.ID, first.Epoch, 1, []byte("display version\r")); err != nil {
 		t.Fatal(err)
 	}
-	second, err := f.s.AttachTerminal(info.ID)
+	second, err := f.s.AttachTerminal(info.ID, domain.ID(), false)
 	if err != nil || second.Epoch <= first.Epoch || second.Cursor != cursor || second.Sequence != 1 {
 		t.Fatalf("bad reattachment: %+v %v", second, err)
 	}

@@ -1,6 +1,6 @@
 # 系统架构与设计决策
 
-状态：0.2.0-review.29 已实现审阅版。本文列出当前目录和契约；源码以 [ports.go](../internal/ports/ports.go) 为准。本轮维护边界见 [项目维护规范](35-project-maintenance.md)，需求映射见 [实现对照](11-implementation.md)。
+状态：0.2.0-review.30 已实现审阅版。本文列出当前目录和契约；源码以 [ports.go](../internal/ports/ports.go) 为准。本轮维护边界见 [项目维护规范](35-project-maintenance.md)，需求映射见 [实现对照](11-implementation.md)。
 
 review.28 将状态同步与选择展示分离：作业终态在统一入口检测，采集完成无论当前页面均刷新运行状态；设备列表只在档案或身份变化后读取。终端 Attach 返回代次、已确认游标和输入序号，所有界面 I/O 校验代次；流结束释放设备租约，尾部最多保留 30 秒。SQLite v9 同事务更新不透明引用索引，清理不读取历史正文；压缩器只在单次事务或导出中复用。见 [生命周期与索引维护](40-lifecycle-index-maintenance.md)。
 
@@ -12,7 +12,7 @@ review.19 保持现有端口边界，终端输出采用按需增长、最多 1 M
 
 review.18 将当前快照失效集中在 application/snapshots.go：每次内部采集开始即撤销旧基线；普通执行/清空开始前、重启前及保存前分别失效。历史记录不删除，只有成功归档的最新观测才能重新用于规划。取消、写失败与重启未知不能把 preflight/cleared 快照冒充操作后状态。
 
-脱敏算法位于 session/cli/redaction.go，与 I/O 循环分开；Normalize 对普通 UTF-8 文本直接复用，只有控制字节才进入状态机。bridge 复制结构化资源的可变字段后脱敏，配置原文仅在 SnapshotSource 返回时脱敏；没有跨请求原文缓存。当前存储契约为 SQLite v9 / NWBK6。
+脱敏算法位于 session/cli/redaction.go，与 I/O 循环分开；Normalize 对普通 UTF-8 文本直接复用，只有控制字节才进入状态机。bridge 复制结构化资源的可变字段后脱敏；SnapshotSource 先完整脱敏，再按最多 64 KiB 文本返回一页，单来源缓存最多保留 8 MiB 脱敏文本，维护和导入后失效。首次读取仍解密、解压整个来源，不宣称存储层流式读取。当前存储契约为 SQLite v9 / NWBK6。
 
 ## 1. 架构形态
 
@@ -67,6 +67,10 @@ flowchart TB
 | adapters/commands | 明确分支的版本签名、固定查询组合、按厂商拆分的手工参考和来源 | 自动规划写命令、推断未知主版本、提升认证等级 |
 | frontend/features/terminal/useDeviceQueries | 查询请求、按设备忙碌状态、切换响应隔离；TerminalPanel 只展示和发事件 | 接收自由输入、保存凭据或绕开后端锁 |
 | frontend/features/terminal/useTerminalTransport | 输入队列、游标确认、空闲退避、尺寸串行合并、关闭与渲染完成协调 | 依赖 xterm、命令语义或配置规划 |
+| application/job_results.go | 失败最终记录的有界重试、原始结果与存储错误分离 | 重放设备命令、静默丢弃唯一证据 |
+| bridge/config_source.go | 脱敏配置单来源缓存、UTF-8 安全分页 | 修改原始证据、在截断后才脱敏 |
+| frontend/features/inventory/useDeviceActions | 设备编辑、删除、演示入口及结果隔离 | 接管连接底层协议 |
+| frontend/features/workspace/useWorkspaceAction | 并发请求计数、错误提示和失败刷新 | 用忙碌状态代替后端设备锁 |
 
 端口定义在消费端附近，只抽象现有边界。不建立一个包含数百个方法的万能 DeviceManager。共享模型避免循环依赖；厂商之间以小的可组合策略复用，不构造多层继承树。
 

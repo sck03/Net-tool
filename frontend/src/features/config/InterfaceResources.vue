@@ -63,10 +63,11 @@ function planPort() {
   if (!p) return;
   error.value = "";
   try {
-    validateText(description.value, 80, "端口描述");
     const change: InterfaceChange = { name: p.name };
-    if (description.value !== p.description)
+    if (description.value !== p.description) {
+      validateText(description.value, 80, "端口描述");
       change.description = description.value;
+    }
     if (enabled.value !== p.enabled) change.enabled = enabled.value;
     if (mode.value !== p.mode) change.mode = mode.value;
     if (mode.value === "access" && access.value !== p.accessVlan)

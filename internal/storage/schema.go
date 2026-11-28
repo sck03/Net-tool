@@ -57,7 +57,14 @@ func recoverJob(j *domain.Job) {
 	if j.FinishedAt != "" {
 		return
 	}
-	j.Applied, j.Verified, j.Persisted = "unknown", "not_checked", "unknown"
+	j.Applied, j.Verified = "unknown", "not_checked"
+	// The durable checkpoint already records whether saving was attempted.
+	// An interrupted apply must not turn an unrequested save into uncertainty.
+	switch j.Persisted {
+	case domain.PersistedNotRequested, domain.PersistedNotAttempted, domain.PersistedUnknown, domain.PersistedConfirmed:
+	default:
+		j.Persisted = domain.PersistedUnknown
+	}
 	j.FinishedAt = domain.Now()
 	j.Recovery = "作业在完成前中断或从备份恢复。重新连接并采集，禁止自动重放。"
 	j.Event("recovery_required", -1, j.Recovery, "possible")

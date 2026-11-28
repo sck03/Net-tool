@@ -33,9 +33,10 @@ export function useTerminalTransport(
   let resizing = false;
   let pendingSize: { cols: number; rows: number } | undefined;
   let appliedSize = "";
+  const clientID = crypto.randomUUID();
 
   const attached = api
-    .attachTerminal(id)
+    .attachTerminal(id, clientID)
     .then((state) => {
       if (disposed) return;
       cursor = state.cursor;
@@ -157,6 +158,11 @@ export function useTerminalTransport(
     clearTimeout(timer);
     try {
       await attached;
+      if (epoch === 0) {
+        // Recover only this attachment; a newer screen remains the owner.
+        const state = await api.attachTerminal(id, clientID, true);
+        epoch = state.epoch;
+      }
       await api.closeTerminal(id, epoch);
       ended.value = true;
       return true;

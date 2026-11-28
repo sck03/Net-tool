@@ -20,9 +20,10 @@ type Options struct {
 	Fault     func(string, string) error
 }
 type App struct {
-	service *application.Service
-	ctx     context.Context
-	options Options
+	service      *application.Service
+	ctx          context.Context
+	options      Options
+	configSource configSourceCache
 }
 
 func New(service *application.Service, options Options) (*App, func(context.Context)) {
@@ -56,7 +57,11 @@ func (a *App) StorageStats() (domain.StorageStats, error) { return a.service.Sto
 func (a *App) PreviewMaintenance() (domain.MaintenancePreview, error) {
 	return a.service.PreviewMaintenance()
 }
-func (a *App) MaintainStorage() (domain.MaintenanceResult, error) { return a.service.MaintainStorage() }
+func (a *App) MaintainStorage() (domain.MaintenanceResult, error) {
+	result, err := a.service.MaintainStorage()
+	a.configSource.clear()
+	return result, err
+}
 func (a *App) SaveConnection(id, endpoint, fingerprint string, legacy bool, c *domain.Credentials) (domain.Device, error) {
 	if a.options.Review {
 		return domain.Device{}, fmt.Errorf("浏览器审阅服务不保存真实 SSH 连接设置")
@@ -88,10 +93,6 @@ func (a *App) Collect(id string) (domain.SnapshotView, error) {
 func (a *App) Snapshot(id string) (domain.SnapshotView, error) {
 	snap, err := a.service.SnapshotView(id)
 	return redactSnapshot(snap), err
-}
-func (a *App) SnapshotSource(id, source string) (string, error) {
-	text, err := a.service.SnapshotSource(id, source)
-	return cli.Redact(text), err
 }
 func (a *App) Snapshots(id, cursor string) (domain.Page[domain.SnapshotSummary], error) {
 	return a.service.Snapshots(id, cursor)
@@ -137,8 +138,8 @@ func (a *App) RunQuery(id, q string) (string, error) {
 func (a *App) OpenTerminal(id, endpoint string, credentials domain.Credentials, cols, rows int) (domain.TerminalInfo, error) {
 	return a.service.OpenTerminal(a.ctx, id, endpoint, credentials, cols, rows)
 }
-func (a *App) AttachTerminal(id string) (domain.TerminalAttachment, error) {
-	return a.service.AttachTerminal(id)
+func (a *App) AttachTerminal(id, clientID string, recoverOnly bool) (domain.TerminalAttachment, error) {
+	return a.service.AttachTerminal(id, clientID, recoverOnly)
 }
 func (a *App) ReadTerminal(id string, epoch, cursor uint64) (domain.TerminalOutput, error) {
 	return a.service.ReadTerminal(id, epoch, cursor)

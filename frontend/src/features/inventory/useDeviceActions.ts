@@ -1,0 +1,86 @@
+import { ref, shallowRef, type Ref } from "vue";
+import { api } from "../../shared/api";
+import { blankCredentials, type Device } from "../../shared/types";
+import { ensureDemoDevices } from "./demo";
+import {
+  deviceEnvironment,
+  type Environment,
+} from "../workspace/useEnvironment";
+import type { useWorkspace } from "../workspace/useWorkspace";
+
+type Workspace = Pick<
+  ReturnType<typeof useWorkspace>,
+  | "device"
+  | "selectionGuard"
+  | "refresh"
+  | "sessions"
+  | "acceptSnapshot"
+  | "history"
+>;
+type UI = {
+  action: <T>(fn: () => Promise<T>) => Promise<T | undefined>;
+  message: Ref<string>;
+  environment: Ref<Environment>;
+  enter: (target: Environment) => string;
+  select: (id: string) => Promise<void>;
+};
+
+export function useDeviceActions(workspace: Workspace, ui: UI) {
+  const showDevice = ref(false);
+  const editing = shallowRef<Device>();
+  const defaultKind = ref<"ssh" | "sim">("ssh");
+  function addDevice(real = ui.environment.value !== "sim") {
+    editing.value = undefined;
+    defaultKind.value = real ? "ssh" : "sim";
+    showDevice.value = true;
+  }
+  async function saved(device: Device) {
+    showDevice.value = false;
+    editing.value = undefined;
+    await workspace.refresh();
+    ui.enter(deviceEnvironment(device));
+    await ui.select(device.id);
+  }
+  async function remove() {
+    const device = workspace.device.value;
+    if (!device) return;
+    const current = workspace.selectionGuard();
+    await ui.action(async () => {
+      await api.deleteDevice(device.id);
+      if (current()) await ui.select("");
+      await workspace.refresh();
+      if (!workspace.device.value)
+        ui.message.value = "档案已删除；既有加密历史记录仍保留。";
+    });
+  }
+  async function seed() {
+    const current = workspace.selectionGuard();
+    await ui.action(async () => {
+      const first = await ensureDemoDevices();
+      await workspace.refresh();
+      if (!current()) return;
+      ui.enter("sim");
+      const selection = ui.select(first.id);
+      const stillSelected = workspace.selectionGuard();
+      await selection;
+      if (!stillSelected()) return;
+      const existing = workspace.sessions.value.find(
+        (s) => s.deviceId === first.id,
+      );
+      if (existing?.connected || (existing?.manualId && !existing.manualClosed))
+        return;
+      const result = await api.connect(
+        first.id,
+        first.endpoints[0]!.id,
+        blankCredentials(),
+      );
+      if (stillSelected()) workspace.acceptSnapshot(result);
+      await workspace.refresh();
+      if (!stillSelected()) return;
+      await workspace.history();
+      if (stillSelected())
+        ui.message.value = "已载入两台模拟设备；所有操作仅发生在本机。";
+    });
+  }
+  return { showDevice, editing, defaultKind, addDevice, saved, remove, seed };
+}

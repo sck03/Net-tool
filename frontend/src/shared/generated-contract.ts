@@ -4,6 +4,12 @@ export interface AppInfo {
   mode: string;
   dataDirectory: string;
 }
+export type AppliedState =
+  | "not_started"
+  | "unknown"
+  | "partial"
+  | "applied"
+  | "startup_cleared_and_rebooted";
 export interface AuditAddress {
   device: string;
   interface: string;
@@ -73,6 +79,12 @@ export interface CommandReference {
 export interface ConfigFileInfo {
   path: string;
   status: string;
+}
+export interface ConfigSourcePage {
+  text: string;
+  page: number;
+  pages: number;
+  totalBytes: number;
 }
 export interface Credentials {
   username: string;
@@ -178,9 +190,9 @@ export interface JobSummary {
   requestId: string;
   kind: string;
   status: JobStatus;
-  applied: string;
-  verified: string;
-  persisted: string;
+  applied: AppliedState;
+  verified: VerifiedState;
+  persisted: PersistedState;
   at: string;
   finishedAt: string;
   error: string;
@@ -206,6 +218,8 @@ export interface PageSnapshotSummary {
   items: SnapshotSummary[];
   next: string;
 }
+export type PersistedState =
+  "not_requested" | "not_attempted" | "unknown" | "confirmed";
 export interface Plan {
   id: string;
   deviceId: string;
@@ -341,8 +355,20 @@ export interface VLANChange {
   name?: string;
   delete: boolean;
 }
+export type VerifiedState =
+  | "not_checked"
+  | "configuration_passed"
+  | "management_passed"
+  | "management_failed"
+  | "failed"
+  | "incomplete"
+  | "default_verified";
 export interface BridgeContract {
-  AttachTerminal(arg1: string): Promise<TerminalAttachment>;
+  AttachTerminal(
+    arg1: string,
+    arg2: string,
+    arg3: boolean,
+  ): Promise<TerminalAttachment>;
   Cancel(arg1: string): Promise<void>;
   CloseTerminal(arg1: string, arg2: number): Promise<void>;
   Collect(arg1: string): Promise<SnapshotView>;
@@ -408,7 +434,11 @@ export interface BridgeContract {
   Sessions(): Promise<SessionInfo[]>;
   SimulationFault(arg1: string, arg2: string): Promise<void>;
   Snapshot(arg1: string): Promise<SnapshotView>;
-  SnapshotSource(arg1: string, arg2: string): Promise<string>;
+  SnapshotSource(
+    arg1: string,
+    arg2: string,
+    arg3: number,
+  ): Promise<ConfigSourcePage>;
   Snapshots(arg1: string, arg2: string): Promise<PageSnapshotSummary>;
   StorageStats(): Promise<StorageStats>;
   StoreCredentials(arg1: Credentials): Promise<string>;

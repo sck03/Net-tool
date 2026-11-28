@@ -1,6 +1,6 @@
 # 开发、构建与扩展
 
-版本：0.2.0-review.29。工具链 Go 1.27.3 / Node 24.18.0 / npm 11.16.0 / Python 3.13.3。运行发行 EXE 不需要开发工具。架构和前端维护要求见 [项目维护规范](35-project-maintenance.md)。
+版本：0.2.0-review.30。工具链 Go 1.27.3 / Node 24.18.0 / npm 11.16.0 / Python 3.13.3。运行发行 EXE 不需要开发工具。架构和前端维护要求见 [项目维护规范](35-project-maintenance.md)。
 
 ## 构建和检查
 
@@ -115,4 +115,6 @@ review.19 终端基准：`go test ./internal/session/terminal -run '^$' -bench B
 
 bridge/contract_test.go 对照前端方法/参数及 Plan、Job、Snapshot DTO；TypeScript 在调用点推断参数和结果。新增 API 修改桥接、shared/api.ts 和 review 允许表，再从仓库根运行 `go run ./cmd/contract`，不要手改 generated-contract.ts。
 
-review.29 的基础 CI 保留 `tests/lifecycle.spec.ts tests/recovery.spec.ts`，并加入 `tests/boundaries.spec.ts tests/connection-regressions.spec.ts`。本地仍按变更使用 `--grep` 选择场景，本轮仅执行 11 项浏览器回归；完整前端测试按发布需要手动触发。终端调用必须先 AttachTerminal，后续 Read/Write/Resize/Close 携带 epoch；不要在刷新后从零猜测游标或重发输入。新增状态在 `internal/domain/statuses.go` 定义，运行契约生成器，避免手写另一份前端状态枚举。
+review.30 的基础 CI 在生命周期、恢复和边界回归中加入 `tests/stability.spec.ts`。本地按变更使用 `--grep` 选择场景，完整前端测试按发布需要手动触发。终端先调用 AttachTerminal(id, clientID, recoverOnly)，后续 Read/Write/Resize/Close 携带 epoch；回复丢失时只能以同一 clientID 恢复，不重发输入。SnapshotSource(id, source, page) 返回有界分页对象。新增状态在 `internal/domain/statuses.go` 定义，运行契约生成器，避免手写另一份前端状态枚举。
+
+清理开发缓存：完成编译和打包后可运行 `./scripts/clean_workspace.ps1 -Apply -DevelopmentCache`。会删除旧包、审阅测试数据和前端依赖/构建缓存，保留当前 EXE、ZIP、锁文件与源码。再次开发先在 frontend 运行 `npm ci` 和 `npm run build`，再执行 Go 编译或契约检查。详细变更和实测见 [review.30 设计](42-stability-resource-lifecycle.md)及[验证](review.30-checks.md)。

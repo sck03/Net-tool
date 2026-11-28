@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"strconv"
+	"sync"
 	"time"
 
 	"go.bug.st/serial"
@@ -75,16 +76,21 @@ func openStream(ctx context.Context, e domain.Endpoint, c domain.Credentials, co
 type sshStream struct {
 	io.Reader
 	io.Writer
-	client  *ssh.Client
-	session *ssh.Session
+	client    *ssh.Client
+	session   *ssh.Session
+	closeOnce sync.Once
+	closeErr  error
 }
 
 func (s *sshStream) Close() error {
-	if closer, ok := s.Reader.(io.Closer); ok {
-		closer.Close()
-	}
-	s.session.Close()
-	return s.client.Close()
+	s.closeOnce.Do(func() {
+		// Close the transport first: session.Close can block behind a socket write.
+		s.closeErr = s.client.Close()
+		if closer, ok := s.Reader.(io.Closer); ok {
+			closer.Close()
+		}
+	})
+	return s.closeErr
 }
 func sshConfig(e domain.Endpoint, c domain.Credentials) (*ssh.ClientConfig, error) {
 	if e.Fingerprint == "" {
@@ -181,7 +187,7 @@ func openSSHSize(ctx context.Context, e domain.Endpoint, c domain.Credentials, c
 	}
 	opened = true
 	go func() { session.Wait(); output.Close() }()
-	return &sshStream{reader, writer, client, session}, nil
+	return &sshStream{Reader: reader, Writer: writer, client: client, session: session}, nil
 }
 
 // ProbeWithOptions returns a candidate fingerprint without authenticating or trusting it.

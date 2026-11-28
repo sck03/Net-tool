@@ -1,5 +1,7 @@
 # 用户指南与离线部署
 
+review.30：终端挂接回复丢失时仍可使用“关闭手工终端”，不会自动补发最后一次输入。接口修改保留未改动的设备描述。历史中“已请求 · 尚未执行”表示尚未进入保存阶段，“已尝试 · 未确认”表示需要核对设备启动配置。配置原文按来源分页读取，备份范围以概览中的实际类型为准。
+
 ## 启动
 
 解压便携包运行 `NetWorkbench.exe`。需要 Windows x64、Microsoft Edge WebView2 Runtime。离线电脑可从 [微软官方下载页](https://developer.microsoft.com/microsoft-edge/webview2/)预先取得对应架构的 Evergreen Standalone Installer。程序不捆绑浏览器运行时/USB 驱动，不修改系统 SSH 策略。

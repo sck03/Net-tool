@@ -33,23 +33,23 @@ func (s Snapshot) View() SnapshotView {
 
 // JobSummary is the status/history read model. Events have their own bounded API.
 type JobSummary struct {
-	SaveRequested       bool      `json:"saveRequested"`
-	ID                  string    `json:"id"`
-	PlanID              string    `json:"planId"`
-	DeviceID            string    `json:"deviceId"`
-	RequestID           string    `json:"requestId"`
-	Kind                string    `json:"kind"`
-	Status              JobStatus `json:"status"`
-	Applied             string    `json:"applied"`
-	Verified            string    `json:"verified"`
-	Persisted           string    `json:"persisted"`
-	At                  string    `json:"at"`
-	FinishedAt          string    `json:"finishedAt"`
-	Error               string    `json:"error"`
-	Recovery            string    `json:"recovery"`
-	AfterSnapshotID     string    `json:"afterSnapshotId"`
-	EvidenceSnapshotIDs []string  `json:"evidenceSnapshotIds,omitempty"`
-	EventCount          int       `json:"eventCount"`
+	SaveRequested       bool           `json:"saveRequested"`
+	ID                  string         `json:"id"`
+	PlanID              string         `json:"planId"`
+	DeviceID            string         `json:"deviceId"`
+	RequestID           string         `json:"requestId"`
+	Kind                string         `json:"kind"`
+	Status              JobStatus      `json:"status"`
+	Applied             AppliedState   `json:"applied"`
+	Verified            VerifiedState  `json:"verified"`
+	Persisted           PersistedState `json:"persisted"`
+	At                  string         `json:"at"`
+	FinishedAt          string         `json:"finishedAt"`
+	Error               string         `json:"error"`
+	Recovery            string         `json:"recovery"`
+	AfterSnapshotID     string         `json:"afterSnapshotId"`
+	EvidenceSnapshotIDs []string       `json:"evidenceSnapshotIds,omitempty"`
+	EventCount          int            `json:"eventCount"`
 }
 
 func (j Job) Summary() JobSummary {

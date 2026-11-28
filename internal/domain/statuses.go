@@ -26,6 +26,37 @@ const (
 	JobStatusRecoveryRequired    JobStatus = "recovery_required"
 )
 
+type AppliedState string
+
+const (
+	AppliedNotStarted AppliedState = "not_started"
+	AppliedUnknown    AppliedState = "unknown"
+	AppliedPartial    AppliedState = "partial"
+	AppliedConfirmed  AppliedState = "applied"
+	AppliedReset      AppliedState = "startup_cleared_and_rebooted"
+)
+
+type VerifiedState string
+
+const (
+	VerifiedNotChecked       VerifiedState = "not_checked"
+	VerifiedConfiguration    VerifiedState = "configuration_passed"
+	VerifiedManagement       VerifiedState = "management_passed"
+	VerifiedManagementFailed VerifiedState = "management_failed"
+	VerifiedFailed           VerifiedState = "failed"
+	VerifiedIncomplete       VerifiedState = "incomplete"
+	VerifiedDefault          VerifiedState = "default_verified"
+)
+
+type PersistedState string
+
+const (
+	PersistedNotRequested PersistedState = "not_requested"
+	PersistedNotAttempted PersistedState = "not_attempted"
+	PersistedUnknown      PersistedState = "unknown"
+	PersistedConfirmed    PersistedState = "confirmed"
+)
+
 type CapabilityStatus string
 
 const (

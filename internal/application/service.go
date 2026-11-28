@@ -21,23 +21,26 @@ type live struct {
 	identity domain.Identity
 }
 type Service struct {
-	repo       ports.Repository
-	secrets    ports.Secrets
-	connector  ports.Connector
-	drivers    map[string]ports.Driver
-	detector   ports.PlatformDetector
-	mu         sync.Mutex
-	volatile   map[string]domain.Job
-	live       map[string]*live
-	manual     map[string]*manualLive
-	gates      map[string]struct{}
-	cancels    map[string]context.CancelFunc
-	ctx        context.Context
-	cancel     context.CancelFunc
-	workers    sync.WaitGroup
-	closing    bool
-	backupBusy bool
-	closeOnce  sync.Once
+	repo            ports.Repository
+	secrets         ports.Secrets
+	connector       ports.Connector
+	drivers         map[string]ports.Driver
+	detector        ports.PlatformDetector
+	mu              sync.Mutex
+	resultsMu       sync.RWMutex // Final persistence and volatile overlays form one read view.
+	volatile        map[string]pendingJobResult
+	nextResultRetry time.Time
+	resultWake      chan struct{}
+	live            map[string]*live
+	manual          map[string]*manualLive
+	gates           map[string]struct{}
+	cancels         map[string]context.CancelFunc
+	ctx             context.Context
+	cancel          context.CancelFunc
+	workers         sync.WaitGroup
+	closing         bool
+	backupBusy      bool
+	closeOnce       sync.Once
 }
 
 type Option func(*Service)
@@ -53,12 +56,15 @@ func New(repo ports.Repository, secrets ports.Secrets, connector ports.Connector
 		drivers: maps.Clone(drivers),
 		live:    map[string]*live{}, gates: map[string]struct{}{},
 		manual:  map[string]*manualLive{},
-		cancels: map[string]context.CancelFunc{}, volatile: map[string]domain.Job{},
+		cancels: map[string]context.CancelFunc{}, volatile: map[string]pendingJobResult{},
 		ctx: ctx, cancel: cancel,
+		resultWake: make(chan struct{}, 1),
 	}
 	for _, option := range options {
 		option(s)
 	}
+	s.workers.Add(1)
+	go s.retryJobResultLoop()
 	return s
 }
 
@@ -122,6 +128,7 @@ func (s *Service) Close() {
 		}
 		// Gates account for foreground operations and transfer ownership to jobs.
 		s.workers.Wait()
+		s.flushJobResults(0)
 		s.mu.Lock()
 		sessions := s.live
 		s.live = map[string]*live{}
