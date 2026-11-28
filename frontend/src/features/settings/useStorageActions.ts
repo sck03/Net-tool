@@ -38,24 +38,27 @@ export function useStorageActions(
     if (statsFlight) return statsFlight;
     if (state.stats && Date.now() - statsAt < 30_000) return;
     statsFlight = (async () => {
-      while (!disposed) {
-        const request = statsRequest;
-        try {
-          const value = await api.storageStats();
-          if (!disposed && request === statsRequest) {
-            state.stats = value;
-            statsAt = Date.now();
+      try {
+        while (!disposed) {
+          const request = statsRequest;
+          try {
+            const value = await api.storageStats();
+            if (!disposed && request === statsRequest) {
+              state.stats = value;
+              statsAt = Date.now();
+            }
+          } catch (error) {
+            if (!disposed && request === statsRequest)
+              state.message += ` 统计刷新失败：${errorText(error)}`;
           }
-        } catch (error) {
-          if (!disposed && request === statsRequest)
-            state.message += ` 统计刷新失败：${errorText(error)}`;
+          // A completed mutation invalidates even a request already in flight.
+          if (request === statsRequest) return;
         }
-        // A completed mutation invalidates even a request already in flight.
-        if (request === statsRequest) return;
+      } finally {
+        // Release before resolving: a queued invalidation must start a new read.
+        statsFlight = undefined;
       }
-    })().finally(() => {
-      statsFlight = undefined;
-    });
+    })();
     return statsFlight;
   }
   async function perform(

@@ -1,5 +1,52 @@
 import { test, expect } from "@playwright/test";
 import { barrier, endpoint } from "./helpers";
+import { createSSRApp } from "vue";
+import { renderToString } from "vue/server-renderer";
+import { api } from "../src/shared/api";
+import { useStorageActions } from "../src/features/settings/useStorageActions";
+import type { StorageStats } from "../src/shared/types";
+
+test("statistics invalidated in the completion microtask start a fresh read", async () => {
+  let actions!: ReturnType<typeof useStorageActions>;
+  await renderToString(
+    createSSRApp({
+      setup() {
+        actions = useStorageActions(
+          async () => {},
+          () => false,
+        );
+        return () => null;
+      },
+    }),
+  );
+  let resolve!: (value: StorageStats) => void;
+  const pending = new Promise<StorageStats>((r) => {
+    resolve = r;
+  });
+  const original = api.storageStats;
+  let reads = 0;
+  const fresh: StorageStats = {
+    databaseBytes: 2,
+    reclaimableBytes: 0,
+    recordBytes: 0,
+    records: {},
+  };
+  api.storageStats = () => (++reads === 1 ? pending : Promise.resolve(fresh));
+  try {
+    const first = actions.refreshStats();
+    resolve({ ...fresh, databaseBytes: 1 });
+    const invalidation = new Promise<void>((done, reject) => {
+      queueMicrotask(() => {
+        actions.refreshStats(true).then(done, reject);
+      });
+    });
+    await Promise.all([first, invalidation]);
+    expect(reads).toBe(2);
+    expect(actions.state.stats?.databaseBytes).toBe(2);
+  } finally {
+    api.storageStats = original;
+  }
+});
 
 test("SSH terminal takeover is one request and a rejected login keeps the connection", async ({
   page,

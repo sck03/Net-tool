@@ -20,7 +20,7 @@ Comware 适配层共享 SwitchportMode 与 ValidateInterfaceIPv4。模拟 Access
 
 ## 读取与资源
 
-- settings/useStorageActions 共享一个统计在途请求，成功结果缓存 30 秒；导入/整理完成或结果不确定时使缓存失效。在途旧结果不发布，结束后串行读取新结果，不并发堆积统计请求。
+- settings/useStorageActions 共享一个统计在途请求，成功结果缓存 30 秒；导入/整理完成或结果不确定时使缓存失效。在途旧结果不发布，结束后串行读取新结果，不并发堆积统计请求。请求标记在 Promise 完成前同步释放，避免完成微任务与强制失效交错时漏掉刷新。
 - StorageStats 使用一次分组聚合计算记录数和字节数。context 经 bridge/application/ports 传到 SQLite；界面统计最长 15 秒，维护内部沿用维护期限。
 - SessionState.Closed 要求不等待执行或 I/O。模拟会话使用原子关闭标记，会话列表只在锁内复制有效租约，排序与能力计算移到锁外。配置写入、尾部回收和会话独占规则不变。
 
