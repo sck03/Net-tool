@@ -2,11 +2,11 @@
 
 本地优先的 Windows 网络工程师工具，通过 Console 串口或 SSH 读取设备。Comware 5/7 提供配置规划与模拟闭环；新增华为 VRP 5/8、锐捷 RGOS 11/12 只读试验适配。
 
-**当前版本：0.2.0-review.30，可构建的桌面审阅版。** 已实现应用程序、加密存储、连接层、Comware 资源规划、普通变更、清空重开局、模拟设备、界面与自动化测试。**真实设备认证组合仍为 0**：MSR3610-X1-DP、S5120-28C-EI 的完整固件与现场测试尚缺，真实设备自动写入、保存和清空保持关闭。模拟器可完整演练这些操作。
+**当前版本：0.2.0-review.31，可构建的桌面审阅版。** 已实现应用程序、加密存储、连接层、Comware 资源规划、普通变更、清空重开局、模拟设备、界面与自动化测试。**真实设备认证组合仍为 0**：MSR3610-X1-DP、S5120-28C-EI 的完整固件与现场测试尚缺，真实设备自动写入、保存和清空保持关闭。模拟器可完整演练这些操作。
 
 ## 运行与审阅
 
-双击根目录 `Build-Portable.cmd`，或执行 `./scripts/build-portable.ps1`，即可验证、编译并生成 Windows x64 绿色便携版（构建机器需要下述工具链）。输出 `build/release/NetWorkbench-0.2.0-review.30-windows-amd64-portable.zip`；同时保留含完整源码的审阅 ZIP。
+双击根目录 `Build-Portable.cmd`，或执行 `./scripts/build-portable.ps1`，即可验证、编译并生成 Windows x64 绿色便携版（构建机器需要下述工具链）。输出 `build/release/NetWorkbench-0.2.0-review.31-windows-amd64-portable.zip`；同时保留含完整源码的审阅 ZIP。
 
 解压便携 ZIP 到可写目录，双击 `NetWorkbench.exe`。随包 `portable.txt` 将数据和浏览器缓存定位到 EXE 旁的 `data/`；无需安装本程序或管理员权限。目标电脑需要 Microsoft Edge WebView2 Runtime，不需要 Go、Node、Python；本包不捆绑或自动安装运行时。跨电脑/用户迁移使用加密备份导出导入。
 
@@ -25,7 +25,7 @@ review.22 增加按端点启用的旧设备 SSH 兼容选项，指纹探测和�
 
 **已内置基础手工终端。** 在“手工终端 → 打开手工终端”中通过 SSH/Console 直接登录并输入命令，支持控制键、ANSI/VT、搜索、复制及粘贴审阅。采用 xterm.js，参考 Tabby 等开源终端；无需安装 PuTTY。手工会话独占设备，关闭后重新连接并采集。真实手工输入已开放，自动化写入仍独立认证；功能、边界与验收见 [本轮交付](docs/18-manual-terminal.md)。
 
-review.30 修复 SSH 关闭阻塞、终端挂接响应丢失后无法关闭、未修改的接口描述误校验，以及提前失败的保存请求误显示。配置原文完成整行脱敏后按 64 KiB 分页传输，模拟器释放无活动会话的已落盘状态，作业最终记录失败会后台限量重试。根界面拆出设备操作及异步忙碌管理，保存结果使用生成的领域状态契约。SQLite v9 / NWBK6 沿用现有结构，无旧库迁移。见 [当前设计](docs/42-stability-resource-lifecycle.md)、[维护规范](docs/35-project-maintenance.md)和[定向验证](docs/review.30-checks.md)。
+review.31 修复连接响应丢失后的状态恢复、最终任务记录落盘后的界面同步、保存档案及返回环境时的导航竞态、开局 SSH 验证策略遗漏，以及首次密钥写入失败导致后续启动受阻。库存改为定向更新，固定查询复用 64 KiB 脱敏分页，单份缓存显式释放并在五分钟后过期。前后端契约同步生成，保留现有模块边界和界面规范；SQLite v9 / NWBK6 物理格式不变，无旧契约迁移。见 [当前设计](docs/43-reconciliation-bounded-reads.md)、[维护规范](docs/35-project-maintenance.md)和[定向验证](docs/review.31-checks.md)。
 
 ## 开发
 
@@ -50,7 +50,7 @@ npm test
 
 | 文档 | 内容 |
 |---|---|
-| [本轮稳定性与资源生命周期](docs/42-stability-resource-lifecycle.md) / [验证](docs/review.30-checks.md) | SSH 退出、终端恢复、保存状态、配置分页、缓存回收、重构与清理 |
+| [本轮状态恢复与有界读取](docs/43-reconciliation-bounded-reads.md) / [验证](docs/review.31-checks.md) | 连接恢复、记录落盘同步、导航隔离、SSH 验证、查询分页与空间清理 |
 | [审阅总览](docs/00-review.md) | 本次交付与关键决策 |
 | [本轮通用配置检查](docs/33-config-review.md) | 多设备地址、DHCP、路由、版本、NAT 回程和报告导出 |
 | [项目维护规范](docs/35-project-maintenance.md) | 模块边界、界面规范、文件收录、定向验证与清理 |

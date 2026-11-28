@@ -80,12 +80,6 @@ export interface ConfigFileInfo {
   path: string;
   status: string;
 }
-export interface ConfigSourcePage {
-  text: string;
-  page: number;
-  pages: number;
-  totalBytes: number;
-}
 export interface Credentials {
   username: string;
   password: string;
@@ -183,6 +177,7 @@ export type JobStatus =
   | "awaiting_bootstrap"
   | "recovery_required";
 export interface JobSummary {
+  recordPending: boolean;
   saveRequested: boolean;
   id: string;
   planId: string;
@@ -257,6 +252,10 @@ export interface Port {
   protected: boolean;
   unknown: string[];
 }
+export interface QueryResultPage {
+  id: string;
+  content: TextPage;
+}
 export interface Reply {
   pattern: string;
   answer: string;
@@ -273,8 +272,13 @@ export interface RouteChange {
 export interface SSHIntent {
   username: string;
   secretRef: string;
-  managementHost: string;
+  verification: SSHVerification;
+}
+export interface SSHVerification {
+  host: string;
+  port: number;
   fingerprint: string;
+  legacySSH: boolean;
 }
 export interface SerialPort {
   name: string;
@@ -350,6 +354,12 @@ export interface TerminalOutput {
   closed: boolean;
   reason: string;
 }
+export interface TextPage {
+  text: string;
+  page: number;
+  pages: number;
+  totalBytes: number;
+}
 export interface VLANChange {
   id: number;
   name?: string;
@@ -381,6 +391,7 @@ export interface BridgeContract {
     arg4: string,
   ): Promise<Plan>;
   DeleteDevice(arg1: string): Promise<void>;
+  Device(arg1: string): Promise<Device>;
   Devices(): Promise<Device[]>;
   Disconnect(arg1: string): Promise<void>;
   Execute(
@@ -408,12 +419,14 @@ export interface BridgeContract {
   Platforms(): Promise<Platform[]>;
   PreviewMaintenance(): Promise<MaintenancePreview>;
   ProbeWithOptions(arg1: string, arg2: number, arg3: boolean): Promise<string>;
+  QueryPage(arg1: string, arg2: number): Promise<TextPage>;
   ReadCommands(arg1: string): Promise<string[]>;
   ReadTerminal(
     arg1: string,
     arg2: number,
     arg3: number,
   ): Promise<TerminalOutput>;
+  ReleaseQuery(arg1: string): Promise<void>;
   ResizeTerminal(
     arg1: string,
     arg2: number,
@@ -421,7 +434,7 @@ export interface BridgeContract {
     arg4: number,
   ): Promise<void>;
   ReviewConfigs(arg1: AuditInput): Promise<AuditReport>;
-  RunQuery(arg1: string, arg2: string): Promise<string>;
+  RunQuery(arg1: string, arg2: string): Promise<QueryResultPage>;
   SaveConnection(
     arg1: string,
     arg2: string,
@@ -434,11 +447,7 @@ export interface BridgeContract {
   Sessions(): Promise<SessionInfo[]>;
   SimulationFault(arg1: string, arg2: string): Promise<void>;
   Snapshot(arg1: string): Promise<SnapshotView>;
-  SnapshotSource(
-    arg1: string,
-    arg2: string,
-    arg3: number,
-  ): Promise<ConfigSourcePage>;
+  SnapshotSource(arg1: string, arg2: string, arg3: number): Promise<TextPage>;
   Snapshots(arg1: string, arg2: string): Promise<PageSnapshotSummary>;
   StorageStats(): Promise<StorageStats>;
   StoreCredentials(arg1: Credentials): Promise<string>;
@@ -526,6 +535,7 @@ const shapes: Record<keyof BridgeContract, Shape> = {
   Connect: "SnapshotView",
   CreatePlan: "Plan",
   DeleteDevice: null,
+  Device: "Device",
   Devices: ["array", "Device"],
   Disconnect: null,
   Execute: "JobSummary",
@@ -542,8 +552,10 @@ const shapes: Record<keyof BridgeContract, Shape> = {
   Platforms: ["array", "Platform"],
   PreviewMaintenance: "MaintenancePreview",
   ProbeWithOptions: null,
+  QueryPage: null,
   ReadCommands: ["array", null],
   ReadTerminal: "TerminalOutput",
+  ReleaseQuery: null,
   ResizeTerminal: null,
   ReviewConfigs: "AuditReport",
   RunQuery: null,

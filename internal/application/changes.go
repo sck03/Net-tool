@@ -151,7 +151,7 @@ func (s *Service) verifyManagement(ctx context.Context, d domain.Device, l *live
 		return err
 	}
 	c.Username = i.Username
-	e := domain.Endpoint{Kind: "ssh", Host: i.ManagementHost, Port: 22, Fingerprint: i.Fingerprint}
+	e := i.Verification.Endpoint()
 	if l.endpoint.Kind == "sim" {
 		e.Kind = "sim"
 	}

@@ -33,6 +33,7 @@ func (s Snapshot) View() SnapshotView {
 
 // JobSummary is the status/history read model. Events have their own bounded API.
 type JobSummary struct {
+	RecordPending       bool           `json:"recordPending"`
 	SaveRequested       bool           `json:"saveRequested"`
 	ID                  string         `json:"id"`
 	PlanID              string         `json:"planId"`
@@ -54,7 +55,7 @@ type JobSummary struct {
 
 func (j Job) Summary() JobSummary {
 	return JobSummary{
-		SaveRequested: j.SaveRequested, ID: j.ID, PlanID: j.PlanID,
+		RecordPending: j.RecordPending, SaveRequested: j.SaveRequested, ID: j.ID, PlanID: j.PlanID,
 		DeviceID: j.DeviceID, RequestID: j.RequestID, Kind: j.Kind,
 		Status: j.Status, Applied: j.Applied, Verified: j.Verified, Persisted: j.Persisted,
 		At: j.At, FinishedAt: j.FinishedAt, Error: j.Error, Recovery: j.Recovery,

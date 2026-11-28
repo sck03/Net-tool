@@ -24,6 +24,7 @@ type App struct {
 	ctx          context.Context
 	options      Options
 	configSource configSourceCache
+	queryResult  queryResultCache
 }
 
 func New(service *application.Service, options Options) (*App, func(context.Context)) {
@@ -33,6 +34,7 @@ func New(service *application.Service, options Options) (*App, func(context.Cont
 	a := &App{service: service, ctx: context.Background(), options: options}
 	return a, func(ctx context.Context) { a.ctx = ctx }
 }
+func (a *App) Device(id string) (domain.Device, error)           { return a.service.Device(id) }
 func (a *App) Devices() ([]domain.Device, error)                 { return a.service.Devices() }
 func (a *App) CommandReference(platform string) []commands.Entry { return commands.Reference(platform) }
 func (a *App) ReviewConfigs(input audit.AuditInput) (audit.AuditReport, error) {
@@ -60,6 +62,7 @@ func (a *App) PreviewMaintenance() (domain.MaintenancePreview, error) {
 func (a *App) MaintainStorage() (domain.MaintenanceResult, error) {
 	result, err := a.service.MaintainStorage()
 	a.configSource.clear()
+	a.queryResult.clear()
 	return result, err
 }
 func (a *App) SaveConnection(id, endpoint, fingerprint string, legacy bool, c *domain.Credentials) (domain.Device, error) {
@@ -129,12 +132,6 @@ func (a *App) JobStatus(id string) (domain.JobSummary, error) {
 	return redactJob(j.Summary()), err
 }
 func (a *App) Cancel(id string) error { return a.service.Cancel(id) }
-func (a *App) RunQuery(id, q string) (string, error) {
-	ctx, cancel := context.WithTimeout(a.ctx, time.Minute)
-	defer cancel()
-	out, err := a.service.RunQuery(ctx, id, q)
-	return cli.Redact(out), err
-}
 func (a *App) OpenTerminal(id, endpoint string, credentials domain.Credentials, cols, rows int) (domain.TerminalInfo, error) {
 	return a.service.OpenTerminal(a.ctx, id, endpoint, credentials, cols, rows)
 }

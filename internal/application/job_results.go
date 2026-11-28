@@ -14,6 +14,7 @@ type pendingJobResult struct {
 
 func (p pendingJobResult) view() domain.Job {
 	j := p.job
+	j.RecordPending = true
 	if j.Error != "" {
 		j.Error += "；"
 	}

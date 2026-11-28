@@ -1,7 +1,7 @@
 {
   "name": "networkworkbench-ui",
   "private": true,
-  "version": "0.2.0-review.30",
+  "version": "0.2.0-review.31",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",

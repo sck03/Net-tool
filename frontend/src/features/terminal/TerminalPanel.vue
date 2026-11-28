@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
+import ResourcePager from "../../shared/ResourcePager.vue";
 import Icon from "../../shared/Icon.vue";
 const props = defineProps<{
   commands: string[];
   output: string;
+  page: number;
+  pages: number;
+  pageLoading: boolean;
   busy: boolean;
   loading: boolean;
   disabled: boolean;
 }>();
-const emit = defineEmits<{ run: [command: string] }>();
+const emit = defineEmits<{ run: [command: string]; page: [value: number] }>();
 const query = ref("");
 watch(
   () => props.commands,
@@ -44,8 +48,16 @@ watch(
         {{ busy ? "读取中…" : loading ? "加载命令…" : "执行查询" }}
       </button>
     </form>
+    <p v-if="pageLoading" role="status">正在读取查询结果…</p>
     <pre class="terminal-output">{{
       output || "选择查询命令，结果以脱敏纯文本显示。"
     }}</pre>
+    <ResourcePager
+      v-if="pages > 1 && !busy && !pageLoading"
+      :model-value="page"
+      :total="pages"
+      :page-size="1"
+      @update:model-value="emit('page', $event)"
+    />
   </section>
 </template>

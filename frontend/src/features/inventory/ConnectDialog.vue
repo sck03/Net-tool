@@ -8,7 +8,7 @@ import {
   type TerminalInfo,
 } from "../../shared/types";
 import Icon from "../../shared/Icon.vue";
-import SSHCompatibility from "./SSHCompatibility.vue";
+import SSHCompatibility from "../../shared/SSHCompatibility.vue";
 import ModalFrame from "../../shared/ModalFrame.vue";
 const props = defineProps<{
   device: Device;
@@ -16,7 +16,8 @@ const props = defineProps<{
   connected?: boolean;
 }>();
 const emit = defineEmits<{
-  changed: [];
+  changed: [Device];
+  settled: [id: string];
   close: [];
   connected: [SnapshotView];
   terminal: [TerminalInfo];
@@ -59,7 +60,7 @@ async function forgetCredentials() {
     saveCredential.value = false;
     clearProbe();
     notice.value = "已解除此端点的凭据保存，下次连接需重新输入。";
-    emit("changed");
+    emit("changed", form.value);
   } catch (e) {
     error.value = errorText(e);
   } finally {
@@ -119,7 +120,7 @@ async function connect() {
         !!ep.legacySSH,
         saveCredential.value && !reuseCredential.value ? credential : null,
       );
-      emit("changed");
+      emit("changed", form.value);
     }
     if (props.manual) {
       const result = await api.openTerminal(form.value.id, ep.id, credential);
@@ -133,7 +134,7 @@ async function connect() {
     error.value = errorText(e);
   } finally {
     busy.value = false;
-    if (props.manual) emit("changed");
+    emit("settled", form.value.id);
   }
 }
 </script>

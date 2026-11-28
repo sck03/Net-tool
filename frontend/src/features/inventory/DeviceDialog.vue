@@ -3,7 +3,7 @@ import { ref, onMounted } from "vue";
 import { api, errorText } from "../../shared/api";
 import { blankEndpoint, type Device, type Endpoint } from "../../shared/types";
 import Icon from "../../shared/Icon.vue";
-import SSHCompatibility from "./SSHCompatibility.vue";
+import SSHCompatibility from "../../shared/SSHCompatibility.vue";
 import ModalFrame from "../../shared/ModalFrame.vue";
 import { validateText } from "../../shared/validation";
 const props = defineProps<{

@@ -9,6 +9,7 @@ type Event struct {
 	Effect   string    `json:"effect"`
 }
 type Job struct {
+	RecordPending       bool           `json:"-"` // Overlay only; never persist a transient storage failure.
 	SaveRequested       bool           `json:"saveRequested"`
 	ID                  string         `json:"id"`
 	PlanID              string         `json:"planId"`

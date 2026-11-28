@@ -1,6 +1,6 @@
 # 开发、构建与扩展
 
-版本：0.2.0-review.30。工具链 Go 1.27.3 / Node 24.18.0 / npm 11.16.0 / Python 3.13.3。运行发行 EXE 不需要开发工具。架构和前端维护要求见 [项目维护规范](35-project-maintenance.md)。
+版本：0.2.0-review.31。工具链 Go 1.27.3 / Node 24.18.0 / npm 11.16.0 / Python 3.13.3。运行发行 EXE 不需要开发工具。架构和前端维护要求见 [项目维护规范](35-project-maintenance.md)。
 
 ## 构建和检查
 
@@ -87,9 +87,9 @@ Repository.Records 是有界驻留的读取迭代器；消费循环中不要再�
 
 当前 `user_version=9`，只接受当前格式或新空目录。History 按类型/设备/序号分页；id 为空表示全部设备（含已删除档案），cursor 首页为空，返回 items/next。JobSummary 不含事件字段，JobEvents(id, after) 返回最多 50 条事件及 next/total，after 为已读取序号。Connect/Collect/Snapshot 返回 SnapshotView，不含原文字段；SnapshotSource 解密指定来源或其同快照引用。Sessions 只返回活动连接或手工租约，缺席表示未连接。NWBK6 验证事件顺序、完整快照来源及身份唯一性；恢复仅进入空库，完成结果保留、中断结果未知。见 [当前契约](40-lifecycle-index-maintenance.md)。
 
-备份基准：`go test ./internal/storage -run '^$' -bench BenchmarkBackupExport -benchmem -benchtime=3x -count=3`。100 条各 64 KiB，包含加密存储读取和 Argon2id，不含建库。固定查询仅使用 RunQuery / api.runQuery，旧 Terminal 接口已移除；手工 Open/Read/WriteTerminal 契约独立。
+备份基准：`go test ./internal/storage -run '^$' -bench BenchmarkBackupExport -benchmem -benchtime=3x -count=3`。100 条各 64 KiB，包含加密存储读取和 Argon2id，不含建库。固定查询 RunQuery 返回结果 ID 和首个 TextPage，QueryPage 按 ID 读取后续页，ReleaseQuery 释放结果；前端每次只持有一页。手工 Open/Read/WriteTerminal 契约独立。
 
-检查点先落盘再写设备；最后记录写失败时，UI 显示仅内存结果，磁盘保留最后检查点。下次启动进入恢复检查。取消不撤销已发送命令，未知结果不自动重试。
+检查点先落盘再写设备；最后记录写失败时，JobSummary.recordPending 表明本地结果待落盘，UI 继续低频读取并在后台写入恢复后更新显示，磁盘保留最后检查点。下次启动进入恢复检查。取消不撤销已发送命令，未知结果不自动重试。
 
 本机具备 GCC，可使用 `CGO_ENABLED=1` 运行 `go test -race ./internal/...`。各轮结果分别保存在 [验证记录](review-checks.md)，历史日志不替代当前版本验证。
 
@@ -117,4 +117,6 @@ bridge/contract_test.go 对照前端方法/参数及 Plan、Job、Snapshot DTO�
 
 review.30 的基础 CI 在生命周期、恢复和边界回归中加入 `tests/stability.spec.ts`。本地按变更使用 `--grep` 选择场景，完整前端测试按发布需要手动触发。终端先调用 AttachTerminal(id, clientID, recoverOnly)，后续 Read/Write/Resize/Close 携带 epoch；回复丢失时只能以同一 clientID 恢复，不重发输入。SnapshotSource(id, source, page) 返回有界分页对象。新增状态在 `internal/domain/statuses.go` 定义，运行契约生成器，避免手写另一份前端状态枚举。
 
-清理开发缓存：完成编译和打包后可运行 `./scripts/clean_workspace.ps1 -Apply -DevelopmentCache`。会删除旧包、审阅测试数据和前端依赖/构建缓存，保留当前 EXE、ZIP、锁文件与源码。再次开发先在 frontend 运行 `npm ci` 和 `npm run build`，再执行 Go 编译或契约检查。详细变更和实测见 [review.30 设计](42-stability-resource-lifecycle.md)及[验证](review.30-checks.md)。
+清理开发缓存：完成编译和打包后可运行 `./scripts/clean_workspace.ps1 -Apply -DevelopmentCache`。会删除旧包、审阅测试数据和前端依赖/构建缓存，保留当前 EXE、ZIP、锁文件与源码。再次开发先在 frontend 运行 `npm ci` 和 `npm run build`，再执行 Go 编译或契约检查。详细变更和实测见 [review.31 设计](43-reconciliation-bounded-reads.md)及[验证](review.31-checks.md)。
+
+需要精简为运行交付时，完成便携打包后执行 `./scripts/clean_workspace.ps1 -Apply -DevelopmentCache -RuntimeOnly`：额外删除可重建的审阅 EXE 和当前源码 ZIP，仅保留桌面 EXE、便携 ZIP 与其校验和。重新运行浏览器回归前需恢复依赖、前端构建并编译 cmd/review。

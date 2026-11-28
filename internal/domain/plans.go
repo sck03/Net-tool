@@ -20,11 +20,21 @@ type RouteChange struct {
 	Route
 	Delete bool `json:"delete"`
 }
+type SSHVerification struct {
+	Host        string `json:"host"`
+	Port        int    `json:"port"`
+	Fingerprint string `json:"fingerprint"`
+	LegacySSH   bool   `json:"legacySSH"`
+}
+
+func (v SSHVerification) Endpoint() Endpoint {
+	return Endpoint{Kind: "ssh", Host: v.Host, Port: v.Port, Fingerprint: v.Fingerprint, LegacySSH: v.LegacySSH}
+}
+
 type SSHIntent struct {
-	Username       string `json:"username"`
-	SecretRef      string `json:"secretRef"`
-	ManagementHost string `json:"managementHost"`
-	Fingerprint    string `json:"fingerprint"`
+	Username     string          `json:"username"`
+	SecretRef    string          `json:"secretRef"`
+	Verification SSHVerification `json:"verification"`
 }
 type Intent struct {
 	Sysname    *string           `json:"sysname,omitempty"`

@@ -56,7 +56,7 @@ func checkFinalResultRetry(t *testing.T, trigger string) {
 		t.Fatal(err)
 	}
 	j = wait(t, s, j)
-	if !strings.Contains(j.Error, "写入失败") {
+	if !j.RecordPending || !j.Summary().RecordPending || !strings.Contains(j.Error, "写入失败") {
 		t.Fatal("volatile failure hidden", j)
 	}
 	if j.Persisted != "confirmed" {
@@ -85,6 +85,10 @@ func checkFinalResultRetry(t *testing.T, trigger string) {
 	durable, err := f.db.JobStatus(j.ID)
 	if err != nil || durable.FinishedAt == "" || durable.Error != "" || durable.Status != "persisted" {
 		t.Fatalf("retry failed: %+v %v", durable, err)
+	}
+	recovered, err := s.JobStatus(j.ID)
+	if err != nil || recovered.RecordPending || recovered.Error != "" {
+		t.Fatal("recovered status still pending", recovered, err)
 	}
 	events, err := s.JobEvents(j.ID, 0)
 	if err != nil || events.Total != j.EventCount || len(events.Items) != j.EventCount {

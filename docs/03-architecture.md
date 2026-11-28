@@ -1,6 +1,6 @@
 # 系统架构与设计决策
 
-状态：0.2.0-review.30 已实现审阅版。本文列出当前目录和契约；源码以 [ports.go](../internal/ports/ports.go) 为准。本轮维护边界见 [项目维护规范](35-project-maintenance.md)，需求映射见 [实现对照](11-implementation.md)。
+状态：0.2.0-review.31 已实现审阅版。本文列出当前目录和契约；源码以 [ports.go](../internal/ports/ports.go) 为准。本轮维护边界见 [项目维护规范](35-project-maintenance.md)，需求映射见 [实现对照](11-implementation.md)。
 
 review.28 将状态同步与选择展示分离：作业终态在统一入口检测，采集完成无论当前页面均刷新运行状态；设备列表只在档案或身份变化后读取。终端 Attach 返回代次、已确认游标和输入序号，所有界面 I/O 校验代次；流结束释放设备租约，尾部最多保留 30 秒。SQLite v9 同事务更新不透明引用索引，清理不读取历史正文；压缩器只在单次事务或导出中复用。见 [生命周期与索引维护](40-lifecycle-index-maintenance.md)。
 
@@ -226,3 +226,11 @@ Wails 边界为 Collect、CreatePlan、Execute、Job、Cancel 等 DTO 方法；E
 `features/history/useJobTracker.ts` 由工作台根组合一次，通过类型化参数提供给全部历史；两个视图都按作业身份解析当前状态。每轮最多并发 8 个状态请求，保留活动任务和最近 100 个终态，完成同步保留重试语义。设备导航分页不改变库存搜索范围，当前库存以浅响应式数组及 ID 索引读取。
 
 ForgetCredentials 经 inventory 和设备锁解除指定 SSH 端点的凭据引用，与 SaveConnection 共用更新路径。存储继续按引用索引保留秘密，不能为界面“忘记”操作破坏历史计划。详细边界见 [本轮设计](41-planning-validation-history.md)。
+
+## review.31 状态恢复与有界读取
+
+Device(id) 支持定向库存更新；前端保存结果直接进入库存索引，日常会话/任务刷新不再读取全部加密设备。SaveDevice 的端点唯一性检查逐条遍历仓库并比对端点集合，不在内存中建立完整库存副本。功能组合只依赖显式的小接口，SSHCompatibility 位于 shared 并被连接与开局验证共同使用。
+
+Job.RecordPending 仅为应用内存覆盖状态，不写入数据库；JobSummary.recordPending 显式表达本地记录尚未持久化，与设备 PersistedState 无关。跟踪器保持待落盘任务，终态缓存仍限制最近 100 个已落盘任务；较晚返回的旧待落盘响应不能覆盖已确认终态。
+
+bridge/text_pages.go 统一整行脱敏和 UTF-8 分页，配置与查询各自持有一份有界来源。RunQuery 返回结果身份及首个 TextPage，QueryPage/ReleaseQuery 按身份读取与释放；新请求使旧请求失效，避免跨设备迟到响应替换缓存。查询缓存五分钟后自动释放。详见 [本轮设计](43-reconciliation-bounded-reads.md)。

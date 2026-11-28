@@ -11,7 +11,7 @@ func TestIPv4IntentSemantics(t *testing.T) {
 		if err := ValidateIntent(intent); err == nil {
 			t.Fatalf("unusable next hop accepted: %s", host)
 		}
-		if err := ValidateIntent(Intent{SSH: &SSHIntent{Username: "admin", SecretRef: "secret", ManagementHost: host, Fingerprint: "verified"}}); err == nil {
+		if err := ValidateIntent(Intent{SSH: &SSHIntent{Username: "admin", SecretRef: "secret", Verification: SSHVerification{Host: host, Port: 22, Fingerprint: "verified"}}}); err == nil {
 			t.Fatalf("unusable management host accepted: %s", host)
 		}
 	}
@@ -69,5 +69,14 @@ func TestTrunkVLANIntentRejectsUnboundedDuplicateAndConflictingLists(t *testing.
 	}
 	if err := ValidateIntent(Intent{Interfaces: []InterfaceChange{{Name: "GigabitEthernet1/0/1", AddVLANs: full}}}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestSSHVerificationRejectsInvalidPorts(t *testing.T) {
+	for _, port := range []int{0, -1, 65536} {
+		intent := Intent{SSH: &SSHIntent{Username: "operator", SecretRef: "secret", Verification: SSHVerification{Host: "192.0.2.10", Port: port, Fingerprint: "verified"}}}
+		if err := ValidateIntent(intent); err == nil {
+			t.Fatalf("accepted port %d", port)
+		}
 	}
 }

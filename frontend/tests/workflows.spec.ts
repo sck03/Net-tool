@@ -372,7 +372,19 @@ test("query survives A-B-A selection without publishing old output or requiring 
     await route.fetch();
     requested.release();
     await delayed.promise;
-    await route.fulfill({ json: { result: "STALE-QUERY-OUTPUT" } });
+    await route.fulfill({
+      json: {
+        result: {
+          id: "stale-query",
+          content: {
+            text: "STALE-QUERY-OUTPUT",
+            page: 1,
+            pages: 1,
+            totalBytes: 18,
+          },
+        },
+      },
+    });
   });
   await page.getByRole("tab", { name: "设备查询", exact: true }).click();
   await page.getByRole("button", { name: "执行查询", exact: true }).click();

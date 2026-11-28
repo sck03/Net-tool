@@ -26,6 +26,8 @@ export function useWorkspace(reportError: (error: unknown) => void) {
   let selectionSerial = 0;
   let refreshSerial = 0;
   let sessionSerial = 0;
+  let sessionUncertain = false;
+  const deviceRequests = new Map<string, number>();
   let historySerial = 0;
   let snapshotSerial = 0;
   let disposed = false;
@@ -44,7 +46,7 @@ export function useWorkspace(reportError: (error: unknown) => void) {
     async completed(completed) {
       const current = selectionGuard();
       const id = selected.value;
-      await refresh();
+      await refreshSessions();
       if (!current() || !completed.some((job) => job.deviceId === id)) return;
       await history(id);
     },
@@ -79,10 +81,52 @@ export function useWorkspace(reportError: (error: unknown) => void) {
     if (disposed || serial !== refreshSerial) return;
     devices.value = ds;
   }
+  function acceptDevice(value: Device) {
+    ++refreshSerial;
+    deviceRequests.set(value.id, (deviceRequests.get(value.id) || 0) + 1);
+    const index = devices.value.findIndex((d) => d.id === value.id);
+    const next = [...devices.value];
+    if (index < 0) next.push(value);
+    else next[index] = value;
+    devices.value = next;
+  }
+  function forgetDevice(id: string) {
+    ++refreshSerial;
+    deviceRequests.delete(id);
+    devices.value = devices.value.filter((d) => d.id !== id);
+  }
+  async function refreshDevice(id: string) {
+    const serial = (deviceRequests.get(id) || 0) + 1;
+    deviceRequests.set(id, serial);
+    const value = await api.device(id);
+    if (!disposed && deviceRequests.get(id) === serial) acceptDevice(value);
+  }
+  async function reconcileConnection(id: string) {
+    const current = selectionGuard();
+    await Promise.all([
+      reconcileSessions(),
+      refreshDevice(id).catch((error) => {
+        if (current() && selected.value === id) reportError(error);
+      }),
+    ]);
+  }
+  async function reconcileSessions() {
+    sessionUncertain = true;
+    try {
+      await refreshSessions();
+    } catch (error) {
+      if (!disposed) reportError(error);
+    } finally {
+      scheduleSessionPoll();
+    }
+  }
   async function refreshSessions() {
     const serial = ++sessionSerial;
     const next = await api.sessions();
-    if (!disposed && serial === sessionSerial) await acceptSessions(next);
+    if (!disposed && serial === sessionSerial) {
+      sessionUncertain = false;
+      await acceptSessions(next);
+    }
   }
   async function acceptSessions(next: SessionInfo[]) {
     const previousLatest = session.value?.latestSnapshotId;
@@ -107,7 +151,7 @@ export function useWorkspace(reportError: (error: unknown) => void) {
   }
   function scheduleSessionPoll() {
     clearTimeout(sessionTimer);
-    if (!disposed && sessions.value.length)
+    if (!disposed && (sessions.value.length || sessionUncertain))
       sessionTimer = setTimeout(async () => {
         try {
           await refreshSessions();
@@ -173,10 +217,18 @@ export function useWorkspace(reportError: (error: unknown) => void) {
       ...jobs.value.filter((item) => item.id !== job.id),
     ].slice(0, 30);
   }
+  // Only current observations may update inventory identity; browsing archived
+  // snapshots must never roll current device metadata backwards.
+  function acceptIdentity(value: SnapshotView) {
+    const device = deviceById.value.get(value.deviceId);
+    if (device && value.identity.os)
+      acceptDevice({ ...device, identity: value.identity });
+  }
   function acceptSnapshot(value: SnapshotView) {
     if (value.deviceId !== selected.value) return;
     ++snapshotSerial;
     snapshot.value = value;
+    acceptIdentity(value);
     invalidated.value.delete(value.deviceId);
   }
   function invalidate(id: string, blockPrevious = true) {
@@ -207,7 +259,10 @@ export function useWorkspace(reportError: (error: unknown) => void) {
       )
         return false;
       snapshot.value = value;
-      if (currentOnly) invalidated.value.delete(value.deviceId);
+      if (currentOnly) {
+        acceptIdentity(value);
+        invalidated.value.delete(value.deviceId);
+      }
       return true;
     } catch (error) {
       if (current() && serial === snapshotSerial) throw error;
@@ -260,6 +315,9 @@ export function useWorkspace(reportError: (error: unknown) => void) {
     selectionGuard,
     refresh,
     refreshDevices,
+    acceptDevice,
+    forgetDevice,
+    reconcileConnection,
     refreshSessions,
     history,
     acceptSnapshot,

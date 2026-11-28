@@ -14,6 +14,11 @@ export function useJobTracker(callbacks: Callbacks) {
   const active = computed(() =>
     [...known.value.values()].filter((job) => !job.finishedAt),
   );
+  const pendingRecords = computed(() =>
+    [...known.value.values()].filter(
+      (job) => job.finishedAt && job.recordPending,
+    ),
+  );
   let disposed = false;
   let polling = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -26,18 +31,29 @@ export function useJobTracker(callbacks: Callbacks) {
       const job =
         previous &&
         ((previous.finishedAt && !value.finishedAt) ||
-          previous.eventCount > value.eventCount)
+          previous.eventCount > value.eventCount ||
+          (previous.finishedAt &&
+            !previous.recordPending &&
+            value.recordPending))
           ? previous
           : value;
       next.delete(job.id);
       next.set(job.id, job);
       // Completion belongs to the transition, regardless of whether history,
       // submission or status polling delivered it. Old history is not an event.
-      if (job.finishedAt && (previous ? !previous.finishedAt : submitted))
+      if (
+        job.finishedAt &&
+        (previous
+          ? !previous.finishedAt ||
+            (previous.recordPending && !job.recordPending)
+          : submitted)
+      )
         completions.set(job.id, job);
       return job;
     });
-    const finished = [...next.values()].filter((job) => job.finishedAt);
+    const finished = [...next.values()].filter(
+      (job) => job.finishedAt && !job.recordPending,
+    );
     for (const job of finished.slice(0, Math.max(0, finished.length - 100)))
       next.delete(job.id);
     known.value = next;
@@ -47,15 +63,22 @@ export function useJobTracker(callbacks: Callbacks) {
 
   function schedule() {
     clearTimeout(timer);
-    if (!disposed && !polling && (active.value.length || completions.size))
-      timer = setTimeout(poll, 1200);
+    if (
+      !disposed &&
+      !polling &&
+      (active.value.length || pendingRecords.value.length || completions.size)
+    )
+      timer = setTimeout(
+        poll,
+        active.value.length || completions.size ? 1200 : 5000,
+      );
   }
 
   async function poll() {
     if (disposed || polling) return;
     polling = true;
     try {
-      const pendingJobs = active.value;
+      const pendingJobs = [...active.value, ...pendingRecords.value];
       for (let start = 0; start < pendingJobs.length; start += 8) {
         const results = await Promise.allSettled(
           pendingJobs

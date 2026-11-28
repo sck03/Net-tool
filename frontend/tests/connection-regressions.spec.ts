@@ -261,6 +261,7 @@ test("bootstrap submission freezes a coherent draft during credential storage", 
   await page
     .getByLabel("新密码", { exact: true })
     .fill("Fixture-password-2026");
+  await page.getByLabel("SSH 验证端口", { exact: true }).fill("2222");
   const entered = barrier();
   const release = barrier();
   await page.route("**/api/StoreCredentials", async (route) => {
@@ -285,7 +286,12 @@ test("bootstrap submission freezes a coherent draft during credential storage", 
   release.release();
   const intent = (await plan).postDataJSON()[2];
   expect(intent.interfaces[0].ipv4).toBe("192.0.2.25/24");
-  expect(intent.ssh.managementHost).toBe("192.0.2.25");
+  expect(intent.ssh.verification).toEqual({
+    host: "192.0.2.25",
+    port: 2222,
+    fingerprint: "SIMULATOR",
+    legacySSH: false,
+  });
   expect(intent.ssh.username).toBe("operator");
 });
 

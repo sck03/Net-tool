@@ -118,3 +118,30 @@ func TestForgetCredentialsPreservesOtherReferences(t *testing.T) {
 		t.Fatal("sim endpoint accepted")
 	}
 }
+
+func TestSaveDeviceKeepsEndpointOwnershipAcrossInventoryUpdates(t *testing.T) {
+	f := setup(t, "comware5")
+	d, err := f.s.SaveDevice(domain.Device{Name: "Owner", Platform: "comware5", Endpoints: []domain.Endpoint{{Kind: "ssh", Host: "Switch.example", Port: 22}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Name = "Renamed"
+	if _, err := f.s.SaveDevice(d); err != nil {
+		t.Fatal("same owner update rejected", err)
+	}
+	other := domain.Device{Name: "Duplicate", Platform: "comware5", Endpoints: []domain.Endpoint{{Kind: "ssh", Host: "switch.example", Port: 22}}}
+	if _, err := f.s.SaveDevice(other); err == nil {
+		t.Fatal("duplicate physical endpoint accepted")
+	}
+	other.Endpoints[0].Port = 2222
+	if _, err := f.s.SaveDevice(other); err != nil {
+		t.Fatal("distinct port rejected", err)
+	}
+	if err := f.s.DeleteDevice(d.ID); err != nil {
+		t.Fatal(err)
+	}
+	other.Endpoints[0].Port = 22
+	if _, err := f.s.SaveDevice(other); err != nil {
+		t.Fatal("deleted endpoint ownership retained", err)
+	}
+}

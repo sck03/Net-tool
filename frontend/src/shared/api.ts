@@ -44,6 +44,7 @@ export const api = {
   platforms: () => call("Platforms"),
   readCommands: (id: string) => call("ReadCommands", id),
   devices: () => call("Devices"),
+  device: (id: string) => call("Device", id),
   sessions: () => call("Sessions"),
   saveDevice: (device: Device) => call("SaveDevice", device),
   saveConnection: (
@@ -78,6 +79,8 @@ export const api = {
   probe: (host: string, port: number, legacy = false) =>
     call("ProbeWithOptions", host, port, legacy),
   serialPorts: () => call("SerialPorts"),
+  queryPage: (id: string, page: number) => call("QueryPage", id, page),
+  releaseQuery: (id: string) => call("ReleaseQuery", id),
   runQuery: (id: string, query: string) => call("RunQuery", id, query),
   openTerminal: (id: string, endpoint: string, credential: Credentials) =>
     call("OpenTerminal", id, endpoint, credential, 100, 30),

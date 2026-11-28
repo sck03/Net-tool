@@ -1,22 +1,27 @@
 import { ref, shallowRef, type Ref } from "vue";
 import { api } from "../../shared/api";
-import { blankCredentials, type Device } from "../../shared/types";
+import {
+  blankCredentials,
+  type Device,
+  type SessionInfo,
+  type SnapshotView,
+} from "../../shared/types";
 import { ensureDemoDevices } from "./demo";
 import {
   deviceEnvironment,
   type Environment,
 } from "../workspace/useEnvironment";
-import type { useWorkspace } from "../workspace/useWorkspace";
-
-type Workspace = Pick<
-  ReturnType<typeof useWorkspace>,
-  | "device"
-  | "selectionGuard"
-  | "refresh"
-  | "sessions"
-  | "acceptSnapshot"
-  | "history"
->;
+type Workspace = {
+  device: Readonly<Ref<Device | undefined>>;
+  sessions: Readonly<Ref<SessionInfo[]>>;
+  selectionGuard: () => () => boolean;
+  refreshDevices: () => Promise<void>;
+  refreshSessions: () => Promise<void>;
+  acceptDevice: (device: Device) => void;
+  forgetDevice: (id: string) => void;
+  acceptSnapshot: (snapshot: SnapshotView) => void;
+  history: (id?: string) => Promise<void>;
+};
 type UI = {
   action: <T>(fn: () => Promise<T>) => Promise<T | undefined>;
   message: Ref<string>;
@@ -37,9 +42,11 @@ export function useDeviceActions(workspace: Workspace, ui: UI) {
   async function saved(device: Device) {
     showDevice.value = false;
     editing.value = undefined;
-    await workspace.refresh();
-    ui.enter(deviceEnvironment(device));
-    await ui.select(device.id);
+    workspace.acceptDevice(device);
+    await ui.action(async () => {
+      ui.enter(deviceEnvironment(device));
+      await ui.select(device.id);
+    });
   }
   async function remove() {
     const device = workspace.device.value;
@@ -48,7 +55,7 @@ export function useDeviceActions(workspace: Workspace, ui: UI) {
     await ui.action(async () => {
       await api.deleteDevice(device.id);
       if (current()) await ui.select("");
-      await workspace.refresh();
+      workspace.forgetDevice(device.id);
       if (!workspace.device.value)
         ui.message.value = "档案已删除；既有加密历史记录仍保留。";
     });
@@ -57,7 +64,7 @@ export function useDeviceActions(workspace: Workspace, ui: UI) {
     const current = workspace.selectionGuard();
     await ui.action(async () => {
       const first = await ensureDemoDevices();
-      await workspace.refresh();
+      await workspace.refreshDevices();
       if (!current()) return;
       ui.enter("sim");
       const selection = ui.select(first.id);
@@ -75,7 +82,7 @@ export function useDeviceActions(workspace: Workspace, ui: UI) {
         blankCredentials(),
       );
       if (stillSelected()) workspace.acceptSnapshot(result);
-      await workspace.refresh();
+      await workspace.refreshSessions();
       if (!stillSelected()) return;
       await workspace.history();
       if (stillSelected())

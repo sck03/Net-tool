@@ -71,6 +71,9 @@ watch(
 </script>
 <template>
   <div class="job-detail">
+    <p v-if="job.recordPending" class="notice warning" role="status">
+      本地记录待落盘，正在自动重试；设备执行结果保持不变。
+    </p>
     <p v-if="job.error" class="error-box">{{ job.error }}</p>
     <p v-if="error" class="error-box">
       {{ error }} <button @click="retry++">重试读取事件</button>

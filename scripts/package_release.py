@@ -103,7 +103,7 @@ portable = {name: body for name, body in entries.items()
 guide = (root/'docs/13-user-guide.md').read_text(encoding='utf-8')
 guide = re.sub(r'\[([^\]\n]+)\]\(([^)]+)\)',
                lambda m: m.group(0) if re.match(r'^[a-z][a-z0-9+.-]*:', m[2], re.I) else m[1], guide)
-portable['docs/13-user-guide.md'] = (guide + '\n架构、版本记录、命令完整参考和验证证据请查阅同版本源码审阅 ZIP；便携包仅包含本使用指南。\n').encode('utf-8')
+portable['docs/13-user-guide.md'] = (guide + '\n架构、版本记录、命令完整参考和验证证据请查阅源码仓库或同版本源码审阅 ZIP；便携包仅包含本使用指南。\n').encode('utf-8')
 portable['portable.txt'] = b'NetWorkbench portable mode: data and WebView2 cache are stored in ./data.\r\n'
 portable['START-HERE.txt'] = (f'NetWorkbench {version} Windows x64 绿色便携版\r\n\r\n'
     '解压到可写目录，双击 NetWorkbench.exe；无需安装本程序，无需管理员权限。\r\n'
@@ -112,7 +112,7 @@ portable['START-HERE.txt'] = (f'NetWorkbench {version} Windows x64 绿色便携�
     '退出后可移动整个目录；密钥绑定当前 Windows 用户，跨电脑/用户请用加密备份导出导入。\r\n'
     '本版使用 SQLite v9 / NWBK6，不迁移旧应用数据库，恢复仅接受 NWBK6；首次使用选择新空 data 目录，已有旧数据不会自动删除。\r\n'
     '真实设备自动写入、保存和清空保持关闭；可使用模拟实验室演练。\r\n'
-    '使用说明：docs/13-user-guide.md；架构、版本与证据位于同版本源码审阅 ZIP。\r\n').encode('utf-8-sig')
+    '使用说明：docs/13-user-guide.md；架构、版本与证据位于源码仓库或同版本源码审阅 ZIP。\r\n').encode('utf-8-sig')
 portable['SHA256SUMS.txt'] = ''.join(hashlib.sha256(body).hexdigest()+'  '+name+'\n'
                                   for name, body in sorted(portable.items())).encode()
 portable_archive = release/f'NetWorkbench-{version}-windows-amd64-portable.zip'

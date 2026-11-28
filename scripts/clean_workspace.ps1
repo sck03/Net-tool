@@ -1,4 +1,4 @@
-param([switch]$Apply, [switch]$KeepToolchain, [switch]$DevelopmentCache)
+param([switch]$Apply, [switch]$KeepToolchain, [switch]$DevelopmentCache, [switch]$RuntimeOnly)
 $ErrorActionPreference = 'Stop'
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $prefix = $projectRoot + [IO.Path]::DirectorySeparatorChar
@@ -35,6 +35,12 @@ if (Test-Path -LiteralPath $releaseRoot) {
         }
     }
 }
+# Empty unpacked release trees contain no user data; keep any tree with files.
+if (Test-Path -LiteralPath $releaseRoot) {
+    foreach ($item in Get-ChildItem -LiteralPath $releaseRoot -Directory) {
+        if (@(Get-ChildItem -LiteralPath $item.FullName -Recurse -Force -File).Count -eq 0) { $candidates.Add($item.FullName) }
+    }
+}
 if (Test-Path -LiteralPath $buildRoot) {
     foreach ($item in Get-ChildItem -LiteralPath $buildRoot -Directory) {
         if ($item.Name -match '^review[0-9]+$') { $candidates.Add($item.FullName) }
@@ -50,6 +56,16 @@ if ($DevelopmentCache) {
         if (Test-Path -LiteralPath $path) { $candidates.Add($path) }
     }
 }
+# Opt-in compact runtime layout: keep the desktop executable and portable ZIP.
+# The simulator executable and source archive can be rebuilt from this checkout.
+$portableName = "NetWorkbench-$version-windows-amd64-portable.zip"
+$portablePath = Join-Path $releaseRoot $portableName
+if ($RuntimeOnly) {
+    foreach ($relative in @('build/bin/NetWorkbench-review.exe', "build/release/NetWorkbench-$version-windows-amd64.zip")) {
+        $path = Join-Path $projectRoot $relative
+        if (Test-Path -LiteralPath $path -PathType Leaf) { $candidates.Add($path) }
+    }
+}
 # Empty historical staging directories are safe; nonempty unknown data is kept.
 foreach ($relative in @('pending-delete','runtime-data')) {
     $path = Join-Path $projectRoot $relative
@@ -58,9 +74,8 @@ foreach ($relative in @('pending-delete','runtime-data')) {
 if ($Apply) {
     $running = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) })
     if ($running.Count) { throw 'Close workspace applications and tests before cleanup.' }
-    foreach ($name in @('NetWorkbench.exe','NetWorkbench-review.exe')) {
-        if (-not (Test-Path -LiteralPath (Join-Path $buildRoot "bin/$name") -PathType Leaf)) { throw 'Build and keep the current applications before deleting old artifacts.' }
-    }
+    if (-not (Test-Path -LiteralPath (Join-Path $buildRoot 'bin/NetWorkbench.exe') -PathType Leaf)) { throw 'Build and keep the current desktop application before deleting old artifacts.' }
+    if ($RuntimeOnly -and -not (Test-Path -LiteralPath $portablePath -PathType Leaf)) { throw 'Build the current portable ZIP before runtime-only cleanup.' }
 }
 $deleted = 0L
 foreach ($candidate in $candidates) {
@@ -95,3 +110,8 @@ foreach ($candidate in $candidates) {
     $deleted += $bytes
 }
 Write-Host ("{0}: {1:N2} MiB" -f $(if ($Apply) {'Deleted'} else {'Eligible'}), ($deleted/1MB))
+
+if ($Apply -and $RuntimeOnly) {
+    $checksum = (Get-FileHash -LiteralPath $portablePath -Algorithm SHA256).Hash.ToLowerInvariant()
+    [IO.File]::WriteAllText((Join-Path $releaseRoot 'SHA256SUMS.txt'), "$checksum  $portableName`n", [Text.UTF8Encoding]::new($false))
+}

@@ -291,7 +291,7 @@ func TestResetSharedStartupThenBootstrap(t *testing.T) {
 			if platform == "comware7" {
 				iface = "GigabitEthernet0/0"
 			}
-			intent := domain.Intent{Sysname: ptr("FRESH"), Interfaces: []domain.InterfaceChange{{Name: iface, IPv4: ptr("192.0.2.12/24")}}, SSH: &domain.SSHIntent{Username: secret.Username, SecretRef: ref, ManagementHost: "192.0.2.12", Fingerprint: "SIMULATOR"}}
+			intent := domain.Intent{Sysname: ptr("FRESH"), Interfaces: []domain.InterfaceChange{{Name: iface, IPv4: ptr("192.0.2.12/24")}}, SSH: &domain.SSHIntent{Username: secret.Username, SecretRef: ref, Verification: domain.SSHVerification{Host: "192.0.2.12", Port: 22, Fingerprint: "SIMULATOR"}}}
 			p = plan(t, f, intent)
 			b, _ := json.Marshal(p)
 			if strings.Contains(string(b), secret.Password) {

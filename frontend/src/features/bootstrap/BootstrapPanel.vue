@@ -6,6 +6,7 @@ import {
   type SnapshotView,
   type Intent,
 } from "../../shared/types";
+import SSHCompatibility from "../../shared/SSHCompatibility.vue";
 import Icon from "../../shared/Icon.vue";
 import type { Capability } from "../../shared/types";
 import { implemented } from "../../shared/capabilities";
@@ -27,6 +28,8 @@ const gateway = ref("");
 const username = ref("");
 const password = ref("");
 const fingerprint = ref(props.simulation ? "SIMULATOR" : "");
+const verificationPort = ref(22);
+const legacySSH = ref(false);
 const ssh = ref(true);
 const error = ref("");
 const preparing = ref(false);
@@ -51,6 +54,8 @@ async function prepare() {
     username: username.value,
     password: password.value,
     fingerprint: fingerprint.value,
+    verificationPort: verificationPort.value,
+    legacySSH: legacySSH.value,
     ssh: ssh.value,
     snapshot: props.snapshot.id,
   };
@@ -75,6 +80,12 @@ async function prepare() {
         !draft.fingerprint
       )
         throw new Error("SSH 开局需填写账户、密码、管理地址及核对后的指纹");
+      if (
+        !Number.isInteger(draft.verificationPort) ||
+        draft.verificationPort < 1 ||
+        draft.verificationPort > 65535
+      )
+        throw new Error("SSH 验证端口须在 1–65535 之间");
       const secretRef = await api.credentials({
         ...blankCredentials(),
         username: draft.username,
@@ -83,8 +94,12 @@ async function prepare() {
       intent.ssh = {
         username: draft.username,
         secretRef,
-        managementHost: draft.address.split("/")[0]!,
-        fingerprint: draft.fingerprint,
+        verification: {
+          host: draft.address.split("/")[0]!,
+          port: draft.verificationPort,
+          fingerprint: draft.fingerprint,
+          legacySSH: draft.legacySSH,
+        },
       };
       password.value = "";
     }
@@ -156,7 +171,24 @@ async function prepare() {
                 v-model="fingerprint"
                 placeholder="SHA256:…"
             /></label>
+            <label
+              >SSH 验证端口<input
+                v-model.number="verificationPort"
+                type="number"
+                min="1"
+                max="65535"
+                required
+            /></label>
+            <SSHCompatibility
+              v-if="!simulation"
+              v-model="legacySSH"
+              class="full"
+            />
           </div>
+          <p class="notice">
+            验证端口只用于建立验证连接，不会修改设备 SSH
+            服务端口；需确保该端口已经可用。
+          </p>
           <p class="notice">
             始终保留 Console，直至新的 SSH
             会话验证通过。密码不会进入命令预览或历史事件。模拟器不访问管理地址。

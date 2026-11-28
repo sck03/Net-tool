@@ -1,22 +1,23 @@
 import { computed, ref, shallowRef, watch, type Ref } from "vue";
 import { api } from "../../shared/api";
-import type { Device, SnapshotView, TerminalInfo } from "../../shared/types";
-import type { useWorkspace } from "./useWorkspace";
-
-type Workspace = Pick<
-  ReturnType<typeof useWorkspace>,
-  | "selected"
-  | "deviceById"
-  | "device"
-  | "sessions"
-  | "session"
-  | "selectionGuard"
-  | "invalidate"
-  | "acceptSnapshot"
-  | "refresh"
-  | "refreshSessions"
-  | "history"
->;
+import type {
+  Device,
+  SessionInfo,
+  SnapshotView,
+  TerminalInfo,
+} from "../../shared/types";
+type Workspace = {
+  selected: Ref<string>;
+  deviceById: Readonly<Ref<Map<string, Device>>>;
+  device: Readonly<Ref<Device | undefined>>;
+  sessions: Readonly<Ref<SessionInfo[]>>;
+  session: Readonly<Ref<SessionInfo | undefined>>;
+  selectionGuard: () => () => boolean;
+  invalidate: (id: string) => void;
+  acceptSnapshot: (snapshot: SnapshotView) => void;
+  refreshSessions: () => Promise<void>;
+  history: (id?: string) => Promise<void>;
+};
 type UI = {
   action: <T>(fn: () => Promise<T>) => Promise<T | undefined>;
   message: Ref<string>;
@@ -82,16 +83,18 @@ export function useConnections(workspace: Workspace, ui: UI) {
     if (current()) ui.message.value = "手工终端已关闭；请重新连接并采集配置。";
   }
   async function connectedResult(snapshot: SnapshotView) {
-    const current = workspace.selectionGuard();
-    showConnect.value = false;
-    workspace.acceptSnapshot(snapshot);
-    await workspace.refresh();
-    if (!current() || snapshot.deviceId !== workspace.selected.value) return;
-    await workspace.history();
-    if (current())
-      ui.message.value = snapshot.complete
-        ? "已连接，配置已加密备份。"
-        : "已连接；部分采集信息不完整。";
+    await ui.action(async () => {
+      const current = workspace.selectionGuard();
+      showConnect.value = false;
+      workspace.acceptSnapshot(snapshot);
+      await workspace.refreshSessions();
+      if (!current() || snapshot.deviceId !== workspace.selected.value) return;
+      await workspace.history();
+      if (current())
+        ui.message.value = snapshot.complete
+          ? "已连接，配置已加密备份。"
+          : "已连接；部分采集信息不完整。";
+    });
   }
   async function collect() {
     const id = workspace.selected.value;
@@ -100,7 +103,7 @@ export function useConnections(workspace: Workspace, ui: UI) {
       workspace.invalidate(id);
       const result = await api.collect(id);
       if (current()) workspace.acceptSnapshot(result);
-      await workspace.refresh();
+      await workspace.refreshSessions();
       await workspace.history(id);
       if (current()) ui.message.value = "已重新采集并保存快照。";
     });

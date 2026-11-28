@@ -69,18 +69,26 @@ func (s *Service) SaveDevice(d domain.Device) (domain.Device, error) {
 	if _, e := s.liveFor(d.ID); e == nil {
 		return d, fmt.Errorf("修改档案前请先断开连接")
 	}
-	devices, err := s.Devices()
-	if err != nil {
-		return d, err
-	}
+	keys := make(map[string]struct{}, len(d.Endpoints))
 	for _, e := range d.Endpoints {
-		key := domain.EndpointKey(e)
-		for _, other := range devices {
+		if e.Kind != "sim" {
+			keys[domain.EndpointKey(e)] = struct{}{}
+		}
+	}
+	if len(keys) != 0 {
+		for b, err := range s.repo.Records("device") {
+			if err != nil {
+				return d, err
+			}
+			var other domain.Device
+			if err := json.Unmarshal(b, &other); err != nil {
+				return d, err
+			}
 			if other.ID == d.ID {
 				continue
 			}
-			for _, oe := range other.Endpoints {
-				if e.Kind != "sim" && key == domain.EndpointKey(oe) {
+			for _, e := range other.Endpoints {
+				if _, exists := keys[domain.EndpointKey(e)]; exists {
 					return d, fmt.Errorf("端点已属于 %s，请在同一档案中管理", other.Name)
 				}
 			}

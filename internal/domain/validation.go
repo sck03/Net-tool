@@ -163,8 +163,11 @@ func ValidateIntent(i Intent) error {
 		if !NamePattern.MatchString(i.SSH.Username) || i.SSH.SecretRef == "" {
 			return fmt.Errorf("SSH 账户和秘密引用必填")
 		}
-		ip, err := netip.ParseAddr(i.SSH.ManagementHost)
-		if err != nil || !ValidIPv4Unicast(ip) || i.SSH.Fingerprint == "" {
+		if i.SSH.Verification.Port < 1 || i.SSH.Verification.Port > 65535 {
+			return fmt.Errorf("SSH 验证端口须在 1–65535 之间")
+		}
+		ip, err := netip.ParseAddr(i.SSH.Verification.Host)
+		if err != nil || !ValidIPv4Unicast(ip) || i.SSH.Verification.Fingerprint == "" {
 			return fmt.Errorf("开局必须提供管理 IPv4 地址及核对后的 SSH 指纹")
 		}
 	}

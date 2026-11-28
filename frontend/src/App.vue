@@ -71,6 +71,10 @@ const {
   loading: queryLoading,
   busy: queryBusy,
   run: runQuery,
+  page: queryPage,
+  pages: queryPages,
+  pageLoading: queryPageLoading,
+  loadPage: loadQueryPage,
 } = useDeviceQueries(
   selected,
   { started: invalidate, settled: workspace.refreshSessions },
@@ -87,7 +91,7 @@ const tab = ref("overview");
 const page = ref("home");
 const { busy, message, action } = useWorkspaceAction(
   selectionGuard,
-  refresh,
+  workspace.refreshSessions,
   error,
 );
 const { showDevice, editing, defaultKind, addDevice, saved, remove, seed } =
@@ -96,8 +100,9 @@ async function enterEnvironment(target: Environment) {
   const id = enter(target);
   showConnect.value = false;
   showDevice.value = false;
-  await select(target === "all" ? "" : id);
+  const selection = select(target === "all" ? "" : id);
   if (target === "all") page.value = "home";
+  await selection;
 }
 const {
   showConnect,
@@ -381,6 +386,10 @@ onMounted(async () => {
             v-else-if="tab === 'terminal' && connected"
             :commands="queryCommands"
             :output="queryOutput"
+            :page="queryPage"
+            :pages="queryPages"
+            :page-loading="queryPageLoading"
+            @page="loadQueryPage"
             :busy="queryBusy"
             :loading="queryLoading"
             :disabled="busy || running"
@@ -535,7 +544,8 @@ onMounted(async () => {
       @close="showConnect = false"
       @connected="connectedResult"
       @terminal="terminalConnected"
-      @changed="refresh"
+      @changed="workspace.acceptDevice"
+      @settled="workspace.reconcileConnection"
     /><PlanDrawer
       v-if="plan"
       :key="plan.id"

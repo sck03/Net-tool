@@ -5,6 +5,7 @@ package vault
 
 import (
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"golang.org/x/sys/windows"
 	"os"
@@ -36,6 +37,8 @@ func LoadKey(dir string) ([]byte, error) {
 	if os.IsNotExist(err) {
 		if _, e := os.Stat(filepath.Join(dir, "metadata.db")); e == nil {
 			return nil, fmt.Errorf("数据密钥缺失，不能为已有数据库创建新密钥")
+		} else if !os.IsNotExist(e) {
+			return nil, e
 		}
 		key := make([]byte, 32)
 		if _, err = rand.Read(key); err != nil {
@@ -48,22 +51,20 @@ func LoadKey(dir string) ([]byte, error) {
 		}
 		defer windows.LocalFree(windows.Handle(unsafe.Pointer(out.Data)))
 		data = append([]byte{}, unsafe.Slice(out.Data, out.Size)...)
-		file, e := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
-		if e != nil {
-			return nil, e
-		}
-		_, err = file.Write(data)
+		err = publishKey(path, func(file *os.File) error {
+			if _, err := file.Write(data); err != nil {
+				return err
+			}
+			return file.Sync()
+		})
 		if err == nil {
-			err = file.Sync()
+			return key, nil
 		}
-		e = file.Close()
-		if err != nil {
+		if !errors.Is(err, windows.ERROR_ALREADY_EXISTS) && !errors.Is(err, windows.ERROR_FILE_EXISTS) {
 			return nil, err
 		}
-		if e != nil {
-			return nil, e
-		}
-		return key, nil
+		// Another first launch published its key; all callers must use that key.
+		data, err = os.ReadFile(path)
 	}
 	if err != nil {
 		return nil, err
@@ -82,4 +83,31 @@ func LoadKey(dir string) ([]byte, error) {
 		return nil, fmt.Errorf("数据密钥长度错误")
 	}
 	return key, nil
+}
+
+// Publish only a complete file, on the same volume, without replacing a key.
+// The callback keeps partial-write failures testable without weakening DPAPI.
+func publishKey(path string, write func(*os.File) error) error {
+	file, err := os.CreateTemp(filepath.Dir(path), ".key-*.tmp")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(file.Name())
+	err = write(file)
+	closeErr := file.Close()
+	if err != nil {
+		return err
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	from, err := windows.UTF16PtrFromString(file.Name())
+	if err != nil {
+		return err
+	}
+	to, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return err
+	}
+	return windows.MoveFileEx(from, to, windows.MOVEFILE_WRITE_THROUGH)
 }

@@ -33,7 +33,7 @@ func TestConfigSourcePagingRedactsWholeLinesAndBoundsTransfer(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !utf8.ValidString(part.Text) || len(part.Text) > configPageBytes || part.Page != page {
+		if !utf8.ValidString(part.Text) || len(part.Text) > textPageBytes || part.Page != page {
 			t.Fatalf("invalid page: %+v", part)
 		}
 		joined.WriteString(part.Text)
@@ -62,5 +62,24 @@ func TestConfigSourcePagingRedactsWholeLinesAndBoundsTransfer(t *testing.T) {
 	part, err := app.SnapshotSource("empty", "running", 1)
 	if err != nil || part.Pages != 1 || part.Text != "" {
 		t.Fatal("empty source invalid", err)
+	}
+}
+
+func TestTextPagingNormalizesInvalidUTF8BeforeSplitting(t *testing.T) {
+	text := strings.Repeat("\x80", 2*textPageBytes) + "\npassword invalid-byte-secret\n" + strings.Repeat("界", textPageBytes)
+	pages, err := newTextPages(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var joined strings.Builder
+	for n := 1; n < len(pages.offsets); n++ {
+		page, err := pages.page(n)
+		if err != nil || !utf8.ValidString(page.Text) || len(page.Text) > textPageBytes {
+			t.Fatal("invalid text page", n, err)
+		}
+		joined.WriteString(page.Text)
+	}
+	if joined.String() != cli.Redact(strings.ToValidUTF8(text, "�")) || strings.Contains(joined.String(), "invalid-byte-secret") {
+		t.Fatal("normalization lost visible text or exposed a secret")
 	}
 }

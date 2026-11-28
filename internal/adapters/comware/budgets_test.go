@@ -62,7 +62,7 @@ func TestPlanBudgetsUnchangedVLANMembershipsAndUsers(t *testing.T) {
 		t.Fatalf("valid redistribution rejected: %v", err)
 	}
 	state.SSHUsers = make([]string, domain.MaxSSHUsers)
-	intent = domain.Intent{SSH: &domain.SSHIntent{Username: "admin", SecretRef: "secret", ManagementHost: "192.0.2.1", Fingerprint: "verified"}}
+	intent = domain.Intent{SSH: &domain.SSHIntent{Username: "admin", SecretRef: "secret", Verification: domain.SSHVerification{Host: "192.0.2.1", Port: 22, Fingerprint: "verified"}}}
 	if _, err := (Driver{}).Plan(domain.Snapshot{Complete: true, State: state}, intent); err == nil {
 		t.Fatal("unreadable user count accepted")
 	}
