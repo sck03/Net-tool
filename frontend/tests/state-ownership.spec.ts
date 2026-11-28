@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { barrier, createDevice, endpoint } from "./helpers";
 
 test("initial inventory merges a newly saved device with the delayed full list", async ({
@@ -27,7 +27,9 @@ test("initial inventory merges a newly saved device with the delayed full list",
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.locator(".device-nav")).toContainText(name);
     release.release();
+    await page.getByLabel("搜索设备").fill(existing.name);
     await expect(page.locator(".device-nav")).toContainText(existing.name);
+    await page.getByLabel("搜索设备").fill(name);
     await expect(page.locator(".device-nav")).toContainText(name);
   } finally {
     release.release();

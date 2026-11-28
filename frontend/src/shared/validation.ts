@@ -1,3 +1,5 @@
+import type { InterfaceIPv4Constraints } from "./types";
+
 const encoder = new TextEncoder();
 function ipv4(text: string): number | undefined {
   const octets = text.split(".");
@@ -29,9 +31,22 @@ export function validateIPv4Host(text: string, label = "IPv4 地址") {
       `${label}须为有效 IPv4 单播地址，不能使用回环、组播或保留地址`,
     );
 }
-export function validateIPv4Interface(text: string) {
+export function validateIPv4Interface(
+  text: string,
+  name = "",
+  constraints?: InterfaceIPv4Constraints | null,
+) {
   const p = prefix(text);
   validateIPv4Host(p.host, "接口地址");
+  if (constraints) {
+    const limit = constraints.hostPrefixInterfaces.some((prefix) =>
+      name.startsWith(prefix),
+    )
+      ? 32
+      : constraints.maxPrefixLength;
+    if (p.bits > limit)
+      throw new Error(`当前接口 ${name} 的 IPv4 前缀须在 /1–/${limit} 之间`);
+  }
   const size = 2 ** (32 - p.bits);
   const host = p.address % size;
   if (p.bits === 0 || (p.bits < 31 && (host === 0 || host === size - 1)))

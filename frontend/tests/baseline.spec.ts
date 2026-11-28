@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { createDevice } from "./helpers";
 
 test("failed write stays read-only after reloading the workspace until collection", async ({

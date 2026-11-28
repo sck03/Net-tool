@@ -141,41 +141,48 @@ func (s *Store) validateJobEvents(tx *sql.Tx) error {
 }
 
 func (s *Store) recoverJobsTx(tx *sql.Tx) error {
-	rows, err := tx.Query("SELECT id,body FROM records WHERE kind='job' AND pending=1")
-	if err != nil {
-		return err
-	}
-	var jobs []domain.Job
-	for rows.Next() {
-		var id string
-		var body []byte
-		if err = rows.Scan(&id, &body); err != nil {
-			break
-		}
-		var plain []byte
-		if plain, err = s.decrypt("job", id, body); err != nil {
-			break
-		}
-		var j domain.Job
-		if err = json.Unmarshal(plain, &j); err != nil {
-			break
-		}
-		jobs = append(jobs, j)
-	}
-	scanErr := rows.Err()
-	rows.Close()
-	if err != nil {
-		return err
-	}
-	if scanErr != nil {
-		return scanErr
-	}
+	const batchSize = 64
 	var packer recordPacker
-	for _, j := range jobs {
-		recoverJob(&j)
-		if err = s.writeJob(tx, j, domain.Now(), &packer); err != nil {
+	for {
+		rows, err := tx.Query("SELECT id,body FROM records WHERE kind='job' AND pending=1 ORDER BY id LIMIT ?", batchSize)
+		if err != nil {
 			return err
 		}
+		jobs := make([]domain.Job, 0, batchSize)
+		for rows.Next() {
+			var id string
+			var body []byte
+			if err = rows.Scan(&id, &body); err != nil {
+				break
+			}
+			var plain []byte
+			if plain, err = s.decrypt("job", id, body); err != nil {
+				break
+			}
+			var j domain.Job
+			if err = json.Unmarshal(plain, &j); err != nil {
+				break
+			}
+			jobs = append(jobs, j)
+		}
+		scanErr := rows.Err()
+		rows.Close()
+		if err != nil {
+			return err
+		}
+		if scanErr != nil {
+			return scanErr
+		}
+		for _, j := range jobs {
+			recoverJob(&j)
+			if err = s.writeJob(tx, j, domain.Now(), &packer); err != nil {
+				return err
+			}
+		}
+		// Recovered jobs are no longer pending, so the next page needs no growing
+		// cursor set and never holds a reader open while writing this transaction.
+		if len(jobs) < batchSize {
+			return nil
+		}
 	}
-	return nil
 }

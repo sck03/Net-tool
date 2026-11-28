@@ -9,7 +9,10 @@ import {
 import SSHCompatibility from "../../shared/SSHCompatibility.vue";
 import Icon from "../../shared/Icon.vue";
 import type { Capability } from "../../shared/types";
-import { implemented } from "../../shared/capabilities";
+import {
+  implemented,
+  interfaceIPv4Constraints,
+} from "../../shared/capabilities";
 import {
   validateIPv4Interface,
   validateIPv4Host,
@@ -60,7 +63,14 @@ async function prepare() {
     snapshot: props.snapshot.id,
   };
   try {
-    if (draft.address) validateIPv4Interface(draft.address);
+    if (draft.address) {
+      if (!draft.iface) throw new Error("请先选择管理接口");
+      validateIPv4Interface(
+        draft.address,
+        draft.iface,
+        interfaceIPv4Constraints(props.capabilities),
+      );
+    }
     if (draft.gateway) validateIPv4Host(draft.gateway, "默认路由下一跳");
     const intent: Intent = {};
     if (draft.hostname) intent.sysname = draft.hostname;

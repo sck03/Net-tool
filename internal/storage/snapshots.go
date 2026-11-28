@@ -143,25 +143,6 @@ func (s *Store) SnapshotSource(id, source string) (string, error) {
 	return text, tx.Commit()
 }
 
-func (s *Store) loadSnapshot(id string, snap *domain.Snapshot) error {
-	tx, err := s.readDB.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err = s.getRecord(tx, "snapshot", id, snap); err != nil {
-		return err
-	}
-	known := make(map[string]string, len(snapshotSources))
-	for i, target := range []*string{&snap.Raw, &snap.StartupRaw, &snap.Main.Raw, &snap.Backup.Raw} {
-		*target, err = s.readSource(tx, id, snapshotSources[i], known)
-		if err != nil {
-			return err
-		}
-	}
-	return tx.Commit()
-}
-
 func (s *Store) validateSnapshotSources(tx *sql.Tx) error {
 	var invalid bool
 	err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM records r WHERE

@@ -21,11 +21,11 @@ func TestPlanBudgetsFinalRouteSetAndOrdersReplacements(t *testing.T) {
 	snapshot := domain.Snapshot{Complete: true, State: state}
 	before := domain.Hash(snapshot)
 	intent := domain.Intent{Routes: []domain.RouteChange{{Route: domain.Route{Prefix: "198.51.100.0/24", NextHop: "192.0.2.1"}}}}
-	if _, err := (Driver{}).Plan(snapshot, intent); err == nil {
+	if _, err := (Driver{}).Plan(snapshot.View(), intent); err == nil {
 		t.Fatal("planned unreadable route count")
 	}
 	intent.Routes = append(intent.Routes, domain.RouteChange{Route: state.Routes[0], Delete: true})
-	plan, err := (Driver{}).Plan(snapshot, intent)
+	plan, err := (Driver{}).Plan(snapshot.View(), intent)
 	if err != nil || len(plan.Steps) != 4 || !strings.HasPrefix(plan.Steps[1].Command, "undo ip route-static ") {
 		t.Fatalf("replacement at limit was not ordered safely: %+v %v", plan.Steps, err)
 	}
@@ -54,16 +54,16 @@ func TestPlanBudgetsUnchangedVLANMembershipsAndUsers(t *testing.T) {
 	}
 	intent := domain.Intent{Interfaces: []domain.InterfaceChange{{Name: "GigabitEthernet1/0/65", AddVLANs: vlans}}}
 	snapshot := domain.Snapshot{Complete: true, State: state}
-	if _, err := (Driver{}).Plan(snapshot, intent); err == nil {
+	if _, err := (Driver{}).Plan(snapshot.View(), intent); err == nil {
 		t.Fatal("unchanged VLAN memberships ignored")
 	}
 	intent.Interfaces = append(intent.Interfaces, domain.InterfaceChange{Name: "GigabitEthernet1/0/1", RemoveVLANs: vlans})
-	if _, err := (Driver{}).Plan(snapshot, intent); err != nil {
+	if _, err := (Driver{}).Plan(snapshot.View(), intent); err != nil {
 		t.Fatalf("valid redistribution rejected: %v", err)
 	}
 	state.SSHUsers = make([]string, domain.MaxSSHUsers)
 	intent = domain.Intent{SSH: &domain.SSHIntent{Username: "admin", SecretRef: "secret", Verification: domain.SSHVerification{Host: "192.0.2.1", Port: 22, Fingerprint: "verified"}}}
-	if _, err := (Driver{}).Plan(domain.Snapshot{Complete: true, State: state}, intent); err == nil {
+	if _, err := (Driver{}).Plan(domain.Snapshot{Complete: true, State: state}.View(), intent); err == nil {
 		t.Fatal("unreadable user count accepted")
 	}
 }
@@ -81,11 +81,11 @@ func TestPlanPreservesReadableImplicitDefaultVLANs(t *testing.T) {
 	s := domain.Snapshot{Complete: true, State: state}
 	description := "updated"
 	change := domain.InterfaceChange{Name: "GigabitEthernet1/0/1", Description: &description}
-	if _, err := (Driver{}).Plan(s, domain.Intent{Interfaces: []domain.InterfaceChange{change}}); err != nil {
+	if _, err := (Driver{}).Plan(s.View(), domain.Intent{Interfaces: []domain.InterfaceChange{change}}); err != nil {
 		t.Fatalf("implicit default members blocked an unrelated edit: %v", err)
 	}
 	change.AddVLANs = []int{2050}
-	if _, err := (Driver{}).Plan(s, domain.Intent{Interfaces: []domain.InterfaceChange{change}}); err == nil {
+	if _, err := (Driver{}).Plan(s.View(), domain.Intent{Interfaces: []domain.InterfaceChange{change}}); err == nil {
 		t.Fatal("growth beyond a full expansion budget accepted")
 	}
 }

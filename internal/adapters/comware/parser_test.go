@@ -28,7 +28,7 @@ func TestUnknownFieldsRemainAndPreventUnsafeDeletion(t *testing.T) {
 	if len(state.Unknown) != 2 || len(state.Interfaces["GigabitEthernet1/0/1"].Unknown) != 1 {
 		t.Fatal("unknown text was lost")
 	}
-	_, err = Driver{}.Plan(domain.Snapshot{Complete: true, State: state}, domain.Intent{VLANs: []domain.VLANChange{{ID: 20, Delete: true}}})
+	_, err = Driver{}.Plan(domain.Snapshot{Complete: true, State: state}.View(), domain.Intent{VLANs: []domain.VLANChange{{ID: 20, Delete: true}}})
 	if err == nil {
 		t.Fatal("unproven dependency ignored")
 	}

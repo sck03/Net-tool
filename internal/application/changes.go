@@ -98,7 +98,7 @@ func (s *Service) run(ctx context.Context, l *live, driver executionDriver, p do
 		s.finish(&j, "verification_failed", fmt.Errorf("验证采集不完整或硬件身份变化"))
 		return
 	}
-	remaining, err := driver.planner.Plan(after, p.Intent)
+	remaining, err := driver.planner.Plan(after.View(), p.Intent)
 	if err != nil || len(remaining.Diff) > 0 {
 		j.Verified = "failed"
 		if err == nil {

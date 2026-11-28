@@ -3,8 +3,9 @@ import { onMounted, ref, toRefs } from "vue";
 import Icon from "../../shared/Icon.vue";
 import { utf8Length } from "../../shared/validation";
 import { mib, type StorageActions } from "./useStorageActions";
+import type { AppInfo } from "../../shared/types";
 const props = defineProps<{
-  info: { version: string; mode: string; dataDirectory: string };
+  info: AppInfo;
   actions: StorageActions;
 }>();
 const password = ref("");
@@ -42,6 +43,11 @@ function archive(importing = false) {
           info.mode === "review" ? "本地浏览器 · 仅模拟" : "Windows 桌面"
         }}</strong
         ><span>数据目录</span><code class="wrap">{{ info.dataDirectory }}</code>
+        <span>连接预算</span
+        ><span
+          >自动连接 {{ info.maxConnections }} 个；手工终端
+          {{ info.maxTerminalSessions }} 个（均含连接中）</span
+        >
       </div>
       <label
         >恢复包口令<input

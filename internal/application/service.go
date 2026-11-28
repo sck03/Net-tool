@@ -32,6 +32,7 @@ type Service struct {
 	nextResultRetry time.Time
 	resultWake      chan struct{}
 	live            map[string]*live
+	connecting      int
 	manual          map[string]*manualLive
 	terminalSlots   int
 	gates           map[string]struct{}

@@ -28,7 +28,7 @@ func BenchmarkReadModels(b *testing.B) {
 	for name, run := range map[string]func() error{
 		"FullJob10000":   func() error { return fullEventsBaseline(s, j.ID) },
 		"EventPage50":    func() error { _, err := s.JobEvents(j.ID, 9950, 50); return err },
-		"FullSnapshot":   func() error { var value domain.Snapshot; return s.Get("snapshot", snap.ID, &value) },
+		"FullSnapshot":   func() error { var value domain.Snapshot; return s.loadSnapshotBaseline(snap.ID, &value) },
 		"SnapshotView":   func() error { _, err := s.SnapshotView(snap.ID); return err },
 		"SnapshotSource": func() error { _, err := s.SnapshotSource(snap.ID, "running"); return err },
 	} {

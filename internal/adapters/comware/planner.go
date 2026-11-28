@@ -10,7 +10,7 @@ import (
 	"networkworkbench/internal/domain"
 )
 
-func (d Driver) Plan(s domain.Snapshot, intent domain.Intent) (domain.Plan, error) {
+func (d Driver) Plan(s domain.SnapshotView, intent domain.Intent) (domain.Plan, error) {
 	p := domain.Plan{Kind: "change", Intent: intent, Steps: []domain.Step{}, Diff: []domain.Diff{}, Warnings: []string{"配置验证仅验证受支持字段，不证明业务流量全部可达。"}, Required: []string{"config.apply"}}
 	if err := domain.ValidateIntent(intent); err != nil {
 		return p, err
@@ -39,7 +39,7 @@ func (d Driver) Plan(s domain.Snapshot, intent domain.Intent) (domain.Plan, erro
 		}
 		p.Required = append(p.Required, cap)
 	}
-	if s.Main.Status == "complete" && strings.TrimSpace(s.Main.Raw) != strings.TrimSpace(s.Raw) {
+	if s.RunningDiffersFromMain {
 		p.Warnings = append(p.Warnings, "当前运行配置与主启动配置不同；保存会一并持久化所有其他未保存的改动。请审阅运行/启动配置。")
 	}
 	if intent.Sysname != nil && *intent.Sysname != s.State.Sysname {

@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { barrier, createDevice as create, endpoint } from "./helpers";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -163,9 +163,11 @@ test("VLAN editor and input rejection", async ({ page }) => {
   await page.getByRole("button", { name: "生成变更计划", exact: true }).click();
   await page.getByLabel("我已核对目标、影响范围和顺序命令").check();
   await page.getByRole("button", { name: "执行已审阅计划" }).click();
-  await expect(
-    page.getByText("已生效 · 未保存", { exact: true }),
-  ).toBeVisible();
+  // Device jobs include collection and durable checkpoints; wait for their
+  // terminal state before asserting read-back resources, even under host load.
+  await expect(page.getByText("已生效 · 未保存", { exact: true })).toBeVisible({
+    timeout: 15000,
+  });
   await page.getByRole("tab", { name: "VLAN", exact: true }).click();
   await expect(
     page.getByRole("cell", { name: "OFFICE200", exact: true }),
@@ -212,9 +214,11 @@ test("interface editor restores Access VLAN 1 and accepts surrounding VLAN white
   ).toBeVisible();
   await page.getByLabel("我已核对目标、影响范围和顺序命令").check();
   await page.getByRole("button", { name: "执行已审阅计划" }).click();
-  await expect(
-    page.getByText("已生效 · 未保存", { exact: true }),
-  ).toBeVisible();
+  // Device jobs include collection and durable checkpoints; wait for their
+  // terminal state before asserting read-back resources, even under host load.
+  await expect(page.getByText("已生效 · 未保存", { exact: true })).toBeVisible({
+    timeout: 15000,
+  });
 });
 
 test("reset confirms default and never saves old configuration", async ({

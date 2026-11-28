@@ -34,7 +34,7 @@ func TestVLANDeletionChecksFinalDependencies(t *testing.T) {
 				intent.Interfaces = []domain.InterfaceChange{tc.change}
 			}
 			before := domain.Hash(state)
-			plan, err := (Driver{}).Plan(domain.Snapshot{Complete: true, State: state}, intent)
+			plan, err := (Driver{}).Plan(domain.Snapshot{Complete: true, State: state}.View(), intent)
 			if (err != nil) != tc.wantError {
 				t.Fatalf("Plan error=%v, wantError=%v", err, tc.wantError)
 			}
@@ -76,7 +76,7 @@ func TestVLANNameResetIsExplicitAndIdempotent(t *testing.T) {
 		t.Run(platform, func(t *testing.T) {
 			for _, name := range []*string{nil, new(string)} {
 				intent := domain.Intent{VLANs: []domain.VLANChange{{ID: 20, Name: name}}}
-				plan, err := (Driver{Platform: platform}).Plan(snapshot, intent)
+				plan, err := (Driver{Platform: platform}).Plan(snapshot.View(), intent)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -90,7 +90,7 @@ func TestVLANNameResetIsExplicitAndIdempotent(t *testing.T) {
 		})
 	}
 	state.VLANs[20] = ""
-	plan, err := (Driver{}).Plan(snapshot, domain.Intent{VLANs: []domain.VLANChange{{ID: 20, Name: new(string)}}})
+	plan, err := (Driver{}).Plan(snapshot.View(), domain.Intent{VLANs: []domain.VLANChange{{ID: 20, Name: new(string)}}})
 	if err != nil || len(plan.Steps) != 0 {
 		t.Fatalf("default name must be idempotent: %v %v", plan.Steps, err)
 	}
@@ -105,7 +105,7 @@ func BenchmarkPlanDeleteVLANs(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for b.Loop() {
-		if _, err := (Driver{}).Plan(snapshot, intent); err != nil {
+		if _, err := (Driver{}).Plan(snapshot.View(), intent); err != nil {
 			b.Fatal(err)
 		}
 	}

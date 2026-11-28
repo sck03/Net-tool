@@ -12,7 +12,7 @@ for path in (root / 'frontend/src').rglob('*'):
     if re.search(r'(?m)["\'`]\s*(?:system-view|reset saved-configuration|ip route-static|port access vlan|save force)\b', path.read_text(encoding='utf-8')):
         failures.append(f'Front-end contains device write command: {path.relative_to(root)}')
 catalog = json.loads((root/'profiles/catalog.json').read_text(encoding='utf-8'))
-if catalog['driver_api_major'] != 3 or catalog['schema_version'] != 1:
+if catalog['driver_api_major'] != 4 or catalog['schema_version'] != 1:
     failures.append('Unsupported profile schema/API')
 for profile in catalog['profiles']:
     if profile['certifications'] or profile['exact_software_allowlist']:

@@ -113,14 +113,6 @@ async function probe() {
 }
 async function connect() {
   if (busy.value) return;
-  if (
-    props.manual &&
-    props.terminalLimit &&
-    (props.terminalCount || 0) >= props.terminalLimit
-  ) {
-    error.value = `最多同时保留 ${props.terminalLimit} 个手工终端，请先关闭一个终端。`;
-    return;
-  }
   busy.value = true;
   error.value = "";
   try {
@@ -207,7 +199,9 @@ async function connect() {
           </p>
           <p v-if="manual && terminalLimit" class="notice" role="status">
             手工终端 {{ terminalCount || 0 }} /
-            {{ terminalLimit }}；达到上限后请先关闭一个终端。
+            {{
+              terminalLimit
+            }}；重连会替换此设备已结束的终端，其他终端需先关闭以释放容量。
           </p>
           <label
             >接入端点<select v-model="endpoint" :disabled="busy">
@@ -309,15 +303,7 @@ async function connect() {
           <footer>
             <button type="button" :disabled="busy" @click="emit('close')">
               取消</button
-            ><button
-              class="primary"
-              :disabled="
-                busy ||
-                (manual &&
-                  !!terminalLimit &&
-                  (terminalCount || 0) >= terminalLimit)
-              "
-            >
+            ><button class="primary" :disabled="busy">
               {{ busy ? "正在连接…" : manual ? "打开手工终端" : "连接并读取" }}
             </button>
           </footer>

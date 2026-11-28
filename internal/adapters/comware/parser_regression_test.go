@@ -31,7 +31,7 @@ func TestMalformedPortVLANsRemainUnknownAndBlockPlanning(t *testing.T) {
 			t.Fatalf("invalid VLAN became a resource: %+v", port)
 		}
 		mode := "trunk"
-		if _, err := (Driver{}).Plan(domain.Snapshot{Complete: true, State: state}, domain.Intent{Interfaces: []domain.InterfaceChange{{Name: port.Name, Mode: &mode}}}); err == nil {
+		if _, err := (Driver{}).Plan(domain.Snapshot{Complete: true, State: state}.View(), domain.Intent{Interfaces: []domain.InterfaceChange{{Name: port.Name, Mode: &mode}}}); err == nil {
 			t.Fatal("unparsed VLAN permitted a structural change")
 		}
 	}

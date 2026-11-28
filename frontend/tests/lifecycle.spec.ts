@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { barrier, createDevice, endpoint } from "./helpers";
 
 test("A to B to A while status is pending keeps completion and restores baseline", async ({

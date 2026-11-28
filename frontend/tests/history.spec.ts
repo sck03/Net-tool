@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { barrier, createDevice } from "./helpers";
 
 test.afterEach(async ({ page }) => {

@@ -138,7 +138,7 @@ func TestMaintenanceProtectsEvidenceClaimsAndCurrentSession(t *testing.T) {
 	}
 	for _, id := range []string{ids[0], ids[1], ids[2], ids[3], ids[4]} {
 		var snap domain.Snapshot
-		if err := s.Get("snapshot", id, &snap); err != nil {
+		if err := s.loadSnapshotBaseline(id, &snap); err != nil {
 			t.Fatal("protected evidence deleted", err)
 		}
 	}
@@ -265,7 +265,7 @@ func TestMaintenancePreservesInterruptedJobWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got domain.Snapshot
-	if err := s.Get("snapshot", snapshot, &got); err != nil {
+	if err := s.loadSnapshotBaseline(snapshot, &got); err != nil {
 		t.Fatal("partially registered intermediate evidence removed", err)
 	}
 }

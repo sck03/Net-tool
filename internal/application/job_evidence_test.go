@@ -23,7 +23,7 @@ func TestJobRetainsIntermediateSnapshotEvidence(t *testing.T) {
 			t.Fatalf("intermediate evidence lost: reset=%v job=%+v", reset, j)
 		}
 		for _, id := range j.EvidenceSnapshotIDs {
-			if _, err := f.s.Snapshot(id); err != nil {
+			if _, err := storedSnapshot(f.s, id); err != nil {
 				t.Fatal("evidence not readable", err)
 			}
 		}

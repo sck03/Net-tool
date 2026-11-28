@@ -19,7 +19,7 @@ func TestNumericMasksPreserveRouteAndInterfaceSemantics(t *testing.T) {
 			t.Fatalf("interface address changed: %+v", port)
 		}
 		intent := domain.Intent{Routes: []domain.RouteChange{{Route: state.Routes[0]}}}
-		p, err := (Driver{}).Plan(domain.Snapshot{Complete: true, State: state}, intent)
+		p, err := (Driver{}).Plan(domain.Snapshot{Complete: true, State: state}.View(), intent)
 		if err != nil || len(p.Steps) != 0 {
 			t.Fatalf("numeric route re-added: %+v %v", p, err)
 		}
@@ -43,7 +43,7 @@ func BenchmarkPlanStaticRoutes(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for b.Loop() {
-		p, err := (Driver{}).Plan(s, intent)
+		p, err := (Driver{}).Plan(s.View(), intent)
 		if err != nil || len(p.Steps) != 0 {
 			b.Fatal("existing routes changed", err)
 		}
@@ -64,12 +64,12 @@ func TestUnsupportedStaticRouteAttributesBlockRoutePlanning(t *testing.T) {
 			}
 			for _, remove := range []bool{false, true} {
 				intent := domain.Intent{Routes: []domain.RouteChange{{Route: domain.Route{Prefix: "192.0.2.0/24", NextHop: "198.51.100.1"}, Delete: remove}}}
-				if _, err := (Driver{}).Plan(domain.Snapshot{Complete: true, State: state}, intent); err == nil {
+				if _, err := (Driver{}).Plan(domain.Snapshot{Complete: true, State: state}.View(), intent); err == nil {
 					t.Fatalf("unsupported route interpreted as absent: %s delete=%v", command, remove)
 				}
 			}
 			name := "RENAMED"
-			if _, err := (Driver{}).Plan(domain.Snapshot{Complete: true, State: state}, domain.Intent{Sysname: &name}); err != nil {
+			if _, err := (Driver{}).Plan(domain.Snapshot{Complete: true, State: state}.View(), domain.Intent{Sysname: &name}); err != nil {
 				t.Fatalf("unrelated change blocked: %v", err)
 			}
 		})
@@ -82,12 +82,12 @@ func TestStaticRoutePrefixIsCanonicalAndIdempotent(t *testing.T) {
 		t.Fatal(err)
 	}
 	intent := domain.Intent{Routes: []domain.RouteChange{{Route: domain.Route{Prefix: "192.0.2.0/24", NextHop: "198.51.100.1"}}}}
-	plan, err := (Driver{}).Plan(domain.Snapshot{Complete: true, State: state}, intent)
+	plan, err := (Driver{}).Plan(domain.Snapshot{Complete: true, State: state}.View(), intent)
 	if err != nil || len(plan.Steps) != 0 {
 		t.Fatalf("existing route re-added: %+v %v", plan, err)
 	}
 	intent.Routes[0].Delete = true
-	plan, err = (Driver{}).Plan(domain.Snapshot{Complete: true, State: state}, intent)
+	plan, err = (Driver{}).Plan(domain.Snapshot{Complete: true, State: state}.View(), intent)
 	if err != nil || len(plan.Steps) != 3 || !strings.HasPrefix(plan.Steps[1].Command, "undo ip route-static 192.0.2.0 ") {
 		t.Fatalf("delete missed existing route: %+v %v", plan, err)
 	}

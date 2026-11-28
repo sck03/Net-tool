@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 test("large audit results bound rendered rows while exporting the complete report", async ({
   page,

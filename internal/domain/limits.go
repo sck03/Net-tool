@@ -2,6 +2,7 @@ package domain
 
 // Shared budgets bound retained resources and VLAN range expansion work.
 const (
+	MaxConnections   = 16
 	MaxVLANID        = 4094
 	MaxInterfaces    = 512
 	MaxRoutes        = 4096

@@ -65,7 +65,7 @@ type Driver interface {
 // Optional contracts describe implementation support, not device certification.
 // A read-only Driver need not provide placeholder write methods.
 type ChangePlanner interface {
-	Plan(domain.Snapshot, domain.Intent) (domain.Plan, error)
+	Plan(domain.SnapshotView, domain.Intent) (domain.Plan, error)
 }
 type ConfigPersister interface {
 	// Return the verified post-save evidence so the application can store it
@@ -73,7 +73,7 @@ type ConfigPersister interface {
 	Persist(context.Context, Session, domain.Snapshot) (domain.Snapshot, error)
 }
 type ResetDriver interface {
-	Reset(domain.Snapshot) (domain.Plan, error)
+	Reset(domain.SnapshotView) (domain.Plan, error)
 	Reboot() domain.Step
 	CheckDefault(domain.Snapshot) error
 }

@@ -27,7 +27,7 @@ func TestInterfaceAddressMaskRespectsReviewedBranch(t *testing.T) {
 			snapshot := domain.Snapshot{Complete: true, Identity: domain.Identity{OS: tc.platform}, State: domain.State{
 				Interfaces: map[string]domain.Interface{port.Name: port}, VLANs: map[int]string{1: "", 20: ""},
 			}}
-			_, err := (Driver{Platform: tc.platform}).Plan(snapshot, domain.Intent{Interfaces: []domain.InterfaceChange{{Name: port.Name, IPv4: &tc.address}}})
+			_, err := (Driver{Platform: tc.platform}).Plan(snapshot.View(), domain.Intent{Interfaces: []domain.InterfaceChange{{Name: port.Name, IPv4: &tc.address}}})
 			if (err != nil) != tc.reject {
 				t.Fatalf("address %s reject=%v error=%v", tc.address, tc.reject, err)
 			}
@@ -66,7 +66,7 @@ func TestTrunkCommandsRespectManualRangeLimit(t *testing.T) {
 						change.AddVLANs, change.RemoveVLANs = nil, values
 						prefix = "undo " + prefix
 					}
-					p, err := (Driver{Platform: platform}).Plan(s, domain.Intent{Interfaces: []domain.InterfaceChange{change}})
+					p, err := (Driver{Platform: platform}).Plan(s.View(), domain.Intent{Interfaces: []domain.InterfaceChange{change}})
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -106,7 +106,7 @@ func TestTrunkContiguousRangesAreCompactAndOrdered(t *testing.T) {
 		values[i] = 4093 - i
 	} // Input order must not affect output.
 	pvid := 2
-	p, err := (Driver{}).Plan(s, domain.Intent{Interfaces: []domain.InterfaceChange{{Name: port.Name, AddVLANs: values, RemoveVLANs: []int{4094}, PVID: &pvid}}})
+	p, err := (Driver{}).Plan(s.View(), domain.Intent{Interfaces: []domain.InterfaceChange{{Name: port.Name, AddVLANs: values, RemoveVLANs: []int{4094}, PVID: &pvid}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func BenchmarkPlanTrunkVLANs(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for b.Loop() {
-		if _, err := (Driver{}).Plan(s, intent); err != nil {
+		if _, err := (Driver{}).Plan(s.View(), intent); err != nil {
 			b.Fatal(err)
 		}
 	}
@@ -158,7 +158,7 @@ func TestAccessVLANResetUsesUndo(t *testing.T) {
 			}}
 			vlan := 1
 			intent := domain.Intent{Interfaces: []domain.InterfaceChange{{Name: port.Name, AccessVLAN: &vlan}}}
-			p, err := (Driver{Platform: platform}).Plan(s, intent)
+			p, err := (Driver{Platform: platform}).Plan(s.View(), intent)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -172,7 +172,7 @@ func TestAccessVLANResetUsesUndo(t *testing.T) {
 			}
 			port.AccessVLAN = 1
 			s.State.Interfaces[port.Name] = port
-			p, err = (Driver{Platform: platform}).Plan(s, intent)
+			p, err = (Driver{Platform: platform}).Plan(s.View(), intent)
 			if err != nil || len(p.Steps) != 0 {
 				t.Fatalf("reset is not idempotent: %+v %v", p, err)
 			}

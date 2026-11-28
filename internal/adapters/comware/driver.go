@@ -23,7 +23,7 @@ var (
 	_ ports.ResetDriver     = Driver{}
 )
 
-func (d Driver) Version() string { return d.Platform + "/0.3.7" }
+func (d Driver) Version() string { return d.Platform + "/0.4.0" }
 func (d Driver) ReadCommands() []string {
 	if d.Platform != "comware5" && d.Platform != "comware7" {
 		return []string{}
@@ -33,7 +33,7 @@ func (d Driver) ReadCommands() []string {
 
 var capabilities = []domain.CapabilityID{"facts.read", "config.running.read", "config.startup.read", "system.name", "interface.description", "interface.admin_state", "interface.ipv4", "vlan.ensure", "vlan.delete", "switchport.access", "switchport.trunk", "route.static.ipv4", "bootstrap.ssh", "config.apply", "config.persist", "reset.startup", "system.reboot"}
 
-func (Driver) Capabilities(id domain.Identity, transport string) []domain.Capability {
+func (d Driver) Capabilities(id domain.Identity, transport string) []domain.Capability {
 	out := []domain.Capability{}
 	sim := transport == "sim" && strings.HasPrefix(id.Serial, "SIM-") && strings.HasPrefix(id.Software, "SIM ")
 	for _, c := range capabilities {
@@ -48,7 +48,12 @@ func (Driver) Capabilities(id domain.Identity, transport string) []domain.Capabi
 			status = "simulation_verified"
 			reason = "仅模拟设备；不代表实机认证"
 		}
-		out = append(out, domain.Capability{ID: c, Implemented: true, Status: status, Enabled: enabled, Reason: reason})
+		capability := domain.Capability{ID: c, Implemented: true, Status: status, Enabled: enabled, Reason: reason}
+		if c == domain.CapabilityIDInterfaceIpv4 {
+			constraints := interfaceIPv4Constraints(d.Platform)
+			capability.IPv4 = &constraints
+		}
+		out = append(out, capability)
 	}
 	return out
 }
@@ -217,14 +222,14 @@ func compareRoute(a, b domain.Route) int {
 	}
 	return cmp.Compare(a.NextHop, b.NextHop)
 }
-func (d Driver) Reset(s domain.Snapshot) (domain.Plan, error) {
+func (d Driver) Reset(s domain.SnapshotView) (domain.Plan, error) {
 	if !s.Complete || s.Identity.Mode != "standalone" {
 		return domain.Plan{}, fmt.Errorf("清空需要完整备份和已确认的独立运行模式")
 	}
 	p := domain.Plan{Kind: "reset", Diff: []domain.Diff{}, Steps: []domain.Step{}, Required: []string{"reset.startup", "system.reboot"}, Warnings: []string{"业务将中断；仅清除 main/backup 启动配置，不擦除固件、License、私钥或历史文件。", "重启时明确拒绝保存旧运行配置；默认状态验证后必须另行生成新开局计划。", "配置文本备份不包含设备不可导出的秘密和证书。"}}
 	for _, item := range []struct {
 		name string
-		file domain.ConfigFile
+		file domain.ConfigFileInfo
 	}{{"main", s.Main}, {"backup", s.Backup}} {
 		if item.file.Status == "absent" {
 			continue

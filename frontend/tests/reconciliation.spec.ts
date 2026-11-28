@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { createDevice, barrier } from "./helpers";
 import type { JobSummary, SessionInfo } from "../src/shared/types";
 

@@ -92,7 +92,7 @@ func TestPlannedModeChangesRetainExplicitVLANIntent(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		plan, err := driver.Plan(before, domain.Intent{Interfaces: []domain.InterfaceChange{change}})
+		plan, err := driver.Plan(before.View(), domain.Intent{Interfaces: []domain.InterfaceChange{change}})
 		if err != nil {
 			t.Fatal(err)
 		}

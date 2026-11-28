@@ -110,7 +110,7 @@ func TestSnapshotSourcesDeduplicateAndRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got domain.Snapshot
-	if err := r.Get("snapshot", snap.ID, &got); err != nil || got.Backup.Raw != raw || got.StartupRaw != raw {
+	if err := r.loadSnapshotBaseline(snap.ID, &got); err != nil || got.Backup.Raw != raw || got.StartupRaw != raw {
 		t.Fatalf("dedup restore: %v", err)
 	}
 	if err := s.Put("snapshot", snap.ID, snap); err == nil {

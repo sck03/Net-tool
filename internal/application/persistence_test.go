@@ -70,7 +70,7 @@ func TestVerifiedSaveSnapshotIsReusedAndArchiveFailureIsVisible(t *testing.T) {
 				t.Fatalf("lost confirmed outcome: %+v", j)
 			}
 			for _, id := range j.EvidenceSnapshotIDs {
-				if _, err := f.s.Snapshot(id); err != nil {
+				if _, err := storedSnapshot(f.s, id); err != nil {
 					t.Fatalf("dangling evidence %s: %v", id, err)
 				}
 			}
@@ -86,7 +86,7 @@ func TestVerifiedSaveSnapshotIsReusedAndArchiveFailureIsVisible(t *testing.T) {
 				if j.Status != "persisted" || j.AfterSnapshotID != driver.savedID {
 					t.Fatalf("verified evidence not reused: %+v", j)
 				}
-				saved, err := f.s.Snapshot(j.AfterSnapshotID)
+				saved, err := storedSnapshot(f.s, j.AfterSnapshotID)
 				if err != nil || saved.Raw != saved.Main.Raw {
 					t.Fatalf("wrong saved evidence: %+v %v", saved, err)
 				}
@@ -140,7 +140,7 @@ func TestVLANNameResetRoundTrip(t *testing.T) {
 				if job.Status != "persisted" {
 					t.Fatalf("VLAN name %q: %+v", name, job)
 				}
-				snapshot, err := f.s.Snapshot(job.AfterSnapshotID)
+				snapshot, err := storedSnapshot(f.s, job.AfterSnapshotID)
 				if err != nil || snapshot.State.VLANs[20] != name {
 					t.Fatalf("name not read back: %q %v", snapshot.State.VLANs[20], err)
 				}

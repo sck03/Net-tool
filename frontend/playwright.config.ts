@@ -3,7 +3,9 @@ export default defineConfig({
   testDir: "tests",
   fullyParallel: false,
   workers: 1,
-  timeout: 30000,
+  // Include Windows browser startup and async fixture cleanup in the case budget.
+  // Assertion timeouts and the application's resource limits remain unchanged.
+  timeout: 60000,
   use: {
     baseURL: process.env.REVIEW_URL || "http://127.0.0.1:47831",
     viewport: { width: 1440, height: 1000 },

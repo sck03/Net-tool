@@ -3,7 +3,10 @@ import { computed, ref, watch } from "vue";
 import Icon from "../../shared/Icon.vue";
 import ResourcePager from "../../shared/ResourcePager.vue";
 import { useResourcePage } from "../../shared/useResourcePage";
-import { implemented } from "../../shared/capabilities";
+import {
+  implemented,
+  interfaceIPv4Constraints,
+} from "../../shared/capabilities";
 import type { ResourceProps } from "./resourceTypes";
 import type { Intent, InterfaceChange } from "../../shared/types";
 import {
@@ -90,7 +93,12 @@ function planPort() {
       change.removeVlans = vlans(remove.value);
     }
     if (ipv4.value !== p.ipv4) {
-      if (ipv4.value) validateIPv4Interface(ipv4.value);
+      if (ipv4.value)
+        validateIPv4Interface(
+          ipv4.value,
+          p.name,
+          interfaceIPv4Constraints(props.capabilities),
+        );
       change.ipv4 = ipv4.value;
     }
     emit("plan", { interfaces: [change] });

@@ -17,7 +17,7 @@ func (s *Service) CreatePlan(device, snapshot string, intent domain.Intent, kind
 	if err != nil {
 		return domain.Plan{}, err
 	}
-	snap, err := s.Snapshot(snapshot)
+	snap, err := s.repo.SnapshotView(snapshot)
 	if err != nil {
 		return domain.Plan{}, err
 	}

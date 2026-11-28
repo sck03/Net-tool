@@ -187,8 +187,8 @@ func (s *Store) putRecord(db recordWriter, kind, id string, value any, packer *r
 	return syncReferences(db, kind, id, plain)
 }
 func (s *Store) Get(kind, id string, value any) error {
-	if snap, ok := value.(*domain.Snapshot); kind == "snapshot" && ok {
-		return s.loadSnapshot(id, snap)
+	if kind == "snapshot" {
+		return fmt.Errorf("快照请使用结构化读模型或单来源接口")
 	}
 	return s.getRecord(s.readDB, kind, id, value)
 }

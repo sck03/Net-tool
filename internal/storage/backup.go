@@ -18,7 +18,7 @@ import (
 
 const (
 	maxBackupRecords        = 10000000
-	backupMagic             = "NWBK8"
+	backupMagic             = "NWBK9"
 	backupHeaderSize        = 5 + 16 + 12
 	maxBackupRecord         = maxRecord + 1024
 	MaxBackupFileSize int64 = 64 << 30
@@ -172,7 +172,13 @@ func (s *Store) ImportFrom(ctx context.Context, reader io.Reader, password strin
 		return err
 	}
 	defer insert.Close()
-	eventCounts := map[string]int{}
+	// Canonical event IDs let the existing index prove sequence continuity.
+	// No per-job map grows with the archive, including interleaved jobs.
+	predecessor, err := tx.Prepare("SELECT EXISTS(SELECT 1 FROM records WHERE kind='event' AND id=?)")
+	if err != nil {
+		return err
+	}
+	defer predecessor.Close()
 	var packer recordPacker
 	for sequence := uint32(0); sequence <= maxBackupRecords; sequence++ {
 		if err := ctx.Err(); err != nil {
@@ -234,9 +240,17 @@ func (s *Store) ImportFrom(ctx context.Context, reader io.Reader, password strin
 			if err := json.Unmarshal(r.Body, &event); err != nil {
 				return err
 			}
-			eventCounts[event.JobID]++
-			if event.Event.Sequence != eventCounts[event.JobID] {
+			if event.Event.Sequence < 1 {
 				return fmt.Errorf("备份作业事件次序无效")
+			}
+			if event.Event.Sequence > 1 {
+				var exists bool
+				if err := predecessor.QueryRow(domain.Hash([]any{event.JobID, event.Event.Sequence - 1})[:32]).Scan(&exists); err != nil {
+					return err
+				}
+				if !exists {
+					return fmt.Errorf("备份作业事件次序无效")
+				}
 			}
 		}
 		pending := false

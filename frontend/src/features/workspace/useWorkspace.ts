@@ -60,6 +60,9 @@ export function useWorkspace(reportError: (error: unknown) => void) {
       snapshot.value.deviceId === selected.value &&
       snapshot.value.id === session.value?.latestSnapshotId,
   );
+  const snapshotEditable = computed(
+    () => snapshotCurrent.value && !!snapshot.value?.complete,
+  );
 
   // A -> B -> A must reject responses from the first visit to A, including errors.
   function selectionGuard() {
@@ -281,6 +284,7 @@ export function useWorkspace(reportError: (error: unknown) => void) {
     connected,
     running,
     snapshotCurrent,
+    snapshotEditable,
     selectionGuard,
     refresh,
     reconcileConnection,

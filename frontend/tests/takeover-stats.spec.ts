@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { barrier, endpoint } from "./helpers";
 import { createSSRApp } from "vue";
 import { renderToString } from "vue/server-renderer";

@@ -48,9 +48,10 @@ type Identity struct {
 	Mode     string `json:"mode"`
 }
 type Capability struct {
-	Implemented bool             `json:"implemented"`
-	ID          CapabilityID     `json:"id"`
-	Status      CapabilityStatus `json:"status"`
-	Enabled     bool             `json:"enabled"`
-	Reason      string           `json:"reason"`
+	IPv4        *InterfaceIPv4Constraints `json:"ipv4,omitempty"`
+	Implemented bool                      `json:"implemented"`
+	ID          CapabilityID              `json:"id"`
+	Status      CapabilityStatus          `json:"status"`
+	Enabled     bool                      `json:"enabled"`
+	Reason      string                    `json:"reason"`
 }

@@ -166,6 +166,7 @@ type AppInfo struct {
 	Mode                string `json:"mode"`
 	DataDirectory       string `json:"dataDirectory"`
 	MaxTerminalSessions int    `json:"maxTerminalSessions"`
+	MaxConnections      int    `json:"maxConnections"`
 }
 
 func (a *App) Info() AppInfo {
@@ -173,5 +174,5 @@ func (a *App) Info() AppInfo {
 	if a.options.Review {
 		mode = "review"
 	}
-	return AppInfo{Version: domain.Version, Mode: mode, DataDirectory: a.options.Directory, MaxTerminalSessions: domain.MaxTerminalSessions}
+	return AppInfo{Version: domain.Version, Mode: mode, DataDirectory: a.options.Directory, MaxTerminalSessions: domain.MaxTerminalSessions, MaxConnections: domain.MaxConnections}
 }

@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { createDevice, barrier, endpoint } from "./helpers";
 
 test("save action preserves save intent and history exposes associated evidence", async ({
@@ -63,33 +63,39 @@ test("job completing while another device is selected restores the new baseline"
     await release.promise;
     await route.continue();
   });
-  await page.getByLabel("系统名称", { exact: true }).fill("OFFSCREEN-DONE");
-  await page.getByRole("button", { name: "生成变更计划", exact: true }).click();
-  await page.getByLabel("我已核对目标、影响范围和顺序命令").check();
-  await page.getByRole("button", { name: "执行已审阅计划" }).click();
-  await waiting.promise;
-  await page
-    .getByRole("button", { name: new RegExp(second.name + " UI") })
-    .click();
-  release.release();
-  await expect
-    .poll(async () => {
-      const r = await page.request.post("/api/Jobs", {
-        headers: { "X-Review-Token": token },
-        data: [first.id, ""],
-      });
-      return (await r.json()).result.items[0]?.status;
-    })
-    .toBe("applied_unsaved");
-  // Revisit the original device after its offscreen completion.
-  await page.getByRole("button", { name: new RegExp(name + " UI") }).click();
-  await expect(page.getByLabel("系统名称", { exact: true })).toHaveValue(
-    "OFFSCREEN-DONE",
-  );
-  await expect(
-    page.getByRole("button", { name: "生成变更计划", exact: true }),
-  ).toBeEnabled();
-  await page.unrouteAll({ behavior: "wait" });
+  try {
+    await page.getByLabel("系统名称", { exact: true }).fill("OFFSCREEN-DONE");
+    await page
+      .getByRole("button", { name: "生成变更计划", exact: true })
+      .click();
+    await page.getByLabel("我已核对目标、影响范围和顺序命令").check();
+    await page.getByRole("button", { name: "执行已审阅计划" }).click();
+    await waiting.promise;
+    await page
+      .getByRole("button", { name: new RegExp(second.name + " UI") })
+      .click();
+    release.release();
+    await expect
+      .poll(async () => {
+        const r = await page.request.post("/api/Jobs", {
+          headers: { "X-Review-Token": token },
+          data: [first.id, ""],
+        });
+        return (await r.json()).result.items[0]?.status;
+      })
+      .toBe("applied_unsaved");
+    // Revisit the original device after its offscreen completion.
+    await page.getByRole("button", { name: new RegExp(name + " UI") }).click();
+    await expect(page.getByLabel("系统名称", { exact: true })).toHaveValue(
+      "OFFSCREEN-DONE",
+    );
+    await expect(
+      page.getByRole("button", { name: "生成变更计划", exact: true }),
+    ).toBeEnabled();
+  } finally {
+    release.release();
+    await page.unrouteAll({ behavior: "wait" });
+  }
 });
 
 test("composite draft shares one backend plan and recovered jobs never display success", async ({

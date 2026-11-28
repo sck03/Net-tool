@@ -4,6 +4,7 @@ export interface AppInfo {
   mode: string;
   dataDirectory: string;
   maxTerminalSessions: number;
+  maxConnections: number;
 }
 export type AppliedState =
   | "not_started"
@@ -39,6 +40,7 @@ export interface AuditReport {
   limitations: string[];
 }
 export interface Capability {
+  ipv4?: InterfaceIPv4Constraints;
   implemented: boolean;
   id: CapabilityID;
   status: CapabilityStatus;
@@ -155,6 +157,10 @@ export interface InterfaceChange {
   addVlans?: number[];
   removeVlans?: number[];
   ipv4?: string;
+}
+export interface InterfaceIPv4Constraints {
+  maxPrefixLength: number;
+  hostPrefixInterfaces: string[];
 }
 export type JobStatus =
   | "queued"
@@ -320,6 +326,7 @@ export interface SnapshotView {
   problems: string[];
   fingerprint: string;
   restoreScope: string;
+  runningDiffersFromMain: boolean;
 }
 export interface State {
   sysname: string;
@@ -480,6 +487,7 @@ const models: Record<string, Shape> = {
       limitations: ["array", null],
     },
   ],
+  Capability: ["object", { ipv4: "InterfaceIPv4Constraints" }],
   Device: [
     "object",
     { endpoints: ["array", null], protectedInterfaces: ["array", null] },
@@ -496,6 +504,10 @@ const models: Record<string, Shape> = {
   InterfaceChange: [
     "object",
     { addVlans: ["array", null], removeVlans: ["array", null] },
+  ],
+  InterfaceIPv4Constraints: [
+    "object",
+    { hostPrefixInterfaces: ["array", null] },
   ],
   JobSummary: ["object", { evidenceSnapshotIds: ["array", null] }],
   MaintenancePreview: ["object", { candidates: ["map", null] }],
@@ -515,9 +527,9 @@ const models: Record<string, Shape> = {
       required: ["array", null],
     },
   ],
-  Platform: ["object", { capabilities: ["array", null] }],
+  Platform: ["object", { capabilities: ["array", "Capability"] }],
   Port: ["object", { allowed: ["array", null], unknown: ["array", null] }],
-  SessionInfo: ["object", { capabilities: ["array", null] }],
+  SessionInfo: ["object", { capabilities: ["array", "Capability"] }],
   SnapshotView: ["object", { state: "State", problems: ["array", null] }],
   State: [
     "object",

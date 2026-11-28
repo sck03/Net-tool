@@ -89,12 +89,6 @@ func (s *Service) Collect(ctx context.Context, id string) (domain.Snapshot, erro
 	return s.collect(ctx, d, l)
 }
 
-func (s *Service) Snapshot(id string) (domain.Snapshot, error) {
-	var snap domain.Snapshot
-	err := s.repo.Get("snapshot", id, &snap)
-	return snap, err
-}
-
 func (s *Service) Snapshots(device, cursor string) (domain.Page[domain.SnapshotSummary], error) {
 	return historyPage[domain.SnapshotSummary](s.repo, "snapshot", device, cursor)
 }

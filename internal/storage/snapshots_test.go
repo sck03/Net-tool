@@ -178,7 +178,7 @@ func TestSnapshotSourcesRestoreTogetherOrRollback(t *testing.T) {
 			t.Fatal(err)
 		}
 		var got domain.Snapshot
-		if err = restored.Get("snapshot", snap.ID, &got); err != nil || !reflect.DeepEqual(got, snap) {
+		if err = restored.loadSnapshotBaseline(snap.ID, &got); err != nil || !reflect.DeepEqual(got, snap) {
 			t.Fatalf("snapshot roundtrip: %+v %v", got, err)
 		}
 	}

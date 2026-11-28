@@ -42,6 +42,15 @@ func (s *Service) Connect(ctx context.Context, id, endpointID string, c domain.C
 	if _, e := s.liveFor(id); e == nil {
 		return domain.Snapshot{}, fmt.Errorf("设备已有连接，请先断开")
 	}
+	releaseSlot, err := s.reserveConnection()
+	if err != nil {
+		return domain.Snapshot{}, err
+	}
+	defer func() {
+		if releaseSlot != nil {
+			releaseSlot()
+		}
+	}()
 	session, err := s.connector.Open(ctx, d, endpoint, c)
 	if err != nil {
 		return domain.Snapshot{}, err
@@ -71,8 +80,32 @@ func (s *Service) Connect(ctx context.Context, id, endpointID string, c domain.C
 		return domain.Snapshot{}, fmt.Errorf("连接已取消或程序正在关闭")
 	}
 	s.live[id] = l
+	// Publish the live session and release the pending reservation atomically.
+	s.connecting--
 	s.mu.Unlock()
+	releaseSlot = nil
 	return snap, nil
+}
+
+// Count pending opens as well as live sessions; navigation never closes a lease.
+func (s *Service) reserveConnection() (func(), error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id := range s.live {
+		s.liveLocked(id)
+	}
+	if s.closing {
+		return nil, fmt.Errorf("程序正在关闭")
+	}
+	if len(s.live)+s.connecting >= domain.MaxConnections {
+		return nil, fmt.Errorf("最多同时保留 %d 个自动连接（含连接中），请先断开一个设备", domain.MaxConnections)
+	}
+	s.connecting++
+	return func() {
+		s.mu.Lock()
+		s.connecting--
+		s.mu.Unlock()
+	}, nil
 }
 
 func (s *Service) Disconnect(id string) error {

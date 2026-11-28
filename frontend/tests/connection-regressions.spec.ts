@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { barrier, createDevice, endpoint } from "./helpers";
 
 test("failed collection refreshes the closed connection and storage maintenance reports its result", async ({
@@ -35,8 +35,11 @@ test("failed collection refreshes the closed connection and storage maintenance 
     .getByRole("button", { name: "整理过期数据并回收空间", exact: true })
     .click();
   await expect(
-    page.locator(".settings-layout").getByRole("status"),
-  ).toContainText("数据库页占用");
+    page
+      .locator(".settings-layout")
+      .getByRole("status")
+      .filter({ hasText: "数据库页占用" }),
+  ).toBeVisible();
 });
 
 async function sshFixture(page: Page) {

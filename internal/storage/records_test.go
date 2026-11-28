@@ -54,7 +54,7 @@ func TestRecordsUseWriteOrderAcrossClockTiesAndReopen(t *testing.T) {
 }
 
 func TestSchemaRejectsOtherVersionsWithoutChangingRecords(t *testing.T) {
-	for _, version := range []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 99} {
+	for _, version := range []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 99} {
 		t.Run(fmt.Sprint(version), func(t *testing.T) {
 			dir := t.TempDir()
 			s, err := New(dir, key())

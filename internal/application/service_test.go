@@ -25,6 +25,29 @@ type fixture struct {
 	snap domain.Snapshot
 }
 
+// Tests reconstruct full evidence through the same bounded read API as the UI.
+func storedSnapshot(s *application.Service, id string) (domain.Snapshot, error) {
+	view, err := s.SnapshotView(id)
+	if err != nil {
+		return domain.Snapshot{}, err
+	}
+	body, err := json.Marshal(view)
+	if err != nil {
+		return domain.Snapshot{}, err
+	}
+	var snap domain.Snapshot
+	if err := json.Unmarshal(body, &snap); err != nil {
+		return snap, err
+	}
+	for source, target := range map[string]*string{"running": &snap.Raw, "startup": &snap.StartupRaw, "main": &snap.Main.Raw, "backup": &snap.Backup.Raw} {
+		*target, err = s.SnapshotSource(id, source)
+		if err != nil {
+			return snap, err
+		}
+	}
+	return snap, nil
+}
+
 func setup(t *testing.T, platform string) fixture {
 	t.Helper()
 	db, err := storage.New(t.TempDir(), []byte(strings.Repeat("k", 32)))
@@ -105,7 +128,7 @@ func TestChangeRoundTripAndIdempotence(t *testing.T) {
 	if len(same.Steps) != 0 || len(same.Diff) != 0 {
 		t.Fatalf("not idempotent: %+v", same)
 	}
-	raw, err := f.s.Snapshot(j.AfterSnapshotID)
+	raw, err := storedSnapshot(f.s, j.AfterSnapshotID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +151,7 @@ func TestTrunkKeepsUnmanagedVLANs(t *testing.T) {
 	if j.Status != "applied_unsaved" {
 		t.Fatalf("%+v", j)
 	}
-	s, _ := f.s.Snapshot(j.AfterSnapshotID)
+	s, _ := storedSnapshot(f.s, j.AfterSnapshotID)
 	allowed := s.State.Interfaces["GigabitEthernet1/0/24"].Allowed
 	if len(allowed) != 2 || allowed[0] != 1 || allowed[1] != 20 {
 		t.Fatalf("unexpected allowed: %v", allowed)
@@ -157,7 +180,7 @@ func TestTrunkRangeBatchesRoundTrip(t *testing.T) {
 		if p := plan(t, f, intent); len(p.Diff) != 0 {
 			t.Fatal("batched plan not idempotent")
 		}
-		after, err := f.s.Snapshot(j.AfterSnapshotID)
+		after, err := storedSnapshot(f.s, j.AfterSnapshotID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -275,7 +298,7 @@ func TestResetSharedStartupThenBootstrap(t *testing.T) {
 			if j.Status != "awaiting_bootstrap" || j.Verified != "default_verified" {
 				t.Fatalf("%+v", j)
 			}
-			snap, err := f.s.Snapshot(j.AfterSnapshotID)
+			snap, err := storedSnapshot(f.s, j.AfterSnapshotID)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -375,7 +398,7 @@ func TestSnapshotHistoryExcludesRawConfiguration(t *testing.T) {
 	if err != nil || strings.Contains(string(b), "-secret") {
 		t.Fatalf("raw configuration leaked into history: %s %v", b, err)
 	}
-	stored, err := f.s.Snapshot(snap.ID)
+	stored, err := storedSnapshot(f.s, snap.ID)
 	if err != nil || stored.StartupRaw != snap.StartupRaw || stored.Raw != snap.Raw {
 		t.Fatalf("history projection changed stored evidence: %+v %v", stored, err)
 	}

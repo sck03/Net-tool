@@ -3,10 +3,16 @@ package comware
 import (
 	"fmt"
 	"net/netip"
-	"strings"
 
 	"networkworkbench/internal/domain"
 )
+
+func interfaceIPv4Constraints(platform string) domain.InterfaceIPv4Constraints {
+	if platform == "comware7" {
+		return domain.InterfaceIPv4Constraints{MaxPrefixLength: 31, HostPrefixInterfaces: []string{"LoopBack"}}
+	}
+	return domain.InterfaceIPv4Constraints{MaxPrefixLength: 32, HostPrefixInterfaces: []string{}}
+}
 
 // SwitchportMode discards fields that cannot survive a configuration round trip.
 // Repeating the current mode is a no-op; changing mode starts with VLAN 1.
@@ -31,8 +37,8 @@ func ValidateInterfaceIPv4(platform string, p domain.Interface, address string) 
 		if err != nil || !domain.ValidIPv4Interface(prefix) {
 			return fmt.Errorf("接口 IPv4 地址无效")
 		}
-		if platform == "comware7" && !strings.HasPrefix(p.Name, "LoopBack") && prefix.Bits() == 32 {
-			return fmt.Errorf("当前 MSR Comware 7 规划仅允许 LoopBack 接口使用 /32，其他三层接口须使用 /1–/31")
+		if limit := interfaceIPv4Constraints(platform).MaxPrefixFor(p.Name); prefix.Bits() > limit {
+			return fmt.Errorf("当前接口 %s 的 IPv4 前缀须在 /1–/%d 之间", p.Name, limit)
 		}
 	}
 	return nil

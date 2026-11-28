@@ -1,10 +1,10 @@
 # 开发、构建与扩展
 
-版本：0.2.0-review.35。工具链 Go 1.27.3 / Node 24.18.0 / npm 11.16.0 / Python 3.13.3。运行发行 EXE 不需要开发工具。架构和前端维护要求见 [项目维护规范](35-project-maintenance.md)。
+版本：0.2.0-review.36。工具链 Go 1.27.3 / Node 24.18.0 / npm 11.16.0 / Python 3.13.3。运行发行 EXE 不需要开发工具。架构和前端维护要求见 [项目维护规范](35-project-maintenance.md)。
 
 ## 构建和检查
 
-日常修改按受影响模块定向验证。推送/PR 的 `verify-source.yml` 只做仓库边界、文档、架构、前端和审阅服务构建；`verify.yml` 的完整桌面与 UI 测试改为手动触发。下方 `build.ps1` 仍是完整发布验证入口，不能把基础 CI 通过描述为完整发布验收。
+日常修改按受影响模块定向验证。推送/PR 的 `verify-source.yml` 执行仓库边界、文档、架构、前端、核心 Go 回归及受影响包测试、关键 UI 生命周期回归和审阅服务构建；`verify.yml` 的完整桌面与 UI 测试改为手动触发。下方 `build.ps1` 执行 Go 与构建检查，浏览器全量测试另行运行，不能把基础 CI 通过描述为完整发布验收。
 
 ```powershell
 ./scripts/build.ps1
@@ -65,7 +65,7 @@ npm test
 4. UI 仅产生 Intent，不拼 CLI；执行架构检查。
 5. 型号/固件/模式/通道/操作独立认证，再修改写入门槛。
 
-新厂商先实现只读 `ports.Driver` 并在 `bootstrap` 组装。需要配置规划时增加 `ChangePlanner`，保存时增加 `ConfigPersister`，清空时增加 `ResetDriver`；不为未实现能力添加空方法。接口存在不等于认证通过，仍须遵守能力门槛。内部驱动 API 主版本为 3（保存返回验证快照），接口变化需更新目录和架构说明。新传输实现 `Connector/Session`；未来 NETCONF 应设计协议适用的业务端口，不将事务强行转换为 CLI。
+新厂商先实现只读 `ports.Driver` 并在 `bootstrap` 组装。需要配置规划时增加 `ChangePlanner`，保存时增加 `ConfigPersister`，清空时增加 `ResetDriver`；不为未实现能力添加空方法。接口存在不等于认证通过，仍须遵守能力门槛。内部驱动 API 主版本为 4（规划只接收结构化快照），接口变化需更新目录和架构说明。新传输实现 `Connector/Session`；未来 NETCONF 应设计协议适用的业务端口，不将事务强行转换为 CLI。
 
 驱动注册集中在 `bootstrap.Drivers()`，目录导出器消费同一注册表的 ReadCommands/Version。新增自动识别签名更新 `commands/identify.go`，探测策略实现 `ports.PlatformDetector`；只有明确拒绝且回到提示符才返回 `domain.ErrCommandRejected`。补齐反例、分支隔离与连接测试，再更新 profiles 驱动版本并生成文档。
 
@@ -85,7 +85,7 @@ Repository.Records 是有界驻留的读取迭代器；消费循环中不要再�
 
 ## 数据与恢复
 
-当前 `user_version=11`，只接受当前格式或新空目录。History 按类型/设备/序号分页；id 为空表示全部设备（含已删除档案），cursor 首页为空，返回 items/next。JobSummary 不含事件字段，JobEvents(id, after) 返回最多 50 条事件及 next/total，after 为已读取序号。Connect/Collect/Snapshot 返回 SnapshotView，不含原文字段；SnapshotSource 解密指定来源或其同快照引用。Sessions 只返回活动连接或手工租约，缺席表示未连接。NWBK8 验证事件顺序、完整快照来源及身份唯一性；恢复仅进入空库，完成结果保留、中断结果未知。见 [当前契约](03-architecture.md)。
+当前 `user_version=12`，只接受当前格式或新空目录。History 按类型/设备/序号分页；id 为空表示全部设备（含已删除档案），cursor 首页为空，返回 items/next。JobSummary 不含事件字段，JobEvents(id, after) 返回最多 50 条事件及 next/total，after 为已读取序号。Connect/Collect/Snapshot 返回 SnapshotView，不含原文字段；SnapshotSource 解密指定来源或其同快照引用。Sessions 只返回活动连接或手工租约，缺席表示未连接。NWBK9 验证事件顺序、完整快照来源及身份唯一性；恢复仅进入空库，完成结果保留、中断结果未知。见 [当前契约](03-architecture.md)。
 
 备份基准：`go test ./internal/storage -run '^$' -bench BenchmarkBackupExport -benchmem -benchtime=3x -count=3`。100 条各 64 KiB，包含加密存储读取和 Argon2id，不含建库。固定查询 RunQuery 返回结果 ID 和首个 TextPage，QueryPage 按 ID 读取后续页，ReleaseQuery 释放结果；前端每次只持有一页。手工 Open/Read/WriteTerminal 契约独立。
 
@@ -111,7 +111,7 @@ review.19 终端基准：`go test ./internal/session/terminal -run '^$' -bench B
 
 ## 定向验证与共享工具链
 
-`./scripts/build.ps1 -Package -Validation Targeted` 运行 application/storage/audit/cli/bridge 与架构回归和 vet，再检查文档/目录并构建。默认 Full 保留完整 Go 检查；Playwright 按变更选择文件。`-GoBinary` 可指定 Go，否则优先 PATH，再使用 go.mod 指定的共享 toolchain 缓存；构建不依赖 work/toolchain 副本。`./scripts/clean_workspace.ps1` 默认预览已知旧产物；显式 `-Apply` 才删除，`-KeepToolchain` 可明确跳过工具链副本，保留当前程序、依赖及现场资料。本轮执行结果与清理记录见 [验证记录](review.34-checks.md)。
+`./scripts/build.ps1 -Package -Validation Targeted` 运行 application/storage/audit/cli/bridge 与架构回归和 vet，再检查文档/目录并构建。默认 Full 保留完整 Go 检查；Playwright 按变更选择文件。`-GoBinary` 可指定 Go，否则优先 PATH，再使用 go.mod 指定的共享 toolchain 缓存；构建不依赖 work/toolchain 副本。`./scripts/clean_workspace.ps1` 默认预览已知旧产物；显式 `-Apply` 才删除，`-KeepToolchain` 可明确跳过工具链副本，保留当前程序、依赖及现场资料。本轮执行结果与清理记录见 [全量验证记录](review.36-checks.md)。
 
 bridge/contract_test.go 对照前端方法/参数及 Plan、Job、Snapshot DTO；TypeScript 在调用点推断参数和结果。新增 API 修改桥接、shared/api.ts 和 review 允许表，再从仓库根运行 `go run ./cmd/contract`，不要手改 generated-contract.ts。
 
@@ -121,6 +121,6 @@ review.30 的基础 CI 在生命周期、恢复和边界回归中加入 `tests/s
 
 需要精简为运行交付时，完成便携打包后执行 `./scripts/clean_workspace.ps1 -Apply -DevelopmentCache -RuntimeOnly`：额外删除可重建的审阅 EXE 和当前源码 ZIP，仅保留桌面 EXE、便携 ZIP 与其校验和。重新运行浏览器回归前需恢复依赖、前端构建并编译 cmd/review。
 
-新建调用必须使用 `SaveDevice(device, requestID)`，requestID 为一次创建流程固定的 32 位十六进制字符串；编辑传空串。前端 Device(id) 返回可空结果，只有 null 表示已确认不存在，不要把网络/数据库错误映射为不存在。修改此契约后执行 `go run ./cmd/contract`，不保留旧签名适配层。当前数据库版本 11、备份 NWBK8；旧测试库应清除并重新生成，真实用户数据不由启动流程自动删除。
+新建调用必须使用 `SaveDevice(device, requestID)`，requestID 为一次创建流程固定的 32 位十六进制字符串；编辑传空串。前端 Device(id) 返回可空结果，只有 null 表示已确认不存在，不要把网络/数据库错误映射为不存在。修改此契约后执行 `go run ./cmd/contract`，不保留旧签名适配层。当前数据库版本 11、备份 NWBK9；旧测试库应清除并重新生成，真实用户数据不由启动流程自动删除。
 
 review.35 定向 UI 回归以 `takeover-stats.spec.ts` 为入口，并按名称选择 state-ownership/connection-regressions/workflows 的导入、认证、终端和接口场景；后端验证受影响包，race 只覆盖接管、容量和关闭状态。实际范围见 [本轮记录](review.35-checks.md)，不要求日常修改运行完整矩阵。清理脚本覆盖明确命名的 `work/analysis-review-YYYYMMDD`、`ci-review-*`、`review数字-*` 等审阅产物，不遍历删除未知数据目录。

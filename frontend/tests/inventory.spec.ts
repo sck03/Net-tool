@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures";
 import { createDevice } from "./helpers";
 
 async function inventory(page: Page) {

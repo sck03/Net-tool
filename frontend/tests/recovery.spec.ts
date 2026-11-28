@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { barrier, createDevice, endpoint } from "./helpers";
 
 test.afterEach(async ({ page }) => {
@@ -75,8 +75,8 @@ test("history observed completion runs synchronization exactly once before any s
   const name = "UI-HISTORY-COMPLETE-" + Date.now();
   await createDevice(page, name);
   const token = await (await page.request.get("/review-token")).text();
-  await page.clock.install();
-  await page.clock.pauseAt(new Date());
+  await page.clock.install({ time: new Date("2026-11-29T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-11-29T00:10:00Z"));
   await page.route("**/api/Execute", async (route) => {
     const response = await route.fetch();
     const body = await response.json();

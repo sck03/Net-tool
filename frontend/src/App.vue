@@ -56,6 +56,7 @@ const {
   connected,
   running,
   snapshotCurrent,
+  snapshotEditable,
   selectionGuard,
   refresh,
   history,
@@ -130,6 +131,7 @@ const info = ref({
   mode: "",
   dataDirectory: "",
   maxTerminalSessions: 0,
+  maxConnections: 0,
 });
 const storageActions = useStorageActions(
   async () => {
@@ -142,7 +144,7 @@ const operationBusy = computed(
   () => busy.value || running.value || queryBusy.value || manualActive.value,
 );
 const editingDisabled = computed(
-  () => operationBusy.value || !snapshotCurrent.value,
+  () => operationBusy.value || !snapshotEditable.value,
 );
 const simulation = computed(() => device.value?.endpoints[0]?.kind === "sim");
 const capabilities = computed(() =>
