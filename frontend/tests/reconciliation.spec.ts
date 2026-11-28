@@ -180,8 +180,12 @@ test("lost automatic-connect response reconciles even after the first session re
       (s: SessionInfo) => s.deviceId === device.id && s.connected,
     ),
   ).toBe(true);
+  // Process the failed read before advancing its retry timer.
+  await expect(
+    page.getByText("temporary session read failure", { exact: true }),
+  ).toBeVisible();
   await page.clock.runFor(35000);
-  expect(sessionReads).toBeGreaterThan(1);
+  await expect.poll(() => sessionReads).toBeGreaterThan(1);
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "关闭", exact: true })

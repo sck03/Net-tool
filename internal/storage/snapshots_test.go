@@ -88,7 +88,7 @@ func TestArchivedEvidenceSurvivesInterruptedJobAndMaintenance(t *testing.T) {
 	if _, err = s.db.Exec("UPDATE records SET updated='2000-01-01T00:00:00.000000000Z' WHERE kind='snapshot'"); err != nil {
 		t.Fatal(err)
 	}
-	if err = s.Delete("device", d.ID); err != nil {
+	if err = s.DeleteDevice(d.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = s.Maintain(context.Background(), nil, nil); err != nil {
@@ -124,7 +124,13 @@ func TestSnapshotViewAndSourceReadOnlyRequestedRecord(t *testing.T) {
 	if _, err = s.SnapshotSource(snap.ID, "running"); err == nil {
 		t.Fatal("corrupt source accepted")
 	}
-	if err = s.Delete("snapshot", snap.ID); err != nil {
+	if err = s.DeleteDevice(snap.DeviceID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.db.Exec("UPDATE records SET updated='2000-01-01T00:00:00.000000000Z' WHERE kind='snapshot'"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.Maintain(context.Background(), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = s.SnapshotSource(snap.ID, "main"); !errors.Is(err, ErrNotFound) {

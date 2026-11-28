@@ -3,6 +3,7 @@ import { computed, ref, watch } from "vue";
 import { api, errorText } from "../../shared/api";
 import type { Event, JobSummary } from "../../shared/types";
 import ResourcePager from "../../shared/ResourcePager.vue";
+import { statusText, effectText } from "./presentation";
 const props = defineProps<{ job: JobSummary }>();
 const emit = defineEmits<{
   snapshot: [string];
@@ -110,7 +111,16 @@ watch(
         <span>{{
           new Date(e.at).toLocaleString("zh-CN", { hour12: false })
         }}</span>
-        <p>{{ e.message }}</p>
+        <div>
+          <small class="muted"
+            >{{ statusText[e.stage]
+            }}<template v-if="e.step >= 0"> · 步骤 {{ e.step + 1 }}</template
+            ><template v-if="e.effect">
+              · {{ effectText[e.effect] || e.effect }}</template
+            ></small
+          >
+          <p>{{ e.message }}</p>
+        </div>
       </li>
     </ol>
     <p v-if="loading" class="muted" role="status">读取事件中…</p>

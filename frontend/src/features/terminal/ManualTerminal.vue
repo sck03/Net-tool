@@ -22,6 +22,7 @@ const props = defineProps<{
   platform: string;
   platforms: { id: string; label: string }[];
   visible: boolean;
+  scrollback: number;
 }>();
 const emit = defineEmits<{ closed: []; ended: [] }>();
 const host = ref<HTMLDivElement>();
@@ -41,7 +42,7 @@ const term = new Terminal({
   cols: 100,
   rows: 30,
   cursorBlink: true,
-  scrollback: 5000,
+  scrollback: props.scrollback,
   fontSize: 14,
   fontFamily: 'Consolas, "Courier New", monospace',
   allowProposedApi: false,
@@ -57,7 +58,7 @@ term.loadAddon(finder);
 term.parser.registerOscHandler(52, () => true);
 const {
   failure,
-  ready,
+  recovering,
   closing,
   unavailable,
   send,
@@ -146,9 +147,15 @@ watch(
     }
   },
 );
-watch(ready, (value) => {
-  if (value) resize();
+watch(unavailable, (value) => {
+  if (!value) resize();
 });
+watch(
+  () => props.scrollback,
+  (value) => {
+    term.options.scrollback = value;
+  },
+);
 watch(fontSize, (value) => {
   if (!Number.isFinite(value) || value < 10 || value > 24) return;
   term.options.fontSize = value;
@@ -249,7 +256,10 @@ onUnmounted(() => {
       ><button @click="finder.findNext(search)">下一个</button>
     </div>
     <p v-if="failure" class="error-box" role="alert">
-      {{ failure }}。最后一次输入可能已经发送，不自动重试。
+      {{ failure
+      }}<template v-if="!recovering"
+        >。最后一次输入可能已经发送，不自动重试。</template
+      >
     </p>
     <p v-if="notice" class="notice" role="status">{{ notice }}</p>
     <div

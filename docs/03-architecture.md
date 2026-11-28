@@ -1,8 +1,8 @@
 # 系统架构与设计决策
 
-状态：0.2.0-review.32 已实现审阅版。本文列出当前目录和契约；源码以 [ports.go](../internal/ports/ports.go) 为准。本轮维护边界见 [项目维护规范](35-project-maintenance.md)，需求映射见 [实现对照](11-implementation.md)。
+状态：0.2.0-review.33 已实现审阅版。本文列出当前目录和契约；源码以 [ports.go](../internal/ports/ports.go) 为准。本轮维护边界见 [项目维护规范](35-project-maintenance.md)，需求映射见 [实现对照](11-implementation.md)。
 
-review.28 将状态同步与选择展示分离：作业终态在统一入口检测，采集完成无论当前页面均刷新运行状态；设备列表只在档案或身份变化后读取。终端 Attach 返回代次、已确认游标和输入序号，所有界面 I/O 校验代次；流结束释放设备租约，尾部最多保留 30 秒。SQLite v10 同事务更新不透明引用索引，清理不读取历史正文；压缩器只在单次事务或导出中复用。见 [生命周期与索引维护](40-lifecycle-index-maintenance.md)。
+review.28 将状态同步与选择展示分离：作业终态在统一入口检测，采集完成无论当前页面均刷新运行状态；设备列表只在档案或身份变化后读取。终端 Attach 返回代次、已确认游标和输入序号，所有界面 I/O 校验代次；流结束释放设备租约，尾部最多保留 30 秒。SQLite v11 同事务更新不透明引用索引，清理不读取历史正文；压缩器只在单次事务或导出中复用。见 [生命周期与索引维护](40-lifecycle-index-maintenance.md)。
 
 review.23 将 SSH 兼容展示收敛到 inventory 内组件，候选指纹生命周期仍由连接用例负责。通用产品与现场部署资料分开；源码收录、文档和发布规则共享单一清单，避免多个脚本各自递归打包整个工作区。未新增运行依赖或变更领域、端口、存储契约。
 
@@ -12,7 +12,7 @@ review.19 保持现有端口边界，终端输出采用按需增长、最多 1 M
 
 review.18 将当前快照失效集中在 application/snapshots.go：每次内部采集开始即撤销旧基线；普通执行/清空开始前、重启前及保存前分别失效。历史记录不删除，只有成功归档的最新观测才能重新用于规划。取消、写失败与重启未知不能把 preflight/cleared 快照冒充操作后状态。
 
-脱敏算法位于 session/cli/redaction.go，与 I/O 循环分开；Normalize 对普通 UTF-8 文本直接复用，只有控制字节才进入状态机。bridge 复制结构化资源的可变字段后脱敏；SnapshotSource 先完整脱敏，再按最多 64 KiB 文本返回一页，单来源缓存最多保留 8 MiB 脱敏文本，一分钟无访问、维护和导入后失效；到期回调校验代次，不能释放后续更新的内容。首次读取仍解密、解压整个来源，不宣称存储层流式读取。当前存储契约为 SQLite v10 / NWBK7。
+脱敏算法位于 session/cli/redaction.go，与 I/O 循环分开；Normalize 对普通 UTF-8 文本直接复用，只有控制字节才进入状态机。bridge 复制结构化资源的可变字段后脱敏；SnapshotSource 先完整脱敏，再按最多 64 KiB 文本返回一页，单来源缓存最多保留 8 MiB 脱敏文本，一分钟无访问、维护和导入后失效；到期回调校验代次，不能释放后续更新的内容。首次读取仍解密、解压整个来源，不宣称存储层流式读取。当前存储契约为 SQLite v11 / NWBK8。
 
 ## 1. 架构形态
 
@@ -132,7 +132,7 @@ review.10 的 Comware 解析器在适配层验证独立结束行和 VLAN 范围�
 
 review.12 将 VLAN 集合运算和命令分批分别放在 Comware 的 vlan_sets.go、vlan_commands.go；领域只验证 ID、数量、重复及冲突，不携带厂商命令上限。规划器保留资源级 diff，发送步骤按手册最多 10 组压缩范围，保持增加/PVID/移除顺序。Comware 驱动为 /0.3.2。旧 SQLite 升级逻辑已在 review.13 删除。
 
-schema.go 仅初始化 SQLite v10 空库，拒绝旧格式且不自动删除数据。jobs.go 在同一事务追加加密事件并写入轻量作业摘要；pending 索引供启动恢复使用。maintenance.go 按引用保护删除记录，保留正文不重写，有可回收页才 VACUUM。BackupRepository 协调导出/恢复；独立只读连接以 WAL 一致视图导出 NWBK7，避免占住单写连接。归档逐帧认证与有界压缩，导入验证结束帧、事件连续性及所属作业；仅空库单事务恢复，完成结果保留，中断标记未知。
+schema.go 仅初始化 SQLite v11 空库，拒绝旧格式且不自动删除数据。jobs.go 在同一事务追加加密事件并写入轻量作业摘要；pending 索引供启动恢复使用。maintenance.go 按引用保护删除记录，保留正文不重写，有可回收页才 VACUUM。BackupRepository 协调导出/恢复；独立只读连接以 WAL 一致视图导出 NWBK8，避免占住单写连接。归档逐帧认证与有界压缩，导入验证结束帧、事件连续性及所属作业；仅空库单事务恢复，完成结果保留，中断标记未知。
 
 Comware 当前驱动为 /0.3.6。静态路由目的前缀统一掩码化；Unknown 中存在未建模 ip route-static 属性或缺省策略时，只拒绝路由规划，避免把 preference/description/VRF 配置误当为空。不相关的系统名修改仍可独立规划。复杂路由参考不自动升级为执行能力。
 
@@ -173,7 +173,7 @@ type ResetDriver interface {
 }
 ```
 
-内部 driver_api_major=3；配置目录 schema_version=1，恢复包 NWBK7，SQLite v10。Driver 是注册所需的只读契约，其余接口按实现能力组合。接口存在表示实现可调用，不表示设备已认证：创建计划和执行前仍核对身份、通道和 Required 能力。执行支持在 Claim 前解析，缺少规划、保存或重置实现时返回错误，不能靠空方法、零值重启步骤或 panic 兜底。构造服务时复制注册表；驱动实例须保持不可变或自行保障并发安全。
+内部 driver_api_major=3；配置目录 schema_version=1，恢复包 NWBK8，SQLite v11。Driver 是注册所需的只读契约，其余接口按实现能力组合。接口存在表示实现可调用，不表示设备已认证：创建计划和执行前仍核对身份、通道和 Required 能力。执行支持在 Claim 前解析，缺少规划、保存或重置实现时返回错误，不能靠空方法、零值重启步骤或 panic 兜底。构造服务时复制注册表；驱动实例须保持不可变或自行保障并发安全。
 
 接口参数不出现具体 SSH/串口类型。设备适配器将规划结果编译成步骤，当前执行模型仍面向 CLI。NETCONF 事务执行器尚未实现，届时需设计协议适用的业务端口，不能把现有字符串步骤描述为通用协议支持。
 
@@ -242,3 +242,9 @@ InventoryRepository 只暴露 CreateDevice 与 DeleteDevice 两个库存事务�
 桥接 SaveDevice(device, requestID) 新建必须带 32 位十六进制请求标识，编辑必须为空。Device(id) 返回 Device 或 null，读取失败仍为错误；这一映射由 application.LookupDevice 完成，bridge 不依赖 ports/storage。前端表单固定创建标识，结果不确定时只补读对应档案；删除同样核对后端存在性。在途库存请求使用全局递增序号，完成即移除记录，迟到结果不会覆盖较新的库存。
 
 审计将同设备相同地址/前缀合并后比较，以结构化冲突键去重后格式化，达到报告上限后停止跨设备告警计算；接口清单仍完整返回。StorageStats 在只读连接的一致事务中查询，不排队占用写连接。源码仍采用模块化单体，不新增服务、UI 框架或兼容层。
+
+## review.33 重连与状态恢复
+
+存储连接通过 file URI 编码路径，并在每个物理连接设置 foreign_keys、busy_timeout、synchronous；WAL 文件模式在初始化时设置。通用 RecordRepository 仅保留 Put/Get/Records，删除由库存事务及引用维护用例承担。模拟器依赖私有 Get/Put 小接口，运行账号与每份启动文件的账号映射分离；保存和重启分别复制映射，密码不进入展示配置。结构变更采用 SQLite v11 / NWBK8，拒绝旧数据格式。
+
+前端库存回读收敛到 reconcileDeviceChange；设备忙碌计数按 ID 隔离，初始化使用全局作用域。TerminalWorkspace 负责多终端展示和共享历史行预算，useTerminalTransport 负责游标、输入序号及有限读重试，根组件保留唯一选择和会话状态。JobDetails 复用历史阶段映射并显示步骤/影响，不增加详情请求。设计与限制见 [本轮说明](45-reconnection-state-recovery.md)。

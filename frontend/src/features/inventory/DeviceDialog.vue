@@ -6,6 +6,7 @@ import Icon from "../../shared/Icon.vue";
 import SSHCompatibility from "../../shared/SSHCompatibility.vue";
 import ModalFrame from "../../shared/ModalFrame.vue";
 import { validateText } from "../../shared/validation";
+import { matchesDeviceEdit, reconcileDeviceChange } from "./reconcileDevice";
 const props = defineProps<{
   device?: Device;
   defaultKind?: Endpoint["kind"];
@@ -14,7 +15,11 @@ const simulated = props.device
   ? props.device.endpoints.every((ep) => ep.kind === "sim")
   : props.defaultKind === "sim";
 const newEndpoint = () => blankEndpoint(simulated ? "sim" : "ssh");
-const emit = defineEmits<{ close: []; saved: [Device] }>();
+const emit = defineEmits<{
+  close: [];
+  saved: [Device];
+  reconciled: [id: string, device: Device | null];
+}>();
 const form = ref<Device>(
   props.device
     ? JSON.parse(JSON.stringify(props.device))
@@ -52,17 +57,15 @@ async function save() {
       .split(",")
       .map((v) => v.trim())
       .filter(Boolean);
-    let saved: Device;
-    try {
-      saved = await api.saveDevice(form.value, creationID);
-    } catch (failure) {
-      // A lost reply is not proof that creation failed. Reuse the same key on
-      // subsequent attempts and reconcile only this device, never all inventory.
-      if (!creationID) throw failure;
-      const accepted = await api.device(creationID).catch(() => null);
-      if (!accepted) throw failure;
-      saved = accepted;
-    }
+    for (const endpoint of form.value.endpoints)
+      endpoint.id ||= crypto.randomUUID().replaceAll("-", "");
+    const intended = form.value;
+    const saved = await reconcileDeviceChange(
+      creationID || intended.id,
+      () => api.saveDevice(intended, creationID),
+      (actual) => !!creationID || matchesDeviceEdit(actual, intended),
+      (id, actual) => emit("reconciled", id, actual),
+    );
     emit("saved", saved);
   } catch (e) {
     error.value = errorText(e);

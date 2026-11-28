@@ -2,8 +2,10 @@ package storage
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -177,5 +179,42 @@ func TestStorageStatsLeavesWriterAvailable(t *testing.T) {
 		}
 	case <-time.After(time.Second):
 		t.Fatal("statistics waited for writer connection")
+	}
+}
+
+// Interrupting a statement retires modernc's physical connection. The next
+// writer must still enforce cascading ownership cleanup and contention limits.
+func TestCancelledWriterKeepsConnectionSettingsAndEndpointCleanup(t *testing.T) {
+	s, err := New(filepath.Join(t.TempDir(), "data # 测试 %"), key())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	d := inventoryFixture()
+	if _, err := s.CreateDevice(d); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	_, err = s.db.ExecContext(ctx, "WITH RECURSIVE x(a) AS (VALUES(1) UNION ALL SELECT a+1 FROM x WHERE a<100000000) SELECT sum(a) FROM x")
+	if err == nil || ctx.Err() == nil {
+		t.Fatalf("query was not interrupted: %v", err)
+	}
+	for pragma, want := range map[string]int{"foreign_keys": 1, "busy_timeout": 5000, "synchronous": 2} {
+		var got int
+		if err := s.db.QueryRow("PRAGMA " + pragma).Scan(&got); err != nil || got != want {
+			t.Fatalf("%s=%d, want %d: %v", pragma, got, want, err)
+		}
+	}
+	var stored domain.Device
+	if err := s.Get("device", d.ID, &stored); err != nil {
+		t.Fatal("reader did not open the same escaped path", err)
+	}
+	if err := s.DeleteDevice(d.ID); err != nil {
+		t.Fatal(err)
+	}
+	d.ID = domain.ID()
+	if _, err := s.CreateDevice(d); err != nil {
+		t.Fatal("deleted endpoint still owned after reconnect", err)
 	}
 }

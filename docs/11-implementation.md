@@ -1,6 +1,6 @@
 # 实现与需求对照
 
-版本：0.2.0-review.32。本文描述实际源码；设计中尚未落实的内容以本表和 [STATUS](STATUS.md)为准。最新的库存一致性与资源优化见 [本轮设计](44-inventory-atomicity-audit-budget.md)，扩展约束见 [维护规范](35-project-maintenance.md)。
+版本：0.2.0-review.33。本文描述实际源码；设计中尚未落实的内容以本表和 [STATUS](STATUS.md)为准。最新的重连恢复与资源优化见 [本轮设计](45-reconnection-state-recovery.md)，扩展约束见 [维护规范](35-project-maintenance.md)。
 
 ## 需求到代码
 

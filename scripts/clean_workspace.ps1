@@ -14,7 +14,7 @@ $version = $versionMatch.Groups[1].Value
 $candidates = [Collections.Generic.List[string]]::new()
 if (Test-Path -LiteralPath $workRoot) {
     foreach ($item in Get-ChildItem -LiteralPath $workRoot -Force) {
-        if ($item.Name -match '^(audit-[A-Za-z0-9._-]+|ci-review(?:-[0-9]+)?|review[0-9.]+(?:-[A-Za-z0-9._-]+)?|research|portable-smoke)$') {
+        if ($item.Name -match '^(analysis-(?:review(?:-data|\.exe|\.(?:stdout|stderr)\.log)?|retry-results)|audit-[A-Za-z0-9._-]+|ci-review(?:-[0-9]+)?|review[0-9.]+(?:-[A-Za-z0-9._-]+)?|research|portable-smoke)$') {
             $candidates.Add($item.FullName)
         }
     }

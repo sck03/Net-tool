@@ -18,7 +18,7 @@ import (
 
 const (
 	maxBackupRecords        = 10000000
-	backupMagic             = "NWBK7"
+	backupMagic             = "NWBK8"
 	backupHeaderSize        = 5 + 16 + 12
 	maxBackupRecord         = maxRecord + 1024
 	MaxBackupFileSize int64 = 64 << 30

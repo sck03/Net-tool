@@ -3,6 +3,7 @@ import { api, errorText } from "../../shared/api";
 
 const encoder = new TextEncoder();
 export const maxQueuedInput = 65536;
+const readRetryDelays = [250, 750, 1500];
 
 // Own the byte protocol, acknowledgements and scheduling independently of xterm.
 // The renderer calls consumed only after it has accepted a complete chunk.
@@ -12,7 +13,10 @@ export function useTerminalTransport(
   visible: () => boolean,
   onEnded: () => void,
 ) {
-  const failure = ref("");
+  const fatal = ref("");
+  const readFailure = ref("");
+  const failure = computed(() => fatal.value || readFailure.value);
+  const recovering = computed(() => !!readFailure.value && !fatal.value);
   const ended = ref(false);
   const closing = ref(false);
   const ready = ref(false);
@@ -26,6 +30,7 @@ export function useTerminalTransport(
   let epoch = 0;
   let pendingBytes = 0;
   let idleDelay = 80;
+  let readFailures = 0;
   let wakeSerial = 0;
   let writes = Promise.resolve();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -46,7 +51,7 @@ export function useTerminalTransport(
       wake();
     })
     .catch((error) => {
-      if (!disposed) failure.value = errorText(error);
+      if (!disposed) fatal.value = errorText(error);
     });
 
   // Serialize PTY requests and retain only the latest size while one is pending.
@@ -68,17 +73,22 @@ export function useTerminalTransport(
       }
     } catch (error) {
       if (!disposed && !closing.value && !ended.value)
-        failure.value = errorText(error);
+        fatal.value = errorText(error);
     } finally {
       pendingSize = undefined;
       resizing = false;
     }
   }
 
+  const canRead = () =>
+    ready.value && !disposed && !ended.value && !closing.value && !fatal.value;
   function schedule(delay: number) {
     clearTimeout(timer);
-    if (!disposed && !unavailable.value && !reading)
-      timer = setTimeout(read, delay);
+    if (canRead() && !reading)
+      timer = setTimeout(
+        read,
+        readFailures ? readRetryDelays[readFailures - 1] : delay,
+      );
   }
   function wake() {
     ++wakeSerial;
@@ -88,14 +98,15 @@ export function useTerminalTransport(
   function send(bytes: Uint8Array) {
     if (unavailable.value || disposed || bytes.length === 0) return;
     if (pendingBytes + bytes.length > maxQueuedInput) {
-      failure.value = "输入队列超过 64 KiB，请关闭后核对设备状态";
+      fatal.value = "输入队列超过 64 KiB，请关闭后核对设备状态";
       return;
     }
     pendingBytes += bytes.length;
     writes = writes.then(async () => {
       try {
         for (let offset = 0; offset < bytes.length; offset += 4096) {
-          if (disposed || unavailable.value) return;
+          // A read retry pauses new input, but must not truncate an already queued paste.
+          if (disposed || ended.value || closing.value || fatal.value) return;
           const chunk = bytes.subarray(offset, offset + 4096);
           await api.writeTerminal(
             id,
@@ -106,14 +117,14 @@ export function useTerminalTransport(
           wake();
         }
       } catch (error) {
-        if (!disposed) failure.value = errorText(error);
+        if (!disposed) fatal.value = errorText(error);
       } finally {
         pendingBytes -= bytes.length;
       }
     });
   }
   async function read() {
-    if (disposed || unavailable.value || reading) return;
+    if (!canRead() || reading) return;
     reading = true;
     const wakeVersion = wakeSerial;
     let delay = idleDelay;
@@ -132,9 +143,11 @@ export function useTerminalTransport(
         if (disposed) return;
       }
       cursor = output.cursor;
+      readFailures = 0;
+      readFailure.value = "";
       if (output.closed) {
         ended.value = true;
-        failure.value = output.reason;
+        fatal.value = output.reason;
         onEnded();
         return;
       }
@@ -143,7 +156,13 @@ export function useTerminalTransport(
         ? 80
         : Math.min(visible() ? 1000 : 2000, idleDelay * 2);
     } catch (error) {
-      if (!disposed && !closing.value) failure.value = errorText(error);
+      if (canRead()) {
+        ++readFailures;
+        if (readFailures <= readRetryDelays.length)
+          readFailure.value = `终端读取暂时失败，正在重试（${readFailures}/${readRetryDelays.length}）：${errorText(error)}`;
+        else
+          fatal.value = `终端读取连续失败，请关闭并重新连接：${errorText(error)}`;
+      }
     } finally {
       finishRendering = undefined;
       reading = false;
@@ -167,7 +186,7 @@ export function useTerminalTransport(
       ended.value = true;
       return true;
     } catch (error) {
-      if (!disposed) failure.value = errorText(error);
+      if (!disposed) fatal.value = errorText(error);
       return false;
     } finally {
       closing.value = false;
@@ -181,6 +200,7 @@ export function useTerminalTransport(
   });
   return {
     failure,
+    recovering,
     ready,
     ended,
     closing,

@@ -24,7 +24,7 @@ type Workspace = {
   history: (id?: string) => Promise<void>;
 };
 type UI = {
-  action: <T>(fn: () => Promise<T>) => Promise<T | undefined>;
+  action: <T>(fn: () => Promise<T>, scope?: string) => Promise<T | undefined>;
   message: Ref<string>;
   environment: Ref<Environment>;
   enter: (target: Environment) => string;
@@ -47,7 +47,7 @@ export function useDeviceActions(workspace: Workspace, ui: UI) {
     await ui.action(async () => {
       ui.enter(deviceEnvironment(device));
       await ui.select(device.id);
-    });
+    }, device.id);
   }
   async function remove() {
     const device = workspace.device.value;
@@ -95,7 +95,7 @@ export function useDeviceActions(workspace: Workspace, ui: UI) {
       await workspace.history();
       if (stillSelected())
         ui.message.value = "已载入两台模拟设备；所有操作仅发生在本机。";
-    });
+    }, "");
   }
   return { showDevice, editing, defaultKind, addDevice, saved, remove, seed };
 }

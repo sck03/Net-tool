@@ -12,8 +12,10 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	"github.com/gofrs/flock"
@@ -55,7 +57,7 @@ func New(directory string, key []byte) (*Store, error) {
 		lock.Close()
 		return nil, err
 	}
-	db, err := sql.Open("sqlite", filepath.Join(directory, "metadata.db"))
+	db, err := openDatabase(directory, false)
 	if err != nil {
 		lock.Close()
 		return nil, err
@@ -69,15 +71,13 @@ func New(directory string, key []byte) (*Store, error) {
 		s.Close()
 		return nil, err
 	}
-	for _, q := range []string{"PRAGMA journal_mode=WAL", "PRAGMA synchronous=FULL", "PRAGMA busy_timeout=5000", "PRAGMA foreign_keys=ON"} {
-		if _, err = db.Exec(q); err != nil {
-			s.Close()
-			return nil, err
-		}
+	if _, err = db.Exec("PRAGMA journal_mode=WAL"); err != nil {
+		s.Close()
+		return nil, err
 	}
 	// Bounded WAL readers leave the serialized writer available during history,
 	// source reads and streaming backup.
-	s.readDB, err = sql.Open("sqlite", filepath.Join(directory, "metadata.db")+"?mode=ro&_pragma=busy_timeout(5000)")
+	s.readDB, err = openDatabase(directory, true)
 	if err != nil {
 		s.Close()
 		return nil, err
@@ -89,6 +89,26 @@ func New(directory string, key []byte) (*Store, error) {
 	}
 	return s, nil
 }
+
+// DSN pragmas run on every physical connection, including replacements after
+// cancellation. One-time Exec calls cannot establish connection pool invariants.
+func openDatabase(directory string, readOnly bool) (*sql.DB, error) {
+	path, err := filepath.Abs(filepath.Join(directory, "metadata.db"))
+	if err != nil {
+		return nil, err
+	}
+	path = filepath.ToSlash(path)
+	if !strings.HasPrefix(path, "/") {
+		path = "/" + path
+	}
+	query := url.Values{"_pragma": {"busy_timeout(5000)", "foreign_keys(1)", "synchronous(FULL)"}}
+	if readOnly {
+		query.Set("mode", "ro")
+	}
+	dsn := url.URL{Scheme: "file", Path: path, RawQuery: query.Encode()}
+	return sql.Open("sqlite", dsn.String())
+}
+
 func (s *Store) encrypt(kind, id string, b []byte, packer *recordPacker) ([]byte, error) {
 	var err error
 	b, err = packer.pack(b)
@@ -221,17 +241,6 @@ func (s *Store) ClaimedJob(requestID string) (string, error) {
 		return "", ErrNotFound
 	}
 	return id, err
-}
-func (s *Store) Delete(kind, id string) error {
-	if kind == "device" {
-		return s.DeleteDevice(id)
-	}
-	if kind == "snapshot" {
-		_, err := s.db.Exec("DELETE FROM records WHERE (kind='snapshot' AND id=?) OR (kind='source' AND device=?)", id, id)
-		return err
-	}
-	_, err := s.db.Exec("DELETE FROM records WHERE kind=? AND id=?", kind, id)
-	return err
 }
 func (s *Store) Claim(j domain.Job) (string, error) {
 	s.mu.Lock()

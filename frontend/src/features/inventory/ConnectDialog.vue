@@ -10,6 +10,7 @@ import {
 import Icon from "../../shared/Icon.vue";
 import SSHCompatibility from "../../shared/SSHCompatibility.vue";
 import ModalFrame from "../../shared/ModalFrame.vue";
+import { reconcileDeviceChange } from "./reconcileDevice";
 const props = defineProps<{
   device: Device;
   manual?: boolean;
@@ -17,6 +18,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   changed: [Device];
+  reconciled: [id: string, device: Device | null];
   settled: [id: string];
   close: [];
   connected: [SnapshotView];
@@ -55,7 +57,26 @@ async function forgetCredentials() {
   error.value = "";
   notice.value = "";
   try {
-    form.value = await api.forgetCredentials(form.value.id, endpoint.value);
+    const id = form.value.id;
+    const endpointID = endpoint.value;
+    form.value = await reconcileDeviceChange(
+      id,
+      () => api.forgetCredentials(id, endpointID),
+      (actual) =>
+        actual.endpoints.some(
+          (ep) => ep.id === endpointID && !ep.credentialRef,
+        ),
+      (id, actual) => {
+        emit("reconciled", id, actual);
+        if (!actual) {
+          emit("close");
+          return;
+        }
+        form.value = actual;
+        if (!actual.endpoints.some((ep) => ep.id === endpoint.value))
+          endpoint.value = actual.endpoints[0]!.id;
+      },
+    );
     credentials.value = blankCredentials();
     saveCredential.value = false;
     clearProbe();

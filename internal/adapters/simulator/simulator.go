@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -16,17 +18,28 @@ import (
 	"networkworkbench/internal/ports"
 )
 
+// StartupConfig keeps authentication alongside the configuration it belongs to.
+// Secrets stay inside the encrypted simulator record and never enter CLI output.
+type StartupConfig struct {
+	Text  string            `json:"text"`
+	Users map[string]string `json:"users"`
+}
+
+type stateRepository interface {
+	Get(kind, id string, value any) error
+	Put(kind, id string, value any) error
+}
+
 type Machine struct {
-	Identity domain.Identity   `json:"identity"`
-	State    domain.State      `json:"state"`
-	Main     string            `json:"main"`
-	Backup   string            `json:"backup"`
-	Files    map[string]string `json:"files"`
-	Password string            `json:"password"`
-	Username string            `json:"username"`
+	Identity domain.Identity          `json:"identity"`
+	State    domain.State             `json:"state"`
+	Main     string                   `json:"main"`
+	Backup   string                   `json:"backup"`
+	Files    map[string]StartupConfig `json:"files"`
+	Users    map[string]string        `json:"users"`
 }
 type Connector struct {
-	Repo     ports.Repository
+	repo     stateRepository
 	mu       sync.Mutex
 	machines map[string]*machine
 }
@@ -38,8 +51,8 @@ type machine struct {
 	dirty bool
 }
 
-func New(repo ports.Repository) *Connector {
-	return &Connector{Repo: repo, machines: map[string]*machine{}}
+func New(repo stateRepository) *Connector {
+	return &Connector{repo: repo, machines: map[string]*machine{}}
 }
 func (c *Connector) Forget(id string) {
 	c.mu.Lock()
@@ -61,7 +74,7 @@ func (c *Connector) Open(ctx context.Context, d domain.Device, e domain.Endpoint
 	m := c.machines[d.ID]
 	if m == nil {
 		var value Machine
-		err := c.Repo.Get("sim", d.ID, &value)
+		err := c.repo.Get("sim", d.ID, &value)
 		if errors.Is(err, ports.ErrNotFound) {
 			value = Initial(d)
 		} else if err != nil {
@@ -72,7 +85,8 @@ func (c *Connector) Open(ctx context.Context, d domain.Device, e domain.Endpoint
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if credentials.Username != "" && (credentials.Username != m.data.Username || credentials.Password != m.data.Password || !m.data.State.SSHEnabled) {
+	password, known := m.data.Users[credentials.Username]
+	if credentials.Username != "" && (!known || credentials.Password != password || !m.data.State.SSHEnabled || !slices.Contains(m.data.State.SSHUsers, credentials.Username)) {
 		if m.refs == 0 && !m.dirty {
 			delete(c.machines, d.ID)
 		}
@@ -109,7 +123,7 @@ func Initial(d domain.Device) Machine {
 		raw = "version 7.1.070\n#\nsysname LAB-R01\n#\ninterface GigabitEthernet0/0\n port link-mode route\n ip address 192.0.2.1 255.255.255.0\n#\ninterface GigabitEthernet0/1\n port link-mode route\n#\nip route-static 0.0.0.0 0.0.0.0 192.0.2.254\n#\nreturn"
 	}
 	state, _ := comware.ParseConfig(raw)
-	return Machine{Identity: domain.Identity{Vendor: "h3c", Model: model, OS: d.Platform, Software: version, Serial: "SIM-" + d.ID, Mode: "standalone"}, State: state, Main: "flash:/startup.cfg", Backup: "flash:/startup.cfg", Files: map[string]string{"flash:/startup.cfg": raw}}
+	return Machine{Identity: domain.Identity{Vendor: "h3c", Model: model, OS: d.Platform, Software: version, Serial: "SIM-" + d.ID, Mode: "standalone"}, State: state, Main: "flash:/startup.cfg", Backup: "flash:/startup.cfg", Files: map[string]StartupConfig{"flash:/startup.cfg": {Text: raw, Users: map[string]string{}}}, Users: map[string]string{}}
 }
 
 type session struct {
@@ -187,7 +201,7 @@ func (s *session) Execute(ctx context.Context, step domain.Step) (string, error)
 	case "display ip routing-table":
 		return fmt.Sprint(m.State.Routes), nil
 	case "display saved-configuration":
-		return m.Files[m.Main], nil
+		return m.Files[m.Main].Text, nil
 	}
 	for _, q := range commands.Queries(m.Identity.OS) {
 		if cmd == q {
@@ -199,7 +213,7 @@ func (s *session) Execute(ctx context.Context, step domain.Step) (string, error)
 		if !ok {
 			return "", fmt.Errorf("启动文件不存在")
 		}
-		return v, nil
+		return v.Text, nil
 	}
 	if s.m.fault == "command" && step.Effect == "possible" {
 		s.m.fault = ""
@@ -245,8 +259,20 @@ func (s *session) Execute(ctx context.Context, step domain.Step) (string, error)
 			s.m.fault = ""
 			return "", fmt.Errorf("模拟：重启观察超时")
 		}
-		if m.Main != "" {
-			m.State, _ = comware.ParseConfig(m.Files[m.Main])
+		if m.Main != "" || m.Backup != "" {
+			startup, ok := m.Files[m.Main]
+			if !ok {
+				startup, ok = m.Files[m.Backup]
+			}
+			if !ok {
+				return "", fmt.Errorf("启动文件不存在")
+			}
+			state, err := comware.ParseConfig(startup.Text)
+			if err != nil {
+				return "", err
+			}
+			m.State = state
+			m.Users = maps.Clone(startup.Users)
 		} else {
 			names := []string{}
 			for name := range m.State.Interfaces {
@@ -263,8 +289,7 @@ func (s *session) Execute(ctx context.Context, step domain.Step) (string, error)
 			}
 			raw += "return"
 			m.State, _ = comware.ParseConfig(raw)
-			m.Username = ""
-			m.Password = ""
+			m.Users = map[string]string{}
 		}
 		s.scope = ""
 		return s.persist("Reboot complete")
@@ -275,7 +300,7 @@ func (s *session) Execute(ctx context.Context, step domain.Step) (string, error)
 			return "", fmt.Errorf("模拟：保存失败（存储不可写）")
 		}
 		m.Main = "flash:/startup.cfg"
-		m.Files[m.Main] = Render(m.State)
+		m.Files[m.Main] = StartupConfig{Text: Render(m.State), Users: maps.Clone(m.Users)}
 		return s.persist("Configuration saved successfully")
 	}
 	if strings.HasPrefix(cmd, "sysname ") {
@@ -391,12 +416,17 @@ func (s *session) Execute(ctx context.Context, step domain.Step) (string, error)
 	}
 	if strings.HasPrefix(cmd, "local-user ") {
 		s.scope = "user"
-		m.Username = strings.Fields(cmd)[1]
-		m.State.SSHUsers = append(m.State.SSHUsers, m.Username)
+		s.object = strings.Fields(cmd)[1]
+		if !slices.Contains(m.State.SSHUsers, s.object) {
+			m.State.SSHUsers = append(m.State.SSHUsers, s.object)
+		}
 		return s.persist("")
 	}
 	if s.scope == "user" && strings.HasPrefix(cmd, "password simple ") {
-		m.Password = strings.TrimPrefix(cmd, "password simple ")
+		if m.Users == nil {
+			m.Users = map[string]string{}
+		}
+		m.Users[s.object] = strings.TrimPrefix(cmd, "password simple ")
 		return s.persist("")
 	}
 	if strings.HasPrefix(cmd, "user-interface ") {
@@ -410,7 +440,7 @@ func (s *session) Execute(ctx context.Context, step domain.Step) (string, error)
 }
 func (s *session) persist(output string) (string, error) {
 	s.m.dirty = true
-	if err := s.owner.Repo.Put("sim", s.id, s.m.data); err != nil {
+	if err := s.owner.repo.Put("sim", s.id, s.m.data); err != nil {
 		return "", err
 	}
 	s.m.dirty = false

@@ -61,6 +61,13 @@ async function sshFixture(page: Page) {
   await page.route("**/api/Devices", (route) =>
     route.fulfill({ json: { result: [device] } }),
   );
+  await page.route("**/api/Device", (route) =>
+    route.fulfill({
+      json: {
+        result: route.request().postDataJSON()[0] === device.id ? device : null,
+      },
+    }),
+  );
   await page.route("**/api/Sessions", (route) =>
     route.fulfill({ json: { result: [] } }),
   );
@@ -356,3 +363,44 @@ test("serial detection offers all ports and preserves explicit selection", async
   await expect.poll(() => saved.length).toBe(1);
   expect(saved[0]!.endpoints[0]!.serialPort).toBe("COM9");
 });
+
+for (const accepted of [true, false]) {
+  test(`uncertain credential removal ${accepted ? "reconciles the accepted reference" : "keeps the rejected reference"}`, async ({
+    page,
+  }) => {
+    const device = await sshFixture(page);
+    let lookups = 0;
+    let inventories = 0;
+    page.on("request", (request) => {
+      if (request.url().endsWith("/api/Device")) lookups++;
+      if (request.url().endsWith("/api/Devices")) inventories++;
+    });
+    await page.route("**/api/ForgetCredentials", async (route) => {
+      if (accepted) device.endpoints[0]!.credentialRef = "";
+      await route.fulfill({ status: 503, json: { error: "FORGET_UNCERTAIN" } });
+    });
+    await page.getByRole("button", { name: "连接设备", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "忘记此端点凭据" }).click();
+    if (accepted) {
+      await expect(dialog.getByRole("status")).toContainText(
+        "下次连接需重新输入",
+      );
+      await expect(
+        dialog.getByRole("button", { name: "忘记此端点凭据" }),
+      ).toHaveCount(0);
+    } else {
+      await expect(dialog.getByRole("alert")).toContainText("FORGET_UNCERTAIN");
+      await expect(
+        dialog.getByRole("button", { name: "忘记此端点凭据" }),
+      ).toBeEnabled();
+    }
+    expect(lookups).toBe(1);
+    expect(inventories).toBe(0);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "连接设备", exact: true }).click();
+    await expect(
+      page.getByRole("dialog").getByRole("button", { name: "忘记此端点凭据" }),
+    ).toHaveCount(accepted ? 0 : 1);
+  });
+}

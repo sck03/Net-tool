@@ -115,7 +115,7 @@ func TestResetDistinctMissingAndAbsentPointers(t *testing.T) {
 			case "both_absent":
 				machine.Main = ""
 				machine.Backup = ""
-				machine.Files = map[string]string{}
+				machine.Files = map[string]simulator.StartupConfig{}
 			}
 			if err := f.db.Put("sim", f.d.ID, machine); err != nil {
 				t.Fatal(err)

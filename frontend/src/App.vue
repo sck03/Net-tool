@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { api, errorText } from "./shared/api";
 import Icon from "./shared/Icon.vue";
 import WorkspaceSidebar from "./features/workspace/WorkspaceSidebar.vue";
@@ -32,9 +32,7 @@ import EnvironmentHome from "./features/workspace/EnvironmentHome.vue";
 import { useDeviceActions } from "./features/inventory/useDeviceActions";
 import { useWorkspaceAction } from "./features/workspace/useWorkspaceAction";
 
-const ManualTerminal = defineAsyncComponent(
-  () => import("./features/terminal/ManualTerminal.vue"),
-);
+import TerminalWorkspace from "./features/terminal/TerminalWorkspace.vue";
 
 const error = ref("");
 const workspace = useWorkspace((e) => {
@@ -90,6 +88,7 @@ const { environment, search, members, filtered, counts, remember, enter } =
 const tab = ref("overview");
 const page = ref("home");
 const { busy, message, action } = useWorkspaceAction(
+  selected,
   selectionGuard,
   workspace.refreshSessions,
   error,
@@ -222,7 +221,7 @@ onMounted(async () => {
     info.value = await api.info();
     platforms.value = await api.platforms();
     await refresh();
-  });
+  }, "");
 });
 </script>
 
@@ -508,21 +507,10 @@ onMounted(async () => {
           @add="addDevice(true)"
           @seed="seed"
         />
-        <ManualTerminal
-          v-for="m in manualSessions"
-          :key="m.info.id"
-          v-show="
-            page === 'workspace' &&
-            tab === 'manual' &&
-            selected === m.info.deviceId
-          "
-          :visible="
-            page === 'workspace' &&
-            tab === 'manual' &&
-            selected === m.info.deviceId
-          "
-          :session="m.info"
-          :platform="m.platform"
+        <TerminalWorkspace
+          :sessions="manualSessions"
+          :active-id="selected"
+          :visible="page === 'workspace' && tab === 'manual'"
           :platforms="platforms"
           @closed="terminalClosed"
           @ended="terminalEnded"
@@ -535,6 +523,7 @@ onMounted(async () => {
       :default-kind="defaultKind"
       @close="showDevice = false"
       @saved="saved"
+      @reconciled="workspace.reconcileDevice"
     /><ConnectDialog
       v-if="showConnect && connectionDevice"
       :key="connectionDevice.id"
@@ -545,6 +534,7 @@ onMounted(async () => {
       @connected="connectedResult"
       @terminal="terminalConnected"
       @changed="workspace.acceptDevice"
+      @reconciled="workspace.reconcileDevice"
       @settled="workspace.reconcileConnection"
     /><PlanDrawer
       v-if="plan"

@@ -97,14 +97,17 @@ export function useWorkspace(reportError: (error: unknown) => void) {
     deviceRequests.delete(id);
     devices.value = devices.value.filter((d) => d.id !== id);
   }
+  function reconcileDevice(id: string, value: Device | null) {
+    if (value) acceptDevice(value);
+    else forgetDevice(id);
+  }
   async function refreshDevice(id: string) {
     const serial = ++deviceSerial;
     deviceRequests.set(id, serial);
     try {
       const value = await api.device(id);
       if (disposed || deviceRequests.get(id) !== serial) return undefined;
-      if (value) acceptDevice(value);
-      else forgetDevice(id);
+      reconcileDevice(id, value);
       return value;
     } finally {
       if (deviceRequests.get(id) === serial) deviceRequests.delete(id);
@@ -325,6 +328,7 @@ export function useWorkspace(reportError: (error: unknown) => void) {
     refresh,
     refreshDevices,
     refreshDevice,
+    reconcileDevice,
     acceptDevice,
     forgetDevice,
     reconcileConnection,

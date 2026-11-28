@@ -77,7 +77,6 @@ type RecordRepository interface {
 	// Stop iteration before calling another
 	// repository method: implementations may hold a database read transaction.
 	Records(kind string) iter.Seq2[[]byte, error]
-	Delete(kind, id string) error
 }
 type HistoryRepository interface {
 	// History returns snapshot/job summaries; an empty device selects all devices.

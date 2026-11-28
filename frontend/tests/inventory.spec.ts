@@ -98,3 +98,42 @@ for (const accepted of [true, false]) {
     ).toBe(!accepted);
   });
 }
+
+for (const outcome of ["accepted", "rejected", "unreadable"] as const) {
+  test(`uncertain inventory edit ${outcome}`, async ({ page }) => {
+    const name = "UI-EDIT-" + outcome + "-" + Date.now();
+    await createDevice(page, name);
+    await page.getByRole("button", { name: "断开", exact: true }).click();
+    await page.getByRole("button", { name: "编辑设备", exact: true }).click();
+    await page.getByLabel("设备名称", { exact: true }).fill(name + "-EDITED");
+    let fullRefreshes = 0;
+    page.on("request", (request) => {
+      if (request.url().endsWith("/api/Devices")) fullRefreshes++;
+    });
+    await page.route("**/api/SaveDevice", async (route) => {
+      if (outcome !== "rejected")
+        expect((await route.fetch()).ok()).toBeTruthy();
+      await route.fulfill({ status: 503, json: { error: "EDIT_UNCERTAIN" } });
+    });
+    if (outcome === "unreadable")
+      await page.route("**/api/Device", (route) =>
+        route.fulfill({ status: 503, json: { error: "LOOKUP_UNAVAILABLE" } }),
+      );
+    await page.getByRole("button", { name: "保存档案", exact: true }).click();
+    if (outcome === "accepted") {
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(page.locator(".page-heading")).toContainText(
+        name + "-EDITED",
+      );
+    } else {
+      await expect(page.getByRole("dialog").getByRole("alert")).toContainText(
+        "EDIT_UNCERTAIN",
+      );
+      await expect(page.locator(".page-heading")).not.toContainText(
+        name + "-EDITED",
+      );
+    }
+    expect(fullRefreshes).toBe(0);
+    await page.unrouteAll({ behavior: "wait" });
+  });
+}

@@ -164,6 +164,9 @@ test("job detail requests only the selected event page", async ({ page }) => {
               sequence: after + index + 1,
               at: new Date().toISOString(),
               message: "事件 " + (after + index + 1),
+              stage: "applying",
+              step: after + index,
+              effect: "possible",
             }),
           ),
         },
@@ -179,6 +182,9 @@ test("job detail requests only the selected event page", async ({ page }) => {
   const detail = page.locator(".job-detail");
   await expect(detail.locator(".timeline li")).toHaveCount(50);
   await expect(detail.locator(".timeline li").first()).toContainText("事件 1");
+  await expect(detail.locator(".timeline li").first()).toContainText(
+    "正在应用 · 步骤 1 · 可能已修改设备",
+  );
   await detail.getByRole("button", { name: "下一页" }).click();
   await expect(detail.locator(".timeline li").first()).toContainText("事件 51");
   await expect(detail.locator(".timeline li")).toHaveCount(50);
