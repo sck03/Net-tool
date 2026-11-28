@@ -9,7 +9,7 @@ import (
 func TestTerminalAttachmentRecoveryNeverTakesOverNewClient(t *testing.T) {
 	for _, responseLost := range []bool{false, true} {
 		f := setup(t, "comware5")
-		info, err := f.s.OpenTerminal(context.Background(), f.d.ID, f.d.Endpoints[0].ID, domain.Credentials{}, 100, 30)
+		info, err := f.s.OpenTerminal(context.Background(), f.d.ID, f.d.Endpoints[0].ID, domain.Credentials{}, 100, 30, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

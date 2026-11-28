@@ -5,14 +5,19 @@ import (
 	"fmt"
 	"networkworkbench/internal/domain"
 	"networkworkbench/internal/ports"
+	"time"
 )
 
-func (s *Service) StorageStats() (domain.StorageStats, error) {
+func (s *Service) StorageStats(parent context.Context) (domain.StorageStats, error) {
 	repo, ok := s.repo.(ports.MaintenanceRepository)
 	if !ok {
 		return domain.StorageStats{}, fmt.Errorf("存储不支持空间统计")
 	}
-	return repo.StorageStats()
+	ctx, cancel := s.operationContext(parent)
+	defer cancel()
+	query, stop := context.WithTimeout(ctx, 15*time.Second)
+	defer stop()
+	return repo.StorageStats(query)
 }
 
 func (s *Service) MaintainStorage() (result domain.MaintenanceResult, err error) {

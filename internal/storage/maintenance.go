@@ -9,9 +9,9 @@ import (
 	"networkworkbench/internal/domain"
 )
 
-func (s *Store) StorageStats() (domain.StorageStats, error) {
+func (s *Store) StorageStats(ctx context.Context) (domain.StorageStats, error) {
 	r := domain.StorageStats{Records: map[string]int{}}
-	tx, err := s.readDB.BeginTx(context.Background(), &sql.TxOptions{ReadOnly: true})
+	tx, err := s.readDB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return r, err
 	}
@@ -22,14 +22,13 @@ func (s *Store) StorageStats() (domain.StorageStats, error) {
 		target *int64
 	}{
 		{"PRAGMA page_count", &pages}, {"PRAGMA freelist_count", &free}, {"PRAGMA page_size", &size},
-		{"SELECT coalesce(sum(length(body)+coalesce(length(summary),0)),0) FROM records", &r.RecordBytes},
 	} {
-		if err := tx.QueryRow(q.sql).Scan(q.target); err != nil {
+		if err := tx.QueryRowContext(ctx, q.sql).Scan(q.target); err != nil {
 			return r, err
 		}
 	}
 	r.DatabaseBytes, r.ReclaimableBytes = pages*size, free*size
-	rows, err := tx.Query("SELECT kind,count(*) FROM records GROUP BY kind")
+	rows, err := tx.QueryContext(ctx, "SELECT kind,count(*),sum(length(body)+coalesce(length(summary),0)) FROM records GROUP BY kind")
 	if err != nil {
 		return r, err
 	}
@@ -37,10 +36,12 @@ func (s *Store) StorageStats() (domain.StorageStats, error) {
 	for rows.Next() {
 		var kind string
 		var count int
-		if err := rows.Scan(&kind, &count); err != nil {
+		var bytes int64
+		if err := rows.Scan(&kind, &count, &bytes); err != nil {
 			return r, err
 		}
 		r.Records[kind] = count
+		r.RecordBytes += bytes
 	}
 	return r, rows.Err()
 }
@@ -51,7 +52,7 @@ func (s *Store) StorageStats() (domain.StorageStats, error) {
 func (s *Store) Maintain(ctx context.Context, protectedSnapshots, protectedSessions []string) (domain.MaintenanceResult, error) {
 	r := domain.MaintenanceResult{Deleted: map[string]int{}}
 	var err error
-	r.Before, err = s.StorageStats()
+	r.Before, err = s.StorageStats(ctx)
 	if err != nil {
 		return r, err
 	}
@@ -68,7 +69,7 @@ func (s *Store) Maintain(ctx context.Context, protectedSnapshots, protectedSessi
 	}
 	// VACUUM must run outside the transaction. The application excludes mutations
 	// for the entire maintenance operation, including page reclamation.
-	stats, err := s.StorageStats()
+	stats, err := s.StorageStats(ctx)
 	if err != nil {
 		return r, err
 	}
@@ -80,7 +81,7 @@ func (s *Store) Maintain(ctx context.Context, protectedSnapshots, protectedSessi
 	if _, err = s.db.ExecContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)"); err != nil {
 		return r, err
 	}
-	r.After, err = s.StorageStats()
+	r.After, err = s.StorageStats(ctx)
 	return r, err
 }
 

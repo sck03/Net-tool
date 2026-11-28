@@ -23,7 +23,14 @@ type Connector interface {
 	Open(context.Context, domain.Device, domain.Endpoint, domain.Credentials) (Session, error)
 }
 
+// ValidateConnection checks local transport inputs without opening a stream.
+// Connectors that support it let takeover reject malformed keys before closing.
+type ConnectionValidator interface {
+	ValidateConnection(domain.Endpoint, domain.Credentials) error
+}
+
 // Transport failure closes a session; command rejection at a valid prompt does not.
+// Closed must be a nonblocking state read, independent of execution and I/O.
 type SessionState interface{ Closed() bool }
 type DeviceForgetter interface{ Forget(string) }
 
@@ -120,7 +127,7 @@ type Secrets interface {
 }
 
 type MaintenanceRepository interface {
-	StorageStats() (domain.StorageStats, error)
+	StorageStats(context.Context) (domain.StorageStats, error)
 	PreviewMaintenance(context.Context, []string, []string) (domain.MaintenancePreview, error)
 	Maintain(context.Context, []string, []string) (domain.MaintenanceResult, error)
 }

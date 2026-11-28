@@ -18,7 +18,7 @@ import (
 func TestManualTerminalOwnsDeviceAndInvalidatesPlans(t *testing.T) {
 	f := setup(t, "comware5")
 	p := plan(t, f, domain.Intent{Sysname: ptr("OLD")})
-	info, err := f.s.OpenTerminal(context.Background(), f.d.ID, f.d.Endpoints[0].ID, domain.Credentials{}, 100, 30)
+	info, err := f.s.OpenTerminal(context.Background(), f.d.ID, f.d.Endpoints[0].ID, domain.Credentials{}, 100, 30, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestManualTerminalOwnsDeviceAndInvalidatesPlans(t *testing.T) {
 
 func TestShutdownClosesManualLease(t *testing.T) {
 	f := setup(t, "comware7")
-	info, err := f.s.OpenTerminal(context.Background(), f.d.ID, f.d.Endpoints[0].ID, domain.Credentials{}, 100, 30)
+	info, err := f.s.OpenTerminal(context.Background(), f.d.ID, f.d.Endpoints[0].ID, domain.Credentials{}, 100, 30, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +100,7 @@ func TestShutdownClosesManualLease(t *testing.T) {
 func TestTerminalReattachmentFencesOldClientAndResumesPosition(t *testing.T) {
 	f := setup(t, "comware5")
 	ctx := context.Background()
-	info, err := f.s.OpenTerminal(ctx, f.d.ID, f.d.Endpoints[0].ID, domain.Credentials{}, 100, 30)
+	info, err := f.s.OpenTerminal(ctx, f.d.ID, f.d.Endpoints[0].ID, domain.Credentials{}, 100, 30, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +183,7 @@ func TestRemoteTerminalClosureReleasesDeviceLease(t *testing.T) {
 	raw := rawterminal.New(client, nil)
 	s := application.New(f.db, storage.Secrets{Store: f.db}, endedTerminalConnector{f.sim, raw}, map[string]ports.Driver{"comware5": comware.Driver{Platform: "comware5"}})
 	defer s.Close()
-	info, err := s.OpenTerminal(context.Background(), f.d.ID, f.d.Endpoints[0].ID, domain.Credentials{}, 100, 30)
+	info, err := s.OpenTerminal(context.Background(), f.d.ID, f.d.Endpoints[0].ID, domain.Credentials{}, 100, 30, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

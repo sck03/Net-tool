@@ -25,7 +25,7 @@ func TestTerminalCapacityIsSharedAndReleased(t *testing.T) {
 	errors := make(chan error, len(devices))
 	for _, d := range devices {
 		wg.Go(func() {
-			info, err := f.s.OpenTerminal(context.Background(), d.ID, d.Endpoints[0].ID, domain.Credentials{}, 100, 30)
+			info, err := f.s.OpenTerminal(context.Background(), d.ID, d.Endpoints[0].ID, domain.Credentials{}, 100, 30, nil)
 			if err != nil {
 				errors <- err
 			} else {
@@ -45,7 +45,7 @@ func TestTerminalCapacityIsSharedAndReleased(t *testing.T) {
 		}
 	}
 	// Reject before taking over an existing automatic connection.
-	if _, err := f.s.OpenTerminal(context.Background(), f.d.ID, f.d.Endpoints[0].ID, domain.Credentials{}, 100, 30); err == nil {
+	if _, err := f.s.OpenTerminal(context.Background(), f.d.ID, f.d.Endpoints[0].ID, domain.Credentials{}, 100, 30, nil); err == nil {
 		t.Fatal("capacity bypassed")
 	}
 	if _, err := f.s.Collect(context.Background(), f.d.ID); err != nil {
@@ -55,10 +55,10 @@ func TestTerminalCapacityIsSharedAndReleased(t *testing.T) {
 	if err := f.s.CloseTerminal(first.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.s.OpenTerminal(context.Background(), f.d.ID, "missing", domain.Credentials{}, 100, 30); err == nil {
+	if _, err := f.s.OpenTerminal(context.Background(), f.d.ID, "missing", domain.Credentials{}, 100, 30, nil); err == nil {
 		t.Fatal("invalid endpoint accepted")
 	}
-	if _, err := f.s.OpenTerminal(context.Background(), f.d.ID, f.d.Endpoints[0].ID, domain.Credentials{}, 100, 30); err != nil {
+	if _, err := f.s.OpenTerminal(context.Background(), f.d.ID, f.d.Endpoints[0].ID, domain.Credentials{}, 100, 30, nil); err != nil {
 		t.Fatal("closed/failed terminal leaked capacity", err)
 	}
 }

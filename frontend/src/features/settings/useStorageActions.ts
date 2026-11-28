@@ -20,21 +20,43 @@ export function useStorageActions(
     preview: undefined as MaintenancePreview | undefined,
   });
   let statsRequest = 0;
+  let statsFlight: Promise<void> | undefined;
+  let statsAt = 0;
   let disposed = false;
   onUnmounted(() => {
     disposed = true;
     ++statsRequest;
   });
 
-  async function refreshStats() {
-    const request = ++statsRequest;
-    try {
-      const value = await api.storageStats();
-      if (!disposed && request === statsRequest) state.stats = value;
-    } catch (error) {
-      if (!disposed && request === statsRequest)
-        state.message += ` 统计刷新失败：${errorText(error)}`;
+  async function refreshStats(force = false): Promise<void> {
+    if (disposed) return;
+    if (force) {
+      ++statsRequest;
+      statsAt = 0;
+      state.stats = undefined;
     }
+    if (statsFlight) return statsFlight;
+    if (state.stats && Date.now() - statsAt < 30_000) return;
+    statsFlight = (async () => {
+      while (!disposed) {
+        const request = statsRequest;
+        try {
+          const value = await api.storageStats();
+          if (!disposed && request === statsRequest) {
+            state.stats = value;
+            statsAt = Date.now();
+          }
+        } catch (error) {
+          if (!disposed && request === statsRequest)
+            state.message += ` 统计刷新失败：${errorText(error)}`;
+        }
+        // A completed mutation invalidates even a request already in flight.
+        if (request === statsRequest) return;
+      }
+    })().finally(() => {
+      statsFlight = undefined;
+    });
+    return statsFlight;
   }
   async function perform(
     label: string,
@@ -55,7 +77,7 @@ export function useStorageActions(
         // never repeat the mutation in an attempt to recover its response.
         const results = await Promise.allSettled([
           synchronize(),
-          refreshStats(),
+          refreshStats(true),
         ]);
         if (results[0].status === "rejected")
           state.message += ` 工作区同步失败：${errorText(results[0].reason)}`;

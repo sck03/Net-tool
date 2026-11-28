@@ -192,8 +192,10 @@ test("backup import refreshes storage statistics and rejects an older response",
     .getByLabel("恢复包口令", { exact: true })
     .fill("fixture-passphrase-2026");
   await page.getByRole("button", { name: "从恢复包导入", exact: true }).click();
-  await expect(page.locator(".settings-layout")).toContainText("3.00 MiB");
+  await expect(page.locator(".settings-layout")).toContainText("恢复成功");
+  expect(reads).toBe(1);
   release.release();
+  await expect(page.locator(".settings-layout")).toContainText("3.00 MiB");
   await page.waitForLoadState("networkidle");
   await expect(page.locator(".settings-layout")).toContainText("17 / 0 / 0");
   await expect(page.locator(".settings-layout")).not.toContainText("1.00 MiB");

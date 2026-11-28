@@ -174,10 +174,7 @@ func (s *session) configureInterface(cmd string) (string, error) {
 	case cmd == "undo shutdown":
 		p.Enabled = true
 	case strings.HasPrefix(cmd, "port link-type "):
-		if p.Mode == "route" {
-			return "", fmt.Errorf("路由接口不支持交换端口模式")
-		}
-		p.Mode = strings.TrimPrefix(cmd, "port link-type ")
+		p, err = comware.SwitchportMode(p, strings.TrimPrefix(cmd, "port link-type "))
 		change.Mode = &p.Mode
 	case strings.HasPrefix(cmd, "port access vlan ") || cmd == "undo port access vlan":
 		if p.Mode != "access" {
@@ -212,6 +209,7 @@ func (s *session) configureInterface(cmd string) (string, error) {
 		}
 	case cmd == "undo ip address":
 		p.IPv4 = ""
+		change.IPv4 = &p.IPv4
 	case strings.HasPrefix(cmd, "ip address ") || strings.HasPrefix(cmd, "undo ip address "):
 		deleting := strings.HasPrefix(cmd, "undo ")
 		parsed, parseErr := comware.ParseConfig("interface " + p.Name + "\n " + strings.TrimPrefix(cmd, "undo ") + "\n#\nreturn")
@@ -234,6 +232,11 @@ func (s *session) configureInterface(cmd string) (string, error) {
 	}
 	if err := domain.ValidateIntent(domain.Intent{Interfaces: []domain.InterfaceChange{change}}); err != nil {
 		return "", err
+	}
+	if change.IPv4 != nil {
+		if err := comware.ValidateInterfaceIPv4(m.Identity.OS, before, p.IPv4); err != nil {
+			return "", err
+		}
 	}
 	changed := p.Description != before.Description || p.Enabled != before.Enabled || p.Mode != before.Mode || p.AccessVLAN != before.AccessVLAN || p.PVID != before.PVID || p.IPv4 != before.IPv4 || !slices.Equal(p.Allowed, before.Allowed)
 	m.State.Interfaces[s.object] = p

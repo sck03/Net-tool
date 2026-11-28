@@ -1,6 +1,6 @@
 # 开发、构建与扩展
 
-版本：0.2.0-review.34。工具链 Go 1.27.3 / Node 24.18.0 / npm 11.16.0 / Python 3.13.3。运行发行 EXE 不需要开发工具。架构和前端维护要求见 [项目维护规范](35-project-maintenance.md)。
+版本：0.2.0-review.35。工具链 Go 1.27.3 / Node 24.18.0 / npm 11.16.0 / Python 3.13.3。运行发行 EXE 不需要开发工具。架构和前端维护要求见 [项目维护规范](35-project-maintenance.md)。
 
 ## 构建和检查
 
@@ -123,4 +123,4 @@ review.30 的基础 CI 在生命周期、恢复和边界回归中加入 `tests/s
 
 新建调用必须使用 `SaveDevice(device, requestID)`，requestID 为一次创建流程固定的 32 位十六进制字符串；编辑传空串。前端 Device(id) 返回可空结果，只有 null 表示已确认不存在，不要把网络/数据库错误映射为不存在。修改此契约后执行 `go run ./cmd/contract`，不保留旧签名适配层。当前数据库版本 11、备份 NWBK8；旧测试库应清除并重新生成，真实用户数据不由启动流程自动删除。
 
-review.34 定向回归使用 `state-ownership.spec.ts`，以及 history/lifecycle/connection-regressions 中受影响的分页与统计场景；后端覆盖 simulator、application、bridge、architecture，备份按名称筛选 storage 回归，终端按名称执行 race。实际范围见 [本轮记录](review.34-checks.md)，不要求日常修改运行完整矩阵。清理脚本覆盖明确命名的 `work/analysis-review-YYYYMMDD`、`ci-review-*`、`review数字-*` 等审阅产物，不遍历删除未知数据目录。
+review.35 定向 UI 回归以 `takeover-stats.spec.ts` 为入口，并按名称选择 state-ownership/connection-regressions/workflows 的导入、认证、终端和接口场景；后端验证受影响包，race 只覆盖接管、容量和关闭状态。实际范围见 [本轮记录](review.35-checks.md)，不要求日常修改运行完整矩阵。清理脚本覆盖明确命名的 `work/analysis-review-YYYYMMDD`、`ci-review-*`、`review数字-*` 等审阅产物，不遍历删除未知数据目录。

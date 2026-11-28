@@ -143,18 +143,30 @@ async function connect() {
         ep.fingerprint = candidate.value;
       }
       if (!ep.fingerprint) throw new Error("请先读取并核对主机指纹");
-      if (props.manual && props.connected) await api.disconnect(form.value.id);
-      form.value = await api.saveConnection(
-        form.value.id,
-        ep.id,
-        ep.fingerprint,
-        !!ep.legacySSH,
-        saveCredential.value && !reuseCredential.value ? credential : null,
-      );
-      emit("changed", form.value);
+      if (!props.manual) {
+        form.value = await api.saveConnection(
+          form.value.id,
+          ep.id,
+          ep.fingerprint,
+          !!ep.legacySSH,
+          saveCredential.value && !reuseCredential.value ? credential : null,
+        );
+        emit("changed", form.value);
+      }
     }
     if (props.manual) {
-      const result = await api.openTerminal(form.value.id, ep.id, credential);
+      const result = await api.openTerminal(
+        form.value.id,
+        ep.id,
+        credential,
+        ep.kind === "ssh"
+          ? {
+              fingerprint: ep.fingerprint,
+              legacySSH: !!ep.legacySSH,
+              saveCredentials: saveCredential.value && !reuseCredential.value,
+            }
+          : null,
+      );
       emit("terminal", result);
     } else {
       const result = await api.connect(form.value.id, ep.id, credential);

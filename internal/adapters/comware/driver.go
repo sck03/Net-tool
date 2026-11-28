@@ -1,10 +1,12 @@
 package comware
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"networkworkbench/internal/adapters/commands"
@@ -199,12 +201,21 @@ func (d Driver) Persist(ctx context.Context, s ports.Session, before domain.Snap
 // Local protection policy is not a device configuration field.
 func stateFingerprint(state domain.State) string {
 	copyState := state
+	copyState.Routes = slices.Clone(state.Routes)
+	slices.SortFunc(copyState.Routes, compareRoute)
 	copyState.Interfaces = map[string]domain.Interface{}
 	for name, p := range state.Interfaces {
 		p.Protected = false
 		copyState.Interfaces[name] = p
 	}
 	return domain.Hash(copyState)
+}
+
+func compareRoute(a, b domain.Route) int {
+	if n := cmp.Compare(a.Prefix, b.Prefix); n != 0 {
+		return n
+	}
+	return cmp.Compare(a.NextHop, b.NextHop)
 }
 func (d Driver) Reset(s domain.Snapshot) (domain.Plan, error) {
 	if !s.Complete || s.Identity.Mode != "standalone" {

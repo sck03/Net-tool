@@ -270,6 +270,11 @@ export interface RouteChange {
   nextHop: string;
   delete: boolean;
 }
+export interface SSHConnectionSettings {
+  fingerprint: string;
+  legacySSH: boolean;
+  saveCredentials: boolean;
+}
 export interface SSHIntent {
   username: string;
   secretRef: string;
@@ -415,6 +420,7 @@ export interface BridgeContract {
     arg3: Credentials,
     arg4: number,
     arg5: number,
+    arg6: SSHConnectionSettings | null,
   ): Promise<TerminalInfo>;
   Plan(arg1: string): Promise<Plan>;
   Platforms(): Promise<Platform[]>;

@@ -16,6 +16,30 @@ type collectionReplay struct {
 	responses map[string]string
 }
 
+func TestPersistIgnoresRouteOrderButDetectsContentChanges(t *testing.T) {
+	a := "ip route-static 10.0.0.0 24 192.0.2.1\n"
+	b := "ip route-static 10.0.1.0 24 192.0.2.1\n"
+	driver := Driver{Platform: "comware5"}
+	before, err := driver.Collect(context.Background(), &collectionReplay{responses: map[string]string{"display current-configuration": a + b + "return"}}, "device")
+	if err != nil {
+		t.Fatal(err)
+	}
+	beforeHash := domain.Hash(before.State)
+	for _, changed := range []bool{false, true} {
+		startup := b + a + "return"
+		if changed {
+			startup = strings.Replace(startup, "10.0.1.0", "10.0.2.0", 1)
+		}
+		_, err := driver.Persist(context.Background(), &collectionReplay{responses: map[string]string{"save force": "Configuration saved successfully", "display current-configuration": a + b + "return", "more flash:/startup.cfg": startup}}, before)
+		if (err != nil) != changed {
+			t.Fatalf("changed=%v error=%v", changed, err)
+		}
+	}
+	if domain.Hash(before.State) != beforeHash {
+		t.Fatal("fingerprint mutated baseline")
+	}
+}
+
 func BenchmarkCollectTrunkConfiguration(b *testing.B) {
 	var raw strings.Builder
 	for i := 1; i <= 48; i++ {

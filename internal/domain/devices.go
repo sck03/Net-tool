@@ -31,6 +31,14 @@ type Credentials struct {
 	PrivateKey string `json:"privateKey"`
 	Passphrase string `json:"passphrase"`
 }
+
+// SSHConnectionSettings accompanies an explicit terminal takeover. Credentials
+// remain a separate input so an unsaved login never becomes a stored secret.
+type SSHConnectionSettings struct {
+	Fingerprint     string `json:"fingerprint"`
+	LegacySSH       bool   `json:"legacySSH"`
+	SaveCredentials bool   `json:"saveCredentials"`
+}
 type Identity struct {
 	Vendor   string `json:"vendor"`
 	Model    string `json:"model"`

@@ -1,6 +1,6 @@
 # 实现与需求对照
 
-版本：0.2.0-review.34。本文描述实际源码；设计中尚未落实的内容以本表和 [STATUS](STATUS.md)为准。最新的状态归属、模拟器校验与资源边界见 [本轮设计](46-state-ownership-simulator.md)，扩展约束见 [维护规范](35-project-maintenance.md)。
+版本：0.2.0-review.35。本文描述实际源码；设计中尚未落实的内容以本表和 [STATUS](STATUS.md)为准。连接接管、接口状态规则与读取资源边界见 [本轮设计](47-takeover-state-consistency.md)，扩展约束见 [维护规范](35-project-maintenance.md)。
 
 ## 需求到代码
 

@@ -147,7 +147,11 @@ func (s *Service) StoreCredentials(c domain.Credentials) (string, error) {
 
 // A nil credential explicitly reuses the existing secret reference.
 func (s *Service) SaveConnection(id, endpointID, fingerprint string, legacy bool, credential *domain.Credentials) (domain.Device, error) {
-	return s.updateSSHConnection(id, endpointID, func(e *domain.Endpoint) (*domain.Credentials, error) {
+	return s.updateSSHConnection(id, endpointID, sshSettings(fingerprint, legacy, credential))
+}
+
+func sshSettings(fingerprint string, legacy bool, credential *domain.Credentials) func(*domain.Endpoint) (*domain.Credentials, error) {
+	return func(e *domain.Endpoint) (*domain.Credentials, error) {
 		e.Fingerprint, e.LegacySSH = fingerprint, legacy
 		if credential != nil {
 			if err := domain.ValidateCredentials(*credential); err != nil {
@@ -156,7 +160,7 @@ func (s *Service) SaveConnection(id, endpointID, fingerprint string, legacy bool
 			e.CredentialRef = domain.ID()
 		}
 		return credential, nil
-	})
+	}
 }
 
 // ForgetCredentials removes only this endpoint's reference. Historical plans may
@@ -186,6 +190,12 @@ func (s *Service) updateSSHConnection(id, endpointID string, update func(*domain
 	if _, err := s.liveFor(id); err == nil {
 		return d, fmt.Errorf("修改连接设置前请先断开连接")
 	}
+	return s.storeSSHConnection(d, endpointID, update)
+}
+
+// Caller owns the inventory and device gates. Terminal takeover may persist
+// validated settings while the old lease is still available on failure.
+func (s *Service) storeSSHConnection(d domain.Device, endpointID string, update func(*domain.Endpoint) (*domain.Credentials, error)) (domain.Device, error) {
 	for i := range d.Endpoints {
 		e := &d.Endpoints[i]
 		if e.ID != endpointID {

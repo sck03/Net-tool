@@ -24,6 +24,18 @@ type Connector struct {
 	Review bool
 }
 
+func (c Connector) ValidateConnection(e domain.Endpoint, credentials domain.Credentials) error {
+	if e.Kind != "sim" {
+		if c.Review {
+			return fmt.Errorf("浏览器审阅服务只允许模拟设备")
+		}
+		if validator, ok := c.Real.(ports.ConnectionValidator); ok {
+			return validator.ValidateConnection(e, credentials)
+		}
+	}
+	return nil
+}
+
 func (c Connector) Forget(id string) {
 	if cache, ok := c.Sim.(ports.DeviceForgetter); ok {
 		cache.Forget(id)

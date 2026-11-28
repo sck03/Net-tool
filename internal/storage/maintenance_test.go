@@ -5,11 +5,40 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
 	"networkworkbench/internal/domain"
 )
+
+func TestStorageStatsTotalsAndCancellation(t *testing.T) {
+	s, err := New(t.TempDir(), key())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	d := domain.Device{ID: domain.ID(), Name: "fixture"}
+	if err := s.Put("device", d.ID, d); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Put("secret", domain.ID(), domain.Credentials{Username: "operator", Password: "fixture"}); err != nil {
+		t.Fatal(err)
+	}
+	stats, err := s.StorageStats(context.Background())
+	if err != nil || stats.Records["device"] != 1 || stats.Records["secret"] != 1 {
+		t.Fatal(stats, err)
+	}
+	var total int64
+	if err := s.readDB.QueryRow("SELECT sum(length(body)+coalesce(length(summary),0)) FROM records").Scan(&total); err != nil || total != stats.RecordBytes {
+		t.Fatal(total, stats.RecordBytes, err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := s.StorageStats(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatal("ignored cancellation", err)
+	}
+}
 
 func TestCredentialReferenceAndSecretCommitAtomically(t *testing.T) {
 	s, err := New(t.TempDir(), key())
@@ -85,7 +114,7 @@ func TestMaintenanceProtectsEvidenceClaimsAndCurrentSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	put("secret", recent, domain.Credentials{Username: "new", Password: "password"})
-	before, err := s.StorageStats()
+	before, err := s.StorageStats(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +122,7 @@ func TestMaintenanceProtectsEvidenceClaimsAndCurrentSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	after, err := s.StorageStats()
+	after, err := s.StorageStats(context.Background())
 	if err != nil || before.RecordBytes != after.RecordBytes {
 		t.Fatal("preview modified storage", err)
 	}

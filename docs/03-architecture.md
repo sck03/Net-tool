@@ -1,6 +1,6 @@
 # 系统架构与设计决策
 
-状态：0.2.0-review.34 已实现审阅版。本文列出当前目录和契约；源码以 [ports.go](../internal/ports/ports.go) 为准。本轮维护边界见 [项目维护规范](35-project-maintenance.md)，需求映射见 [实现对照](11-implementation.md)。
+状态：0.2.0-review.35 已实现审阅版。本文列出当前目录和契约；源码以 [ports.go](../internal/ports/ports.go) 为准。本轮维护边界见 [项目维护规范](35-project-maintenance.md)，需求映射见 [实现对照](11-implementation.md)。
 
 review.28 将状态同步与选择展示分离：作业终态在统一入口检测，采集完成无论当前页面均刷新运行状态；设备列表只在档案或身份变化后读取。终端 Attach 返回代次、已确认游标和输入序号，所有界面 I/O 校验代次；流结束释放设备租约，尾部最多保留 30 秒。SQLite v11 同事务更新不透明引用索引，清理不读取历史正文；压缩器只在单次事务或导出中复用。见 [生命周期与索引维护](40-lifecycle-index-maintenance.md)。
 
@@ -250,6 +250,12 @@ InventoryRepository 只暴露 CreateDevice 与 DeleteDevice 两个库存事务�
 存储连接通过 file URI 编码路径，并在每个物理连接设置 foreign_keys、busy_timeout、synchronous；WAL 文件模式在初始化时设置。通用 RecordRepository 仅保留 Put/Get/Records，删除由库存事务及引用维护用例承担。模拟器依赖私有 Get/Put 小接口，运行账号与每份启动文件的账号映射分离；保存和重启分别复制映射，密码不进入展示配置。结构变更采用 SQLite v11 / NWBK8，拒绝旧数据格式。
 
 前端库存回读收敛到 reconcileDeviceChange；设备忙碌计数按 ID 隔离，初始化使用全局作用域。TerminalWorkspace 负责多终端展示和共享历史行预算，useTerminalTransport 负责游标、输入序号及有限读重试，根组件保留唯一选择和会话状态。JobDetails 复用历史阶段映射并显示步骤/影响，不增加详情请求。历史设计见 [review.33 说明](45-reconnection-state-recovery.md)。
+
+## review.35 连接接管与读取边界
+
+OpenTerminal 接收可空 SSHConnectionSettings，应用层在容量、凭据和传输参数预检、原子设置保存之后才释放原租约。ConnectionValidator 由 transport 实现、bootstrap 转发；桥接方法仍为 43 个，生成契约同步新签名。模式转换及 IPv4 平台规则集中在 Comware 适配层，规划器和模拟器共用。
+
+StorageStats 的 context 贯穿端口到 SQLite，记录数和字节数共用一次分组聚合；根级数据操作管理一个在途统计、30 秒缓存及维护后失效。SessionState.Closed 为不等待 I/O 的状态读，会话排序与能力计算位于全局锁外。具体取舍见 [设计](47-takeover-state-consistency.md)。
 
 ## review.34 状态归属与资源上限
 

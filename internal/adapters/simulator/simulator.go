@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"networkworkbench/internal/adapters/commands"
 	"networkworkbench/internal/adapters/comware"
@@ -133,7 +134,7 @@ type session struct {
 	m      *machine
 	scope  string
 	object string
-	closed bool
+	closed atomic.Bool
 }
 
 func (s *session) Close() error {
@@ -141,10 +142,10 @@ func (s *session) Close() error {
 	defer s.owner.mu.Unlock()
 	s.m.mu.Lock()
 	defer s.m.mu.Unlock()
-	if s.closed {
+	if s.closed.Load() {
 		return nil
 	}
-	s.closed = true
+	s.closed.Store(true)
 	s.m.refs--
 	if s.m.refs != 0 {
 		return nil
@@ -160,14 +161,14 @@ func (s *session) Close() error {
 	}
 	return nil
 }
-func (s *session) Closed() bool { s.m.mu.Lock(); defer s.m.mu.Unlock(); return s.closed }
+func (s *session) Closed() bool { return s.closed.Load() }
 func (s *session) Execute(ctx context.Context, step domain.Step) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
 	s.m.mu.Lock()
 	defer s.m.mu.Unlock()
-	if s.closed {
+	if s.closed.Load() {
 		return "", fmt.Errorf("模拟会话已关闭")
 	}
 	m := &s.m.data

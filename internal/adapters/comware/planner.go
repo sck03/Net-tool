@@ -1,9 +1,7 @@
 package comware
 
 import (
-	"cmp"
 	"fmt"
-	"net/netip"
 	"slices"
 	"sort"
 	"strconv"
@@ -134,14 +132,15 @@ func (d Driver) Plan(s domain.Snapshot, intent domain.Intent) (domain.Plan, erro
 			return p, fmt.Errorf("接口 %s 含未建模配置，拒绝改变二三层属性", change.Name)
 		}
 		if change.Mode != nil && *change.Mode != old.Mode {
-			if old.Mode != "access" && old.Mode != "trunk" {
-				return p, fmt.Errorf("接口二三层模式切换未认证")
+			var err error
+			next, err = SwitchportMode(next, *change.Mode)
+			if err != nil {
+				return p, err
 			}
 			if *change.Mode == "access" && len(subtract(old.Allowed, []int{1})) > 0 {
 				return p, fmt.Errorf("Trunk 存在业务 VLAN；先单独审阅移除，再改变模式")
 			}
 			field("mode", old.Mode, *change.Mode, "port link-type "+*change.Mode)
-			next.Mode = *change.Mode
 			require("switchport." + *change.Mode)
 		}
 		if change.AccessVLAN != nil {
@@ -151,17 +150,18 @@ func (d Driver) Plan(s domain.Snapshot, intent domain.Intent) (domain.Plan, erro
 			if err := ensureVLAN(*change.AccessVLAN); err != nil {
 				return p, err
 			}
-			if *change.AccessVLAN != old.AccessVLAN {
+			if *change.AccessVLAN != next.AccessVLAN {
 				cmd := fmt.Sprintf("port access vlan %d", *change.AccessVLAN)
 				if *change.AccessVLAN == 1 {
 					cmd = "undo port access vlan"
 				}
-				field("accessVlan", old.AccessVLAN, *change.AccessVLAN, cmd)
+				field("accessVlan", next.AccessVLAN, *change.AccessVLAN, cmd)
 				next.AccessVLAN = *change.AccessVLAN
 				require("switchport.access")
 			}
 		}
 		if change.PVID != nil || len(change.AddVLANs)+len(change.RemoveVLANs) > 0 {
+			base := next
 			if next.Mode != "trunk" {
 				return p, fmt.Errorf("Trunk VLAN 意图只适用于 Trunk 端口")
 			}
@@ -173,9 +173,9 @@ func (d Driver) Plan(s domain.Snapshot, intent domain.Intent) (domain.Plan, erro
 			if change.PVID != nil {
 				next.PVID = *change.PVID
 			}
-			added := subtract(change.AddVLANs, old.Allowed)
-			removed := intersect(change.RemoveVLANs, old.Allowed)
-			next.Allowed = subtract(union(old.Allowed, change.AddVLANs), change.RemoveVLANs)
+			added := subtract(change.AddVLANs, base.Allowed)
+			removed := intersect(change.RemoveVLANs, base.Allowed)
+			next.Allowed = subtract(union(base.Allowed, change.AddVLANs), change.RemoveVLANs)
 			if !contains(next.Allowed, next.PVID) {
 				return p, fmt.Errorf("Trunk PVID 必须在允许 VLAN 中")
 			}
@@ -186,8 +186,8 @@ func (d Driver) Plan(s domain.Snapshot, intent domain.Intent) (domain.Plan, erro
 				cmds = append(cmds, trunkVLANCommands("port trunk permit vlan ", added)...)
 				localDiff = append(localDiff, domain.Diff{Resource: "interface." + change.Name + ".trunk.add", After: diffValue(added)})
 			}
-			if next.PVID != old.PVID {
-				field("pvid", old.PVID, next.PVID, fmt.Sprintf("port trunk pvid vlan %d", next.PVID))
+			if next.PVID != base.PVID {
+				field("pvid", base.PVID, next.PVID, fmt.Sprintf("port trunk pvid vlan %d", next.PVID))
 			}
 			if len(removed) > 0 {
 				cmds = append(cmds, trunkVLANCommands("undo port trunk permit vlan ", removed)...)
@@ -196,13 +196,8 @@ func (d Driver) Plan(s domain.Snapshot, intent domain.Intent) (domain.Plan, erro
 			require("switchport.trunk")
 		}
 		if change.IPv4 != nil && *change.IPv4 != old.IPv4 {
-			if old.Mode != "route" {
-				return p, fmt.Errorf("IPv4 仅支持已识别的三层接口；不隐式切换端口模式")
-			}
-			// The reviewed MSR V7 profile permits /32 only on LoopBack.
-			// Keep this device rule out of generic IPv4/domain validation.
-			if *change.IPv4 != "" && d.Platform == "comware7" && !strings.HasPrefix(change.Name, "LoopBack") && netip.MustParsePrefix(*change.IPv4).Bits() == 32 {
-				return p, fmt.Errorf("当前 MSR Comware 7 规划仅允许 LoopBack 接口使用 /32，其他三层接口须使用 /1–/31")
+			if err := ValidateInterfaceIPv4(d.Platform, old, *change.IPv4); err != nil {
+				return p, err
 			}
 			if old.IPv4 != "" {
 				ip, mask := IPMask(old.IPv4)
@@ -257,12 +252,6 @@ func (d Driver) Plan(s domain.Snapshot, intent domain.Intent) (domain.Plan, erro
 	}
 	// A sorted copy bounds scratch memory and leaves the observed state intact.
 	var routes []domain.Route
-	compareRoute := func(a, b domain.Route) int {
-		if order := cmp.Compare(a.Prefix, b.Prefix); order != 0 {
-			return order
-		}
-		return cmp.Compare(a.NextHop, b.NextHop)
-	}
 	if len(intent.Routes) > 0 {
 		routes = slices.Clone(s.State.Routes)
 		slices.SortFunc(routes, compareRoute)

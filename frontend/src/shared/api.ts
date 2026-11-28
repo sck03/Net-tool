@@ -1,4 +1,9 @@
-import type { Device, Credentials, Intent } from "./types";
+import type {
+  Device,
+  Credentials,
+  Intent,
+  SSHConnectionSettings,
+} from "./types";
 import type { AuditInput } from "./audit";
 import { normalizeResult, type BridgeContract } from "./generated-contract";
 declare global {
@@ -82,8 +87,12 @@ export const api = {
   queryPage: (id: string, page: number) => call("QueryPage", id, page),
   releaseQuery: (id: string) => call("ReleaseQuery", id),
   runQuery: (id: string, query: string) => call("RunQuery", id, query),
-  openTerminal: (id: string, endpoint: string, credential: Credentials) =>
-    call("OpenTerminal", id, endpoint, credential, 100, 30),
+  openTerminal: (
+    id: string,
+    endpoint: string,
+    credential: Credentials,
+    settings: SSHConnectionSettings | null = null,
+  ) => call("OpenTerminal", id, endpoint, credential, 100, 30, settings),
   attachTerminal: (id: string, clientID: string, recoverOnly = false) =>
     call("AttachTerminal", id, clientID, recoverOnly),
   readTerminal: (id: string, epoch: number, cursor: number) =>

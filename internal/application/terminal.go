@@ -23,13 +23,27 @@ type manualLive struct {
 	done        chan struct{}
 }
 
-func (s *Service) OpenTerminal(ctx context.Context, id, endpointID string, credentials domain.Credentials, cols, rows int) (domain.TerminalInfo, error) {
+func (s *Service) OpenTerminal(ctx context.Context, id, endpointID string, credentials domain.Credentials, cols, rows int, settings *domain.SSHConnectionSettings) (domain.TerminalInfo, error) {
 	if !domain.ValidTerminalSize(cols, rows) {
 		return domain.TerminalInfo{}, fmt.Errorf("终端尺寸超出范围")
 	}
 	connector, ok := s.connector.(ports.TerminalConnector)
 	if !ok {
 		return domain.TerminalInfo{}, fmt.Errorf("此连接器未实现手工终端")
+	}
+	// Match the inventory -> device lock order used by connection settings.
+	var unlockInventory func()
+	if settings != nil {
+		var err error
+		unlockInventory, err = s.gate("inventory")
+		if err != nil {
+			return domain.TerminalInfo{}, err
+		}
+		defer func() {
+			if unlockInventory != nil {
+				unlockInventory()
+			}
+		}()
 	}
 	release, err := s.gate(id)
 	if err != nil {
@@ -65,12 +79,48 @@ func (s *Service) OpenTerminal(ctx context.Context, id, endpointID string, crede
 	}()
 	ctx, cancel := s.operationContext(ctx)
 	defer cancel()
+	if err := ctx.Err(); err != nil {
+		return domain.TerminalInfo{}, err
+	}
 	d, err := s.Device(id)
 	if err != nil {
 		return domain.TerminalInfo{}, err
 	}
 	endpoint, credentials, err := s.resolveConnection(d, endpointID, credentials)
 	if err != nil {
+		return domain.TerminalInfo{}, err
+	}
+	if settings != nil {
+		if endpoint.Kind != "ssh" {
+			return domain.TerminalInfo{}, fmt.Errorf("仅 SSH 端点支持连接设置")
+		}
+		endpoint.Fingerprint, endpoint.LegacySSH = settings.Fingerprint, settings.LegacySSH
+	}
+	if endpoint.Kind == "ssh" && endpoint.Fingerprint == "" {
+		return domain.TerminalInfo{}, fmt.Errorf("请先获取并核对 SSH 主机指纹")
+	}
+	if validator, ok := s.connector.(ports.ConnectionValidator); ok {
+		if err := validator.ValidateConnection(endpoint, credentials); err != nil {
+			return domain.TerminalInfo{}, err
+		}
+	}
+	if settings != nil {
+		var saved *domain.Credentials
+		if settings.SaveCredentials {
+			saved = &credentials
+		}
+		d, err = s.storeSSHConnection(d, endpointID, sshSettings(settings.Fingerprint, settings.LegacySSH, saved))
+		if err != nil {
+			return domain.TerminalInfo{}, err
+		}
+		endpoint, _, err = s.resolveConnection(d, endpointID, credentials)
+		if err != nil {
+			return domain.TerminalInfo{}, err
+		}
+		unlockInventory()
+		unlockInventory = nil
+	}
+	if err := ctx.Err(); err != nil {
 		return domain.TerminalInfo{}, err
 	}
 	// Taking over is an explicit user action. Never share a stream/read loop.

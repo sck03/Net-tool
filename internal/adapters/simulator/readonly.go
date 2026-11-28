@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"sync"
+	"sync/atomic"
 
 	"networkworkbench/internal/adapters/commands"
 	"networkworkbench/internal/domain"
@@ -12,25 +12,20 @@ import (
 
 // Synthetic read-only fixtures exercise wiring, never certify firmware behavior.
 type readonlySession struct {
-	mu       sync.Mutex
 	platform string
-	closed   bool
+	closed   atomic.Bool
 }
 
 func (s *readonlySession) Close() error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.closed = true
+	s.closed.Store(true)
 	return nil
 }
-func (s *readonlySession) Closed() bool { s.mu.Lock(); defer s.mu.Unlock(); return s.closed }
+func (s *readonlySession) Closed() bool { return s.closed.Load() }
 func (s *readonlySession) Execute(ctx context.Context, step domain.Step) (string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	if s.closed {
+	if s.closed.Load() {
 		return "", fmt.Errorf("模拟会话已关闭")
 	}
 	f, _ := commands.Lookup(s.platform)

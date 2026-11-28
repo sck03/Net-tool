@@ -55,7 +55,7 @@ func (a *App) SaveDevice(d domain.Device, requestID string) (domain.Device, erro
 	return a.service.SaveDevice(d, requestID)
 }
 func (a *App) DeleteDevice(id string) error               { return a.service.DeleteDevice(id) }
-func (a *App) StorageStats() (domain.StorageStats, error) { return a.service.StorageStats() }
+func (a *App) StorageStats() (domain.StorageStats, error) { return a.service.StorageStats(a.ctx) }
 func (a *App) PreviewMaintenance() (domain.MaintenancePreview, error) {
 	return a.service.PreviewMaintenance()
 }
@@ -132,8 +132,8 @@ func (a *App) JobStatus(id string) (domain.JobSummary, error) {
 	return redactJob(j.Summary()), err
 }
 func (a *App) Cancel(id string) error { return a.service.Cancel(id) }
-func (a *App) OpenTerminal(id, endpoint string, credentials domain.Credentials, cols, rows int) (domain.TerminalInfo, error) {
-	return a.service.OpenTerminal(a.ctx, id, endpoint, credentials, cols, rows)
+func (a *App) OpenTerminal(id, endpoint string, credentials domain.Credentials, cols, rows int, settings *domain.SSHConnectionSettings) (domain.TerminalInfo, error) {
+	return a.service.OpenTerminal(a.ctx, id, endpoint, credentials, cols, rows, settings)
 }
 func (a *App) AttachTerminal(id, clientID string, recoverOnly bool) (domain.TerminalAttachment, error) {
 	return a.service.AttachTerminal(id, clientID, recoverOnly)

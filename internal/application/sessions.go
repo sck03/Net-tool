@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"networkworkbench/internal/domain"
+	"networkworkbench/internal/ports"
 	"slices"
+	"strings"
 )
 
 type SessionInfo struct {
@@ -90,8 +92,13 @@ func (s *Service) Disconnect(id string) error {
 }
 
 func (s *Service) Sessions() ([]SessionInfo, error) {
+	type view struct {
+		info      SessionInfo
+		driver    ports.Driver
+		identity  domain.Identity
+		transport string
+	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	ids := make([]string, 0, len(s.live)+len(s.manual))
 	for id := range s.live {
 		ids = append(ids, id)
@@ -101,8 +108,7 @@ func (s *Service) Sessions() ([]SessionInfo, error) {
 			ids = append(ids, id)
 		}
 	}
-	slices.Sort(ids)
-	out := []SessionInfo{}
+	views := make([]view, 0, len(ids))
 	for _, id := range ids {
 		l := s.liveLocked(id)
 		info := SessionInfo{DeviceID: id, Capabilities: []domain.Capability{}}
@@ -119,11 +125,23 @@ func (s *Service) Sessions() ([]SessionInfo, error) {
 			info.Connected = true
 			info.EndpointID = l.endpoint.ID
 			info.LatestSnapshotID = l.latest
-			info.Capabilities = l.driver.Capabilities(l.identity, l.endpoint.Kind)
 		}
 		if info.Connected || info.ManualID != "" {
-			out = append(out, info)
+			v := view{info: info}
+			if l != nil {
+				v.driver, v.identity, v.transport = l.driver, l.identity, l.endpoint.Kind
+			}
+			views = append(views, v)
 		}
+	}
+	s.mu.Unlock()
+	slices.SortFunc(views, func(a, b view) int { return strings.Compare(a.info.DeviceID, b.info.DeviceID) })
+	out := make([]SessionInfo, 0, len(views))
+	for _, v := range views {
+		if v.driver != nil {
+			v.info.Capabilities = v.driver.Capabilities(v.identity, v.transport)
+		}
+		out = append(out, v.info)
 	}
 	return out, nil
 }

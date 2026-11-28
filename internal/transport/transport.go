@@ -21,6 +21,14 @@ import (
 
 type Connector struct{}
 
+func (Connector) ValidateConnection(e domain.Endpoint, c domain.Credentials) error {
+	if e.Kind == "ssh" {
+		_, err := sshConfig(e, c)
+		return err
+	}
+	return nil
+}
+
 func (Connector) Open(ctx context.Context, d domain.Device, e domain.Endpoint, c domain.Credentials) (ports.Session, error) {
 	stream, err := openStream(ctx, e, c, 160, 40)
 	if err != nil {

@@ -48,6 +48,14 @@ watch(
   },
   { immediate: true },
 );
+watch(mode, (value) => {
+  const p = port.value;
+  if (!p) return;
+  access.value = value === p.mode ? p.accessVlan : 1;
+  pvid.value = value === p.mode ? p.pvid : 1;
+  add.value = "";
+  remove.value = "";
+});
 function vlans(v: string) {
   if (!v.trim()) return [];
   const items = v
@@ -70,10 +78,14 @@ function planPort() {
     }
     if (enabled.value !== p.enabled) change.enabled = enabled.value;
     if (mode.value !== p.mode) change.mode = mode.value;
-    if (mode.value === "access" && access.value !== p.accessVlan)
+    if (
+      mode.value === "access" &&
+      (mode.value !== p.mode || access.value !== p.accessVlan)
+    )
       change.accessVlan = access.value;
     if (mode.value === "trunk") {
-      if (pvid.value !== p.pvid) change.pvid = pvid.value;
+      if (mode.value !== p.mode || pvid.value !== p.pvid)
+        change.pvid = pvid.value;
       change.addVlans = vlans(add.value);
       change.removeVlans = vlans(remove.value);
     }
