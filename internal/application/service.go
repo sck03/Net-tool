@@ -33,6 +33,7 @@ type Service struct {
 	resultWake      chan struct{}
 	live            map[string]*live
 	manual          map[string]*manualLive
+	terminalSlots   int
 	gates           map[string]struct{}
 	cancels         map[string]context.CancelFunc
 	ctx             context.Context

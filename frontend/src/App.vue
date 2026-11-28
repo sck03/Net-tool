@@ -19,6 +19,7 @@ import HistoryBrowser from "./features/history/HistoryBrowser.vue";
 import { usePlanReview } from "./features/plans/usePlanReview";
 import TerminalPanel from "./features/terminal/TerminalPanel.vue";
 import SettingsPanel from "./features/settings/SettingsPanel.vue";
+import { useStorageActions } from "./features/settings/useStorageActions";
 import ConfigAudit from "./features/audit/ConfigAudit.vue";
 import { useWorkspace } from "./features/workspace/useWorkspace";
 import { useConnections } from "./features/workspace/useConnections";
@@ -126,9 +127,17 @@ const {
 const fault = ref("");
 const info = ref({
   version: "读取中…",
-  mode: "desktop",
+  mode: "",
   dataDirectory: "",
+  maxTerminalSessions: 0,
 });
+const storageActions = useStorageActions(
+  async () => {
+    await refresh();
+    await history();
+  },
+  () => info.value.mode === "desktop",
+);
 const operationBusy = computed(
   () => busy.value || running.value || queryBusy.value || manualActive.value,
 );
@@ -287,9 +296,33 @@ onMounted(async () => {
             <Icon name="close" :size="16" />
           </button>
         </div>
+        <div
+          v-if="
+            page !== 'settings' &&
+            (storageActions.state.busy || storageActions.state.message)
+          "
+          class="notification"
+          role="status"
+        >
+          <Icon name="shield" :size="18" />
+          <span>{{
+            storageActions.state.busy
+              ? storageActions.state.operation + "中…"
+              : storageActions.state.message
+          }}</span>
+          <button
+            v-if="!storageActions.state.busy"
+            class="icon-button"
+            aria-label="关闭数据操作提示"
+            @click="storageActions.state.message = ''"
+          >
+            <Icon name="close" :size="16" />
+          </button>
+        </div>
         <ConfigAudit v-if="page === 'audit'" />
         <HistoryBrowser
           v-else-if="page === 'archive'"
+          :key="storageActions.state.revision"
           :tracker="workspace.tracker"
         />
         <template v-else-if="page === 'settings'"
@@ -300,7 +333,7 @@ onMounted(async () => {
               <p>本地数据可掌控，配置历史可追溯。</p>
             </div>
           </div>
-          <SettingsPanel :info="info" @changed="refresh"
+          <SettingsPanel :info="info" :actions="storageActions"
         /></template>
         <template v-else-if="device"
           ><DeviceHeader
@@ -531,6 +564,8 @@ onMounted(async () => {
       :manual="manualConnect"
       :connected="connected"
       @close="showConnect = false"
+      :terminal-count="manualSessions.length"
+      :terminal-limit="info.maxTerminalSessions"
       @connected="connectedResult"
       @terminal="terminalConnected"
       @changed="workspace.acceptDevice"

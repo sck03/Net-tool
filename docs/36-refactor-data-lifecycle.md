@@ -2,7 +2,7 @@
 
 日期：2026-11-27（Asia/Shanghai）；版本：0.2.0-review.24。
 
-本文保留 review.24 的历史设计。当前存储、备份、契约及维护规则以 [review.28 重构](40-lifecycle-index-maintenance.md)为准，使用 SQLite v9 / NWBK6，不保留旧库升级分支。
+本文保留 review.24 的历史设计。当前存储、备份、契约及维护规则以 [系统架构](03-architecture.md)为准，使用 SQLite v11 / NWBK8，不保留旧库升级分支。
 
 ## 连接与输入一致性
 

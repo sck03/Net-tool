@@ -14,7 +14,7 @@ $version = $versionMatch.Groups[1].Value
 $candidates = [Collections.Generic.List[string]]::new()
 if (Test-Path -LiteralPath $workRoot) {
     foreach ($item in Get-ChildItem -LiteralPath $workRoot -Force) {
-        if ($item.Name -match '^(analysis-(?:review(?:-data|\.exe|\.(?:stdout|stderr)\.log)?|retry-results)|audit-[A-Za-z0-9._-]+|ci-review(?:-[0-9]+)?|review[0-9.]+(?:-[A-Za-z0-9._-]+)?|research|portable-smoke)$') {
+        if ($item.Name -match '^(analysis-(?:review(?:-data|-[0-9]{8}|\.exe|\.(?:stdout|stderr)\.log)?|retry-results)|audit-[A-Za-z0-9._-]+|ci-review(?:-[0-9]+)?|review[0-9.]+(?:-[A-Za-z0-9._-]+)?|research|portable-smoke)$') {
             $candidates.Add($item.FullName)
         }
     }
@@ -66,10 +66,10 @@ if ($RuntimeOnly) {
         if (Test-Path -LiteralPath $path -PathType Leaf) { $candidates.Add($path) }
     }
 }
-# Empty historical staging directories are safe; nonempty unknown data is kept.
+# Empty historical directory trees are safe; any remaining files keep the tree.
 foreach ($relative in @('pending-delete','runtime-data')) {
     $path = Join-Path $projectRoot $relative
-    if ((Test-Path -LiteralPath $path -PathType Container) -and @(Get-ChildItem -LiteralPath $path -Force).Count -eq 0) { $candidates.Add($path) }
+    if ((Test-Path -LiteralPath $path -PathType Container) -and @(Get-ChildItem -LiteralPath $path -Recurse -Force -File).Count -eq 0) { $candidates.Add($path) }
 }
 if ($Apply) {
     $running = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) })

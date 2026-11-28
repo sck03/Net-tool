@@ -1,6 +1,6 @@
 # 系统架构与设计决策
 
-状态：0.2.0-review.33 已实现审阅版。本文列出当前目录和契约；源码以 [ports.go](../internal/ports/ports.go) 为准。本轮维护边界见 [项目维护规范](35-project-maintenance.md)，需求映射见 [实现对照](11-implementation.md)。
+状态：0.2.0-review.34 已实现审阅版。本文列出当前目录和契约；源码以 [ports.go](../internal/ports/ports.go) 为准。本轮维护边界见 [项目维护规范](35-project-maintenance.md)，需求映射见 [实现对照](11-implementation.md)。
 
 review.28 将状态同步与选择展示分离：作业终态在统一入口检测，采集完成无论当前页面均刷新运行状态；设备列表只在档案或身份变化后读取。终端 Attach 返回代次、已确认游标和输入序号，所有界面 I/O 校验代次；流结束释放设备租约，尾部最多保留 30 秒。SQLite v11 同事务更新不透明引用索引，清理不读取历史正文；压缩器只在单次事务或导出中复用。见 [生命周期与索引维护](40-lifecycle-index-maintenance.md)。
 
@@ -71,6 +71,8 @@ flowchart TB
 | bridge/config_source.go | 脱敏配置单来源缓存、UTF-8 安全分页 | 修改原始证据、在截断后才脱敏 |
 | frontend/features/inventory/useDeviceActions | 设备编辑、删除、演示入口及结果隔离 | 接管连接底层协议 |
 | frontend/features/workspace/useWorkspaceAction | 并发请求计数、错误提示和失败刷新 | 用忙碌状态代替后端设备锁 |
+| frontend/features/inventory/useInventory | 库存全量/局部读取合并、变更与删除标记 | 控制工作台选择、会话传输或编译命令 |
+| frontend/features/settings/useStorageActions | 根级备份/整理状态、完成同步和统计读取 | 持有页面口令、自动重发结果未知的导入 |
 
 端口定义在消费端附近，只抽象现有边界。不建立一个包含数百个方法的万能 DeviceManager。共享模型避免循环依赖；厂商之间以小的可组合策略复用，不构造多层继承树。
 
@@ -94,9 +96,9 @@ internal/transport/          # ssh, serial, replay
 internal/storage/            # SQLite 内加密记录、事务、恢复包
 internal/vault/              # windows, memory（测试）
 internal/bridge/             # Wails DTO / endpoints / event mapping
-frontend/src/features/      # workspace, inventory, config, plans, bootstrap, history, terminal
+frontend/src/features/      # workspace, inventory, config, plans, bootstrap, history, terminal, settings
 frontend/src/shared/        # 无厂商逻辑的通用控件
-profiles/                   # 受控的设备能力/规则数据包
+profiles/                   # 研究/能力声明校验目录，不是运行时插件配置
 internal/**/*_test.go        # 回放、规划、作业、存储、SSH、DPAPI 测试
 frontend/tests/             # 浏览器完整操作验证
 docs/                       # 规划、ADR、验证与发布记录
@@ -247,4 +249,10 @@ InventoryRepository 只暴露 CreateDevice 与 DeleteDevice 两个库存事务�
 
 存储连接通过 file URI 编码路径，并在每个物理连接设置 foreign_keys、busy_timeout、synchronous；WAL 文件模式在初始化时设置。通用 RecordRepository 仅保留 Put/Get/Records，删除由库存事务及引用维护用例承担。模拟器依赖私有 Get/Put 小接口，运行账号与每份启动文件的账号映射分离；保存和重启分别复制映射，密码不进入展示配置。结构变更采用 SQLite v11 / NWBK8，拒绝旧数据格式。
 
-前端库存回读收敛到 reconcileDeviceChange；设备忙碌计数按 ID 隔离，初始化使用全局作用域。TerminalWorkspace 负责多终端展示和共享历史行预算，useTerminalTransport 负责游标、输入序号及有限读重试，根组件保留唯一选择和会话状态。JobDetails 复用历史阶段映射并显示步骤/影响，不增加详情请求。设计与限制见 [本轮说明](45-reconnection-state-recovery.md)。
+前端库存回读收敛到 reconcileDeviceChange；设备忙碌计数按 ID 隔离，初始化使用全局作用域。TerminalWorkspace 负责多终端展示和共享历史行预算，useTerminalTransport 负责游标、输入序号及有限读重试，根组件保留唯一选择和会话状态。JobDetails 复用历史阶段映射并显示步骤/影响，不增加详情请求。历史设计见 [review.33 说明](45-reconnection-state-recovery.md)。
+
+## review.34 状态归属与资源上限
+
+useInventory 独立承担库存读写合并：全量响应叠加请求期间的局部修改/删除，不因新增一个设备丢失整表。useStorageActions 在根组件存活，SettingsPanel 只持有表单，导入/整理完成或响应错误后均同步工作区、统计与当前历史视图；写操作不自动重发。JobDetails 监听稳定标量，同页事件请求串行且有界。
+
+模拟器拆分 configuration.go 与 render.go，按 Identity.OS 生成平台配置，领域校验前不修改数据/视图；重复无变化命令不落盘，dirty 仍重试。应用层原子预留最多 8 个终端名额（含建立连接和尾部回收），失败和关闭释放，同设备重开先回收旧尾部；Info 传递领域常量，TypeScript 契约自动生成。运行驱动仍以 bootstrap.Drivers 为唯一注册点，profiles 仅用于目录声明校验。见 [当前设计](46-state-ownership-simulator.md)。

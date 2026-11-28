@@ -1,5 +1,8 @@
 package domain
 
+// Includes connecting streams and closed tails awaiting renderer cleanup.
+const MaxTerminalSessions = 8
+
 func ValidTerminalSize(cols, rows int) bool {
 	return cols >= 2 && cols <= 500 && rows >= 1 && rows <= 200
 }

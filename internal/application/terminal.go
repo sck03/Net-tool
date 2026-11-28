@@ -14,6 +14,7 @@ type manualLive struct {
 	info        domain.TerminalInfo
 	session     ports.InteractiveSession
 	release     func()
+	releaseSlot func()
 	once        sync.Once
 	releaseOnce sync.Once
 	client      sync.RWMutex
@@ -34,9 +35,31 @@ func (s *Service) OpenTerminal(ctx context.Context, id, endpointID string, crede
 	if err != nil {
 		return domain.TerminalInfo{}, err
 	}
+	// The device gate can only be reacquired after an old stream ended. Reclaim
+	// that transcript before replacing it so capacity always has a visible owner.
+	s.mu.Lock()
+	ended := s.manual[id]
+	s.mu.Unlock()
+	if ended != nil {
+		s.closeTerminal(ended)
+	}
 	transferred := false
+	s.mu.Lock()
+	if s.terminalSlots >= domain.MaxTerminalSessions {
+		s.mu.Unlock()
+		release()
+		return domain.TerminalInfo{}, fmt.Errorf("最多同时保留 %d 个手工终端（含连接中和待关闭会话），请先关闭一个终端", domain.MaxTerminalSessions)
+	}
+	s.terminalSlots++
+	s.mu.Unlock()
+	releaseSlot := func() {
+		s.mu.Lock()
+		s.terminalSlots--
+		s.mu.Unlock()
+	}
 	defer func() {
 		if !transferred {
+			releaseSlot()
 			release()
 		}
 	}()
@@ -69,7 +92,7 @@ func (s *Service) OpenTerminal(ctx context.Context, id, endpointID string, crede
 		session.Close()
 		return domain.TerminalInfo{}, fmt.Errorf("终端连接已取消或程序正在关闭")
 	}
-	m := &manualLive{info: info, session: session, release: release, done: make(chan struct{})}
+	m := &manualLive{info: info, session: session, release: release, releaseSlot: releaseSlot, done: make(chan struct{})}
 	s.manual[id] = m
 	transferred = true
 	s.workers.Add(1)
@@ -207,6 +230,7 @@ func (s *Service) closeTerminal(m *manualLive) {
 		}
 		s.mu.Unlock()
 		m.releaseOnce.Do(m.release)
+		m.releaseSlot()
 		close(m.done)
 	})
 }

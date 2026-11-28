@@ -162,9 +162,10 @@ func (a *App) SimulationFault(id, value string) error {
 }
 
 type AppInfo struct {
-	Version       string `json:"version"`
-	Mode          string `json:"mode"`
-	DataDirectory string `json:"dataDirectory"`
+	Version             string `json:"version"`
+	Mode                string `json:"mode"`
+	DataDirectory       string `json:"dataDirectory"`
+	MaxTerminalSessions int    `json:"maxTerminalSessions"`
 }
 
 func (a *App) Info() AppInfo {
@@ -172,5 +173,5 @@ func (a *App) Info() AppInfo {
 	if a.options.Review {
 		mode = "review"
 	}
-	return AppInfo{domain.Version, mode, a.options.Directory}
+	return AppInfo{Version: domain.Version, Mode: mode, DataDirectory: a.options.Directory, MaxTerminalSessions: domain.MaxTerminalSessions}
 }

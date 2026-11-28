@@ -3,6 +3,7 @@ export interface AppInfo {
   version: string;
   mode: string;
   dataDirectory: string;
+  maxTerminalSessions: number;
 }
 export type AppliedState =
   | "not_started"

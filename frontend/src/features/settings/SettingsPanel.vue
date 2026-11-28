@@ -1,86 +1,25 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from "vue";
-import type { StorageStats, MaintenancePreview } from "../../shared/types";
-import { api, errorText } from "../../shared/api";
+import { onMounted, ref, toRefs } from "vue";
 import Icon from "../../shared/Icon.vue";
 import { utf8Length } from "../../shared/validation";
-defineProps<{
+import { mib, type StorageActions } from "./useStorageActions";
+const props = defineProps<{
   info: { version: string; mode: string; dataDirectory: string };
+  actions: StorageActions;
 }>();
-const emit = defineEmits<{ changed: [] }>();
 const password = ref("");
-const busy = ref(false);
-const message = ref("");
-const stats = ref<StorageStats>();
-const preview = ref<MaintenancePreview>();
-async function previewCleanup() {
-  if (busy.value) return;
-  busy.value = true;
-  message.value = "";
-  preview.value = undefined;
-  try {
-    preview.value = await api.previewMaintenance();
-  } catch (error) {
-    message.value = errorText(error);
-  } finally {
-    busy.value = false;
-  }
-}
-const mib = (bytes: number) => (bytes / 1048576).toFixed(2) + " MiB";
-let statsRequest = 0;
-let disposed = false;
-onUnmounted(() => {
-  disposed = true;
-  statsRequest++;
+const { busy, message, stats, preview, operation } = toRefs(
+  props.actions.state,
+);
+const { refreshStats, previewCleanup, maintain } = props.actions;
+onMounted(() => {
+  void refreshStats();
 });
-async function refreshStats() {
-  const request = ++statsRequest;
-  try {
-    const value = await api.storageStats();
-    if (!disposed && request === statsRequest) stats.value = value;
-  } catch (e) {
-    if (!disposed && request === statsRequest)
-      message.value += ` 统计刷新失败：${errorText(e)}`;
-  }
-}
-onMounted(refreshStats);
-async function maintain() {
+function archive(importing = false) {
   if (busy.value) return;
-  busy.value = true;
-  message.value = "";
-  try {
-    const result = await api.maintainStorage();
-    preview.value = undefined;
-    ++statsRequest;
-    stats.value = result.after;
-    const count = Object.values(result.deleted).reduce((a, b) => a + b, 0);
-    message.value = `已清理 ${count} 条过期或无引用记录，数据库页占用 ${mib(result.before.databaseBytes)} → ${mib(result.after.databaseBytes)}。`;
-    emit("changed");
-  } catch (e) {
-    message.value = errorText(e);
-  } finally {
-    busy.value = false;
-  }
-}
-async function archive(importing = false) {
-  if (busy.value) return;
-  busy.value = true;
-  message.value = "";
-  try {
-    message.value = importing
-      ? await api.importBackup(password.value)
-      : await api.exportBackup(password.value);
-    password.value = "";
-    emit("changed");
-    if (importing) {
-      preview.value = undefined;
-      await refreshStats();
-    }
-  } catch (e) {
-    message.value = errorText(e);
-  } finally {
-    busy.value = false;
-  }
+  const secret = password.value;
+  password.value = "";
+  void props.actions.archive(secret, importing);
 }
 </script>
 <template>
@@ -107,31 +46,51 @@ async function archive(importing = false) {
       <label
         >恢复包口令<input
           v-model="password"
-          :disabled="busy"
+          :disabled="busy || info.mode !== 'desktop'"
           type="password"
           autocomplete="new-password"
           placeholder="至少 12 字节，请自行妥善保存"
       /></label>
       <p class="muted">
-        恢复包包含设备凭据、配置和历史，采用 NWBK6
+        恢复包包含设备凭据、配置和历史，采用
         流式压缩加密，仅支持当前格式。恢复必须使用空数据目录，历史作业不会自动继续。
       </p>
       <div class="row">
         <button
           class="primary"
           :disabled="
-            busy || utf8Length(password) < 12 || utf8Length(password) > 1024
+            busy ||
+            info.mode !== 'desktop' ||
+            utf8Length(password) < 12 ||
+            utf8Length(password) > 1024
           "
           @click="archive()"
         >
           <Icon name="download" :size="16" />导出加密恢复包</button
-        ><button :disabled="busy || !password" @click="archive(true)">
+        ><button
+          :disabled="
+            busy ||
+            info.mode !== 'desktop' ||
+            !password ||
+            utf8Length(password) > 1024
+          "
+          @click="archive(true)"
+        >
           从恢复包导入
         </button>
       </div>
+      <p v-if="info.mode === 'review'" class="muted">
+        浏览器审阅模式仅支持模拟；恢复包导入与导出请使用 Windows 桌面版。
+      </p>
+      <p v-if="busy" class="notice" role="status">
+        {{ operation }}中…切换页面后操作会继续。
+      </p>
       <div v-if="stats" class="key-value">
         <span>数据库页占用</span><strong>{{ mib(stats.databaseBytes) }}</strong>
         <span>加密记录</span><strong>{{ mib(stats.recordBytes) }}</strong>
+        <span>可回收空闲页</span
+        ><strong>{{ mib(stats.reclaimableBytes) }}</strong> <span>作业事件</span
+        ><strong>{{ stats.records.event || 0 }}</strong>
         <span>快照 / 计划 / 作业</span
         ><strong
           >{{ stats.records.snapshot || 0 }} / {{ stats.records.plan || 0 }} /
@@ -142,6 +101,7 @@ async function archive(importing = false) {
         整理时保留所有作业证据、当前会话和有效计划引用；普通快照保留每台最近 20
         份及最近 30 天记录。 清理 7 天前未执行的草稿、超过 24
         小时且无引用的凭据，并按空间阈值回收数据库空闲页；保留记录不会被重复改写。
+        作业和关联证据长期保留，会随使用增长，不会因整理被自动删除。
       </p>
       <button :disabled="busy" @click="previewCleanup">预览可清理记录</button>
       <p v-if="preview" class="notice">

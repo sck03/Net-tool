@@ -8,7 +8,6 @@ import (
 	"maps"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 
@@ -123,7 +122,9 @@ func Initial(d domain.Device) Machine {
 		raw = "version 7.1.070\n#\nsysname LAB-R01\n#\ninterface GigabitEthernet0/0\n port link-mode route\n ip address 192.0.2.1 255.255.255.0\n#\ninterface GigabitEthernet0/1\n port link-mode route\n#\nip route-static 0.0.0.0 0.0.0.0 192.0.2.254\n#\nreturn"
 	}
 	state, _ := comware.ParseConfig(raw)
-	return Machine{Identity: domain.Identity{Vendor: "h3c", Model: model, OS: d.Platform, Software: version, Serial: "SIM-" + d.ID, Mode: "standalone"}, State: state, Main: "flash:/startup.cfg", Backup: "flash:/startup.cfg", Files: map[string]StartupConfig{"flash:/startup.cfg": {Text: raw, Users: map[string]string{}}}, Users: map[string]string{}}
+	m := Machine{Identity: domain.Identity{Vendor: "h3c", Model: model, OS: d.Platform, Software: version, Serial: "SIM-" + d.ID, Mode: "standalone"}, State: state, Main: "flash:/startup.cfg", Backup: "flash:/startup.cfg", Files: map[string]StartupConfig{}, Users: map[string]string{}}
+	m.Files[m.Main] = StartupConfig{Text: m.render(), Users: map[string]string{}}
+	return m
 }
 
 type session struct {
@@ -184,7 +185,7 @@ func (s *session) Execute(ctx context.Context, step domain.Step) (string, error)
 			m.State.Sysname = "EXTERNAL-CHANGE"
 			s.m.dirty = true
 		}
-		return Render(m.State), nil
+		return m.render(), nil
 	case "display startup":
 		main, backup := m.Main, m.Backup
 		if main == "" {
@@ -195,7 +196,7 @@ func (s *session) Execute(ctx context.Context, step domain.Step) (string, error)
 		}
 		return "Next main startup saved-configuration file: " + main + "\nNext backup startup saved-configuration file: " + backup, nil
 	case "display interface brief":
-		return Render(m.State), nil
+		return m.render(), nil
 	case "display vlan":
 		return fmt.Sprint(m.State.VLANs), nil
 	case "display ip routing-table":
@@ -278,7 +279,7 @@ func (s *session) Execute(ctx context.Context, step domain.Step) (string, error)
 			for name := range m.State.Interfaces {
 				names = append(names, name)
 			}
-			raw := "version 7.1\n#\nsysname H3C\n#\n"
+			raw := "version " + configVersion(m.Identity.OS) + "\n#\nsysname H3C\n#\n"
 			sort.Strings(names)
 			for _, name := range names {
 				raw += "interface " + name + "\n"
@@ -300,143 +301,10 @@ func (s *session) Execute(ctx context.Context, step domain.Step) (string, error)
 			return "", fmt.Errorf("模拟：保存失败（存储不可写）")
 		}
 		m.Main = "flash:/startup.cfg"
-		m.Files[m.Main] = StartupConfig{Text: Render(m.State), Users: maps.Clone(m.Users)}
+		m.Files[m.Main] = StartupConfig{Text: m.render(), Users: maps.Clone(m.Users)}
 		return s.persist("Configuration saved successfully")
 	}
-	if strings.HasPrefix(cmd, "sysname ") {
-		m.State.Sysname = strings.TrimPrefix(cmd, "sysname ")
-		return s.persist("")
-	}
-	if strings.HasPrefix(cmd, "vlan ") {
-		id, _ := strconv.Atoi(strings.TrimPrefix(cmd, "vlan "))
-		if _, ok := m.State.VLANs[id]; !ok {
-			m.State.VLANs[id] = ""
-		}
-		s.scope = "vlan"
-		s.object = strconv.Itoa(id)
-		return s.persist("")
-	}
-	if strings.HasPrefix(cmd, "undo vlan ") {
-		id, _ := strconv.Atoi(strings.TrimPrefix(cmd, "undo vlan "))
-		delete(m.State.VLANs, id)
-		return s.persist("")
-	}
-	if s.scope == "vlan" && (strings.HasPrefix(cmd, "name ") || cmd == "undo name") {
-		id, _ := strconv.Atoi(s.object)
-		name := strings.TrimPrefix(cmd, "name ")
-		if cmd == "undo name" {
-			name = ""
-		}
-		m.State.VLANs[id] = name
-		return s.persist("")
-	}
-	if strings.HasPrefix(cmd, "interface ") {
-		s.scope = "interface"
-		s.object = strings.TrimPrefix(cmd, "interface ")
-		if _, ok := m.State.Interfaces[s.object]; !ok {
-			return "", fmt.Errorf("接口不存在")
-		}
-		return "", nil
-	}
-	if s.scope == "interface" {
-		p := m.State.Interfaces[s.object]
-		switch {
-		case cmd == "undo description":
-			p.Description = ""
-		case strings.HasPrefix(cmd, "description "):
-			p.Description = strings.TrimPrefix(cmd, "description ")
-		case cmd == "shutdown":
-			p.Enabled = false
-		case cmd == "undo shutdown":
-			p.Enabled = true
-		case strings.HasPrefix(cmd, "port link-type "):
-			p.Mode = strings.TrimPrefix(cmd, "port link-type ")
-		case strings.HasPrefix(cmd, "port access vlan "):
-			p.AccessVLAN, _ = strconv.Atoi(strings.TrimPrefix(cmd, "port access vlan "))
-		case cmd == "undo port access vlan":
-			p.AccessVLAN = 1
-		case strings.HasPrefix(cmd, "port trunk pvid vlan "):
-			p.PVID, _ = strconv.Atoi(strings.TrimPrefix(cmd, "port trunk pvid vlan "))
-		case strings.HasPrefix(cmd, "port trunk permit vlan "):
-			v, e := comware.ParseVLANs(strings.TrimPrefix(cmd, "port trunk permit vlan "))
-			if e != nil {
-				return "", e
-			}
-			p.Allowed = combine(p.Allowed, v, false)
-		case strings.HasPrefix(cmd, "undo port trunk permit vlan "):
-			v, e := comware.ParseVLANs(strings.TrimPrefix(cmd, "undo port trunk permit vlan "))
-			if e != nil {
-				return "", e
-			}
-			p.Allowed = combine(p.Allowed, v, true)
-		case strings.HasPrefix(cmd, "undo ip address "):
-			p.IPv4 = ""
-		case strings.HasPrefix(cmd, "ip address "):
-			parsed, e := comware.ParseConfig("interface " + p.Name + "\n " + cmd + "\n#\nreturn")
-			if e != nil {
-				return "", e
-			}
-			address := parsed.Interfaces[p.Name].IPv4
-			if address == "" || domain.ValidateIntent(domain.Intent{Interfaces: []domain.InterfaceChange{{Name: p.Name, IPv4: &address}}}) != nil {
-				return "", fmt.Errorf("接口 IPv4 地址无效")
-			}
-			p.IPv4 = address
-		default:
-			return "", fmt.Errorf("模拟器未实现此接口命令")
-		}
-		m.State.Interfaces[s.object] = p
-		return s.persist("")
-	}
-	if strings.HasPrefix(cmd, "ip route-static ") || strings.HasPrefix(cmd, "undo ip route-static ") {
-		del := strings.HasPrefix(cmd, "undo ")
-		v := strings.TrimPrefix(cmd, "undo ")
-		parsed, e := comware.ParseConfig(v + "\n#\nreturn")
-		if e != nil || len(parsed.Routes) != 1 {
-			return "", fmt.Errorf("路由命令无效")
-		}
-		r := parsed.Routes[0]
-		if !del && domain.ValidateIntent(domain.Intent{Routes: []domain.RouteChange{{Route: r}}}) != nil {
-			return "", fmt.Errorf("路由下一跳无效")
-		}
-		routes := []domain.Route{}
-		for _, cur := range m.State.Routes {
-			if cur != r {
-				routes = append(routes, cur)
-			}
-		}
-		if !del {
-			routes = append(routes, r)
-		}
-		m.State.Routes = routes
-		return s.persist("")
-	}
-	if cmd == "ssh server enable" {
-		m.State.SSHEnabled = true
-		return s.persist("")
-	}
-	if strings.HasPrefix(cmd, "local-user ") {
-		s.scope = "user"
-		s.object = strings.Fields(cmd)[1]
-		if !slices.Contains(m.State.SSHUsers, s.object) {
-			m.State.SSHUsers = append(m.State.SSHUsers, s.object)
-		}
-		return s.persist("")
-	}
-	if s.scope == "user" && strings.HasPrefix(cmd, "password simple ") {
-		if m.Users == nil {
-			m.Users = map[string]string{}
-		}
-		m.Users[s.object] = strings.TrimPrefix(cmd, "password simple ")
-		return s.persist("")
-	}
-	if strings.HasPrefix(cmd, "user-interface ") {
-		s.scope = "vty"
-		return "", nil
-	}
-	if strings.HasPrefix(cmd, "service-type ") || strings.HasPrefix(cmd, "authorization-attribute ") || strings.HasPrefix(cmd, "authentication-mode ") || strings.HasPrefix(cmd, "protocol inbound ") || strings.HasPrefix(cmd, "ssh user ") {
-		return "", nil
-	}
-	return "", fmt.Errorf("模拟器未实现此命令")
+	return s.configure(cmd)
 }
 func (s *session) persist(output string) (string, error) {
 	s.m.dirty = true
@@ -464,89 +332,4 @@ func combine(a, b []int, remove bool) []int {
 	}
 	sort.Ints(out)
 	return out
-}
-func Render(s domain.State) string {
-	lines := []string{"version 7.1", "#", "sysname " + s.Sysname, "#"}
-	vlans := []int{}
-	for id := range s.VLANs {
-		if id != 1 || s.VLANs[id] != "" {
-			vlans = append(vlans, id)
-		}
-	}
-	sort.Ints(vlans)
-	for _, id := range vlans {
-		lines = append(lines, fmt.Sprintf("vlan %d", id))
-		if s.VLANs[id] != "" {
-			lines = append(lines, " name "+s.VLANs[id])
-		}
-		lines = append(lines, "#")
-	}
-	names := []string{}
-	for n := range s.Interfaces {
-		names = append(names, n)
-	}
-	sort.Strings(names)
-	for _, name := range names {
-		p := s.Interfaces[name]
-		lines = append(lines, "interface "+name)
-		if p.Description != "" {
-			lines = append(lines, " description "+p.Description)
-		}
-		if !p.Enabled {
-			lines = append(lines, " shutdown")
-		}
-		if p.Mode == "route" && !strings.HasPrefix(name, "Vlan-interface") {
-			lines = append(lines, " port link-mode route")
-		}
-		if p.Mode == "trunk" {
-			lines = append(lines, " port link-type trunk")
-			if !has(p.Allowed, 1) {
-				lines = append(lines, " undo port trunk permit vlan 1")
-			}
-			extras := []string{}
-			for _, v := range p.Allowed {
-				if v != 1 {
-					extras = append(extras, strconv.Itoa(v))
-				}
-			}
-			if len(extras) > 0 {
-				lines = append(lines, " port trunk permit vlan "+strings.Join(extras, " "))
-			}
-			if p.PVID != 1 {
-				lines = append(lines, fmt.Sprintf(" port trunk pvid vlan %d", p.PVID))
-			}
-		}
-		if p.Mode == "access" && p.AccessVLAN != 1 {
-			lines = append(lines, fmt.Sprintf(" port access vlan %d", p.AccessVLAN))
-		}
-		if p.IPv4 != "" {
-			ip, mask := comware.IPMask(p.IPv4)
-			lines = append(lines, " ip address "+ip+" "+mask)
-		}
-		for _, u := range p.Unknown {
-			lines = append(lines, " "+u)
-		}
-		lines = append(lines, "#")
-	}
-	for _, r := range s.Routes {
-		ip, mask := comware.IPMask(r.Prefix)
-		lines = append(lines, "ip route-static "+ip+" "+mask+" "+r.NextHop)
-	}
-	if s.SSHEnabled {
-		lines = append(lines, "ssh server enable")
-	}
-	for _, u := range s.SSHUsers {
-		lines = append(lines, "#", "local-user "+u, " service-type ssh", "#")
-	}
-	lines = append(lines, s.Unknown...)
-	lines = append(lines, "#", "return")
-	return strings.Join(lines, "\n")
-}
-func has(vs []int, v int) bool {
-	for _, x := range vs {
-		if x == v {
-			return true
-		}
-	}
-	return false
 }

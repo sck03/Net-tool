@@ -1,6 +1,6 @@
 # 项目维护与界面规范
 
-版本：0.2.0-review.33。项目采用模块化单体，后续功能沿现有端口和功能目录扩展。本文补充[架构](03-architecture.md)、[需求](02-requirements.md)和[开发指南](12-development.md)，不增加新的运行服务或配置框架。
+版本：0.2.0-review.34。项目采用模块化单体，后续功能沿现有端口和功能目录扩展。本文补充[架构](03-architecture.md)、[需求](02-requirements.md)和[开发指南](12-development.md)，不增加新的运行服务或配置框架。
 
 ## 模块职责
 
@@ -45,7 +45,7 @@ Playwright 截图默认进入 `frontend/test-results/evidence/`，失败轨迹�
 
 作业归档必须通过 ArchiveSnapshot，同一事务完成证据及引用。状态响应按作业身份合并，选择代次只隔离设备展示；不得因切换页面丢弃终态。提交重试复用同一计划、摘要与保存选项的 requestID，不自动重新发送设备命令。
 
-本轮设计见 [重连与状态恢复](45-reconnection-state-recovery.md)，实际范围见 [review.33 验证记录](review.33-checks.md)。
+本轮设计见 [状态归属与模拟器校验](46-state-ownership-simulator.md)，实际范围见 [review.34 验证记录](review.34-checks.md)。库存并发合并属于 inventory/useInventory；导入/整理状态由根组件创建 settings/useStorageActions，页面卸载不得使完成同步失效。轮询触发的事件读取使用稳定标量和同页在途去重。终端上限由 domain 定义，通过 Info 生成契约传给界面，不在前端维护另一个硬编码值。
 
 新增作业/能力状态应修改领域常量并生成前端契约。终端客户端恢复必须执行 Attach，旧代次不得读写或关闭新接管会话。常规连接状态刷新只请求 Sessions；档案保存直接接收返回对象，身份变更使用当前快照或 Device 定向补读；启动、导入、演示加载才读取完整 Devices。历史完成事件来自状态摄入入口，不能依赖某一次轮询路径。
 

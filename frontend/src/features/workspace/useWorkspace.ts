@@ -1,8 +1,8 @@
 import { computed, onUnmounted, ref, shallowRef, watch } from "vue";
 import { api } from "../../shared/api";
 import { useJobTracker } from "../history/useJobTracker";
+import { useInventory } from "../inventory/useInventory";
 import type {
-  Device,
   SessionInfo,
   SnapshotView,
   SnapshotSummary,
@@ -12,7 +12,8 @@ import type {
 
 // Own selection and read models here; forms and mutations stay in their features.
 export function useWorkspace(reportError: (error: unknown) => void) {
-  const devices = shallowRef<Device[]>([]);
+  const inventory = useInventory();
+  const { deviceById, refreshDevices, refreshDevice, acceptDevice } = inventory;
   const sessions = ref<SessionInfo[]>([]);
   const selected = ref("");
   const snapshot = shallowRef<SnapshotView>();
@@ -24,19 +25,13 @@ export function useWorkspace(reportError: (error: unknown) => void) {
   const plan = ref<Plan>();
   const invalidated = ref(new Map<string, string>());
   let selectionSerial = 0;
-  let refreshSerial = 0;
   let sessionSerial = 0;
   let sessionUncertain = false;
-  const deviceRequests = new Map<string, number>();
-  let deviceSerial = 0;
   let historySerial = 0;
   let snapshotSerial = 0;
   let disposed = false;
   let sessionTimer: ReturnType<typeof setTimeout> | undefined;
 
-  const deviceById = computed(
-    () => new Map(devices.value.map((d) => [d.id, d])),
-  );
   const sessionByDevice = computed(
     () => new Map(sessions.value.map((s) => [s.deviceId, s])),
   );
@@ -75,43 +70,6 @@ export function useWorkspace(reportError: (error: unknown) => void) {
   }
   async function refresh() {
     await Promise.all([refreshDevices(), refreshSessions()]);
-  }
-  async function refreshDevices() {
-    const serial = ++refreshSerial;
-    const ds = await api.devices();
-    if (disposed || serial !== refreshSerial) return;
-    deviceRequests.clear();
-    devices.value = ds;
-  }
-  function acceptDevice(value: Device) {
-    ++refreshSerial;
-    deviceRequests.delete(value.id);
-    const index = devices.value.findIndex((d) => d.id === value.id);
-    const next = [...devices.value];
-    if (index < 0) next.push(value);
-    else next[index] = value;
-    devices.value = next;
-  }
-  function forgetDevice(id: string) {
-    ++refreshSerial;
-    deviceRequests.delete(id);
-    devices.value = devices.value.filter((d) => d.id !== id);
-  }
-  function reconcileDevice(id: string, value: Device | null) {
-    if (value) acceptDevice(value);
-    else forgetDevice(id);
-  }
-  async function refreshDevice(id: string) {
-    const serial = ++deviceSerial;
-    deviceRequests.set(id, serial);
-    try {
-      const value = await api.device(id);
-      if (disposed || deviceRequests.get(id) !== serial) return undefined;
-      reconcileDevice(id, value);
-      return value;
-    } finally {
-      if (deviceRequests.get(id) === serial) deviceRequests.delete(id);
-    }
   }
   async function reconcileConnection(id: string) {
     const current = selectionGuard();
@@ -306,9 +264,8 @@ export function useWorkspace(reportError: (error: unknown) => void) {
   });
 
   return {
+    ...inventory,
     tracker,
-    deviceById,
-    devices,
     sessions,
     selected,
     snapshot,
@@ -326,11 +283,6 @@ export function useWorkspace(reportError: (error: unknown) => void) {
     snapshotCurrent,
     selectionGuard,
     refresh,
-    refreshDevices,
-    refreshDevice,
-    reconcileDevice,
-    acceptDevice,
-    forgetDevice,
     reconcileConnection,
     refreshSessions,
     history,

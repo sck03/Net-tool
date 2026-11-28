@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onUnmounted, ref, watch } from "vue";
 import { api, errorText } from "../../shared/api";
 import type { Event, JobSummary } from "../../shared/types";
 import ResourcePager from "../../shared/ResourcePager.vue";
@@ -15,7 +15,7 @@ const error = ref("");
 const page = ref(1);
 const retry = ref(0);
 const loading = ref(false);
-let loadedKey = "";
+let generation = 0;
 watch(
   () => props.job.id,
   () => {
@@ -32,41 +32,53 @@ const evidence = computed(() => [
   ),
 ]);
 watch(
-  () => [
-    props.job.id,
-    page.value,
-    Math.min(50, Math.max(0, props.job.eventCount - (page.value - 1) * 50)),
-    props.job.finishedAt,
-    retry.value,
-  ],
-  async (_, __, cleanup) => {
-    let current = true;
-    cleanup(() => {
-      current = false;
-    });
+  [() => props.job.id, page],
+  () => {
+    ++generation;
+    events.value = [];
     error.value = "";
-    const key = props.job.id + "/" + page.value;
-    if (key !== loadedKey) {
-      events.value = [];
-      loadedKey = key;
-    }
-    const offset = (page.value - 1) * 50;
-    const after = offset + events.value.length;
-    if (events.value.length === 50 || after >= props.job.eventCount) {
-      loading.value = false;
-      return;
-    }
-    loading.value = true;
-    try {
-      const value = await api.jobEvents(props.job.id, after);
-      if (current)
-        events.value = [...events.value, ...value.items].slice(0, 50);
-    } catch (e) {
-      if (current) error.value = errorText(e);
-    } finally {
-      if (current) loading.value = false;
-    }
+    loading.value = false;
   },
+  { flush: "sync" },
+);
+onUnmounted(() => {
+  ++generation;
+});
+async function loadEvents() {
+  if (loading.value) return;
+  const current = generation;
+  const id = props.job.id;
+  const offset = (page.value - 1) * 50;
+  loading.value = true;
+  error.value = "";
+  try {
+    // Summary polling may append events while this read is pending. Keep the
+    // response and catch up serially; only changing job/page invalidates it.
+    while (
+      events.value.length < 50 &&
+      offset + events.value.length < props.job.eventCount
+    ) {
+      const value = await api.jobEvents(id, offset + events.value.length);
+      if (current !== generation) return;
+      events.value = [...events.value, ...value.items].slice(0, 50);
+      if (!value.items.length) break;
+    }
+  } catch (e) {
+    if (current === generation) error.value = errorText(e);
+  } finally {
+    if (current === generation) loading.value = false;
+  }
+}
+watch(
+  [
+    () => props.job.id,
+    page,
+    () =>
+      Math.min(50, Math.max(0, props.job.eventCount - (page.value - 1) * 50)),
+    () => props.job.finishedAt,
+    retry,
+  ],
+  loadEvents,
   { immediate: true },
 );
 </script>

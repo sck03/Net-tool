@@ -152,7 +152,7 @@ func (s *Store) ImportFrom(ctx context.Context, reader io.Reader, password strin
 	source := &io.LimitedReader{R: reader, N: MaxBackupFileSize + 1}
 	header := make([]byte, backupHeaderSize)
 	if _, err := io.ReadFull(source, header); err != nil || string(header[:5]) != backupMagic {
-		return fmt.Errorf("备份格式无效；仅支持当前 NWBK7 格式")
+		return fmt.Errorf("备份格式无效；仅支持当前 %s 格式", backupMagic)
 	}
 	aead := backupCipher(password, header[5:21])
 	tx, err := s.db.BeginTx(ctx, nil)

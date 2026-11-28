@@ -157,6 +157,11 @@ test("connection modal traps keyboard focus and preserves saved settings after f
 test("backup import refreshes storage statistics and rejects an older response", async ({
   page,
 }) => {
+  await page.route("**/api/Info", async (route) => {
+    const body = await (await route.fetch()).json();
+    body.result.mode = "desktop";
+    await route.fulfill({ json: body });
+  });
   await page.goto("/");
   let reads = 0;
   const first = barrier();
@@ -172,6 +177,7 @@ test("backup import refreshes storage statistics and rejects an older response",
         result: {
           databaseBytes: (call === 1 ? 1 : 3) * 1048576,
           recordBytes: 0,
+          reclaimableBytes: 0,
           records: { snapshot: call === 1 ? 0 : 17 },
         },
       },

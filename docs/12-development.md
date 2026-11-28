@@ -1,6 +1,6 @@
 # 开发、构建与扩展
 
-版本：0.2.0-review.33。工具链 Go 1.27.3 / Node 24.18.0 / npm 11.16.0 / Python 3.13.3。运行发行 EXE 不需要开发工具。架构和前端维护要求见 [项目维护规范](35-project-maintenance.md)。
+版本：0.2.0-review.34。工具链 Go 1.27.3 / Node 24.18.0 / npm 11.16.0 / Python 3.13.3。运行发行 EXE 不需要开发工具。架构和前端维护要求见 [项目维护规范](35-project-maintenance.md)。
 
 ## 构建和检查
 
@@ -85,7 +85,7 @@ Repository.Records 是有界驻留的读取迭代器；消费循环中不要再�
 
 ## 数据与恢复
 
-当前 `user_version=10`，只接受当前格式或新空目录。History 按类型/设备/序号分页；id 为空表示全部设备（含已删除档案），cursor 首页为空，返回 items/next。JobSummary 不含事件字段，JobEvents(id, after) 返回最多 50 条事件及 next/total，after 为已读取序号。Connect/Collect/Snapshot 返回 SnapshotView，不含原文字段；SnapshotSource 解密指定来源或其同快照引用。Sessions 只返回活动连接或手工租约，缺席表示未连接。NWBK8 验证事件顺序、完整快照来源及身份唯一性；恢复仅进入空库，完成结果保留、中断结果未知。见 [当前契约](40-lifecycle-index-maintenance.md)。
+当前 `user_version=11`，只接受当前格式或新空目录。History 按类型/设备/序号分页；id 为空表示全部设备（含已删除档案），cursor 首页为空，返回 items/next。JobSummary 不含事件字段，JobEvents(id, after) 返回最多 50 条事件及 next/total，after 为已读取序号。Connect/Collect/Snapshot 返回 SnapshotView，不含原文字段；SnapshotSource 解密指定来源或其同快照引用。Sessions 只返回活动连接或手工租约，缺席表示未连接。NWBK8 验证事件顺序、完整快照来源及身份唯一性；恢复仅进入空库，完成结果保留、中断结果未知。见 [当前契约](03-architecture.md)。
 
 备份基准：`go test ./internal/storage -run '^$' -bench BenchmarkBackupExport -benchmem -benchtime=3x -count=3`。100 条各 64 KiB，包含加密存储读取和 Argon2id，不含建库。固定查询 RunQuery 返回结果 ID 和首个 TextPage，QueryPage 按 ID 读取后续页，ReleaseQuery 释放结果；前端每次只持有一页。手工 Open/Read/WriteTerminal 契约独立。
 
@@ -111,7 +111,7 @@ review.19 终端基准：`go test ./internal/session/terminal -run '^$' -bench B
 
 ## 定向验证与共享工具链
 
-`./scripts/build.ps1 -Package -Validation Targeted` 运行 application/storage/audit/cli/bridge 与架构回归和 vet，再检查文档/目录并构建。默认 Full 保留完整 Go 检查；Playwright 按变更选择文件。`-GoBinary` 可指定 Go，否则优先 PATH，再使用 go.mod 指定的共享 toolchain 缓存；构建不依赖 work/toolchain 副本。`./scripts/clean_workspace.ps1` 默认预览已知旧产物；显式 `-Apply` 才删除，`-KeepToolchain` 可明确跳过工具链副本，保留当前程序、依赖及现场资料。本轮执行结果与清理记录见 [验证记录](review.29-checks.md)。
+`./scripts/build.ps1 -Package -Validation Targeted` 运行 application/storage/audit/cli/bridge 与架构回归和 vet，再检查文档/目录并构建。默认 Full 保留完整 Go 检查；Playwright 按变更选择文件。`-GoBinary` 可指定 Go，否则优先 PATH，再使用 go.mod 指定的共享 toolchain 缓存；构建不依赖 work/toolchain 副本。`./scripts/clean_workspace.ps1` 默认预览已知旧产物；显式 `-Apply` 才删除，`-KeepToolchain` 可明确跳过工具链副本，保留当前程序、依赖及现场资料。本轮执行结果与清理记录见 [验证记录](review.34-checks.md)。
 
 bridge/contract_test.go 对照前端方法/参数及 Plan、Job、Snapshot DTO；TypeScript 在调用点推断参数和结果。新增 API 修改桥接、shared/api.ts 和 review 允许表，再从仓库根运行 `go run ./cmd/contract`，不要手改 generated-contract.ts。
 
@@ -123,4 +123,4 @@ review.30 的基础 CI 在生命周期、恢复和边界回归中加入 `tests/s
 
 新建调用必须使用 `SaveDevice(device, requestID)`，requestID 为一次创建流程固定的 32 位十六进制字符串；编辑传空串。前端 Device(id) 返回可空结果，只有 null 表示已确认不存在，不要把网络/数据库错误映射为不存在。修改此契约后执行 `go run ./cmd/contract`，不保留旧签名适配层。当前数据库版本 11、备份 NWBK8；旧测试库应清除并重新生成，真实用户数据不由启动流程自动删除。
 
-review.33 的相邻回归可选 `inventory.spec.ts`、`connection-regressions.spec.ts`、`resilience.spec.ts`、`reconciliation.spec.ts`、`lifecycle.spec.ts`、`stability.spec.ts`。实际执行数量和必要的终端补充场景见当前验证记录，不要求日常修改运行完整矩阵。清理脚本现覆盖已确认的 `work/analysis-review*`、`analysis-retry-results` 及 `review33-*` 审阅产物，不遍历删除未知数据目录。
+review.34 定向回归使用 `state-ownership.spec.ts`，以及 history/lifecycle/connection-regressions 中受影响的分页与统计场景；后端覆盖 simulator、application、bridge、architecture，备份按名称筛选 storage 回归，终端按名称执行 race。实际范围见 [本轮记录](review.34-checks.md)，不要求日常修改运行完整矩阵。清理脚本覆盖明确命名的 `work/analysis-review-YYYYMMDD`、`ci-review-*`、`review数字-*` 等审阅产物，不遍历删除未知数据目录。

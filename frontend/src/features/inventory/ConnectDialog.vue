@@ -15,6 +15,8 @@ const props = defineProps<{
   device: Device;
   manual?: boolean;
   connected?: boolean;
+  terminalCount?: number;
+  terminalLimit?: number;
 }>();
 const emit = defineEmits<{
   changed: [Device];
@@ -111,6 +113,14 @@ async function probe() {
 }
 async function connect() {
   if (busy.value) return;
+  if (
+    props.manual &&
+    props.terminalLimit &&
+    (props.terminalCount || 0) >= props.terminalLimit
+  ) {
+    error.value = `最多同时保留 ${props.terminalLimit} 个手工终端，请先关闭一个终端。`;
+    return;
+  }
   busy.value = true;
   error.value = "";
   try {
@@ -127,13 +137,13 @@ async function connect() {
                 passphrase: credentials.value.passphrase,
               }),
         };
-    if (props.manual && props.connected) await api.disconnect(form.value.id);
     if (ep.kind === "ssh") {
       if (candidate.value) {
         if (!trust.value) throw new Error("请先与可信来源核对并确认指纹");
         ep.fingerprint = candidate.value;
       }
       if (!ep.fingerprint) throw new Error("请先读取并核对主机指纹");
+      if (props.manual && props.connected) await api.disconnect(form.value.id);
       form.value = await api.saveConnection(
         form.value.id,
         ep.id,
@@ -182,6 +192,10 @@ async function connect() {
         <fieldset :disabled="busy" class="form-fields">
           <p v-if="manual" class="notice warning">
             手工终端可直接修改设备，输入立即发送。打开时接管设备连接，旧计划失效；退出后请重新连接并采集。手工操作不会自动验证或保存。
+          </p>
+          <p v-if="manual && terminalLimit" class="notice" role="status">
+            手工终端 {{ terminalCount || 0 }} /
+            {{ terminalLimit }}；达到上限后请先关闭一个终端。
           </p>
           <label
             >接入端点<select v-model="endpoint" :disabled="busy">
@@ -283,7 +297,15 @@ async function connect() {
           <footer>
             <button type="button" :disabled="busy" @click="emit('close')">
               取消</button
-            ><button class="primary" :disabled="busy">
+            ><button
+              class="primary"
+              :disabled="
+                busy ||
+                (manual &&
+                  !!terminalLimit &&
+                  (terminalCount || 0) >= terminalLimit)
+              "
+            >
               {{ busy ? "正在连接…" : manual ? "打开手工终端" : "连接并读取" }}
             </button>
           </footer>
