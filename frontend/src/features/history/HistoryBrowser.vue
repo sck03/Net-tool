@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, shallowRef } from "vue";
 import { api, errorText } from "../../shared/api";
 import type {
   JobSummary,
@@ -10,12 +10,12 @@ import HistoryPanel from "./HistoryPanel.vue";
 import ConfigText from "../config/ConfigText.vue";
 import type { JobTracker } from "./useJobTracker";
 const props = defineProps<{ tracker: JobTracker }>();
-const jobs = ref<JobSummary[]>([]);
+const jobs = shallowRef<JobSummary[]>([]);
 const currentJobs = computed(() => jobs.value.map(props.tracker.resolve));
-const snapshots = ref<SnapshotSummary[]>([]);
+const snapshots = shallowRef<SnapshotSummary[]>([]);
 const next = ref({ jobs: "", snapshots: "" });
 const loading = ref({ jobs: false, snapshots: false });
-const snapshot = ref<SnapshotView>();
+const snapshot = shallowRef<SnapshotView>();
 const error = ref("");
 let disposed = false;
 onUnmounted(() => {
@@ -43,6 +43,7 @@ let request = 0;
 async function view(id: string) {
   const serial = ++request;
   error.value = "";
+  snapshot.value = undefined;
   try {
     const value = await api.snapshot(id);
     if (serial === request) snapshot.value = value;

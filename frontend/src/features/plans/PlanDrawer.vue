@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import ResourcePager from "../../shared/ResourcePager.vue";
-import type { Plan } from "../../shared/types";
+import type { PlanView } from "../../shared/types";
 import Icon from "../../shared/Icon.vue";
 import ModalFrame from "../../shared/ModalFrame.vue";
 const props = defineProps<{
-  plan: Plan;
+  plan: PlanView;
   busy: boolean;
   saveRequested?: boolean;
   readOnly?: boolean;

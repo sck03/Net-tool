@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io/fs"
@@ -82,16 +83,14 @@ func main() {
 				fail(500, "internal error")
 			}
 		}()
-		var args []json.RawMessage
-		requestLimit := int64(1 << 20)
-		if name == "ReviewConfigs" {
-			// 16 configs of 512 KiB plus JSON escaping and metadata. The audit
-			// validates decoded field sizes independently of this transport cap.
-			requestLimit = 50 << 20
-		}
-		decoder := json.NewDecoder(http.MaxBytesReader(w, req.Body, requestLimit))
-		if err := decoder.Decode(&args); err != nil {
-			fail(400, "invalid request")
+		args, err := decodeArguments(w, req, name)
+		if err != nil {
+			var oversized *http.MaxBytesError
+			if errors.As(err, &oversized) {
+				fail(http.StatusRequestEntityTooLarge, fmt.Sprintf("请求体超过 %d MiB 上限", oversized.Limit>>20))
+			} else {
+				fail(http.StatusBadRequest, "invalid request")
+			}
 			return
 		}
 		method := reflect.ValueOf(r.App).MethodByName(name)

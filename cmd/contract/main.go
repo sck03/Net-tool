@@ -50,7 +50,7 @@ func domainEnums() map[string][]string {
 	return enums
 }
 
-var names = map[string]string{"Interface": "Port", "Entry": "CommandReference"}
+var names = map[string]string{"Entry": "CommandReference"}
 
 func typeName(t reflect.Type) string {
 	if n := names[t.Name()]; n != "" {

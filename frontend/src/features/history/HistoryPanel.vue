@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { onUnmounted, ref } from "vue";
+import { onUnmounted, ref, shallowRef } from "vue";
 import type {
   JobSummary,
   SnapshotSummary,
-  Plan,
+  PlanView,
   AppliedState,
   VerifiedState,
   PersistedState,
@@ -27,7 +27,7 @@ const emit = defineEmits<{
   latest: [];
 }>();
 const open = ref("");
-const storedPlan = ref<Plan>();
+const storedPlan = shallowRef<PlanView>();
 const error = ref("");
 let planRequest = 0;
 onUnmounted(() => {
@@ -36,6 +36,7 @@ onUnmounted(() => {
 async function showPlan(id: string) {
   const request = ++planRequest;
   error.value = "";
+  storedPlan.value = undefined;
   try {
     const value = await api.storedPlan(id);
     if (request === planRequest) storedPlan.value = value;

@@ -16,7 +16,8 @@ declare global {
 // explicit request. Never retry a mutation or mix desktop and review transports.
 let tokenRequest: Promise<string> | undefined;
 function reviewToken() {
-  return (tokenRequest ??= fetch("/review-token", {
+  if (tokenRequest) return tokenRequest;
+  const pending = fetch("/review-token", {
     credentials: "same-origin",
   })
     .then(async (response) => {
@@ -25,9 +26,11 @@ function reviewToken() {
       return response.text();
     })
     .catch((error) => {
-      tokenRequest = undefined;
+      if (tokenRequest === pending) tokenRequest = undefined;
       throw error;
-    }));
+    });
+  tokenRequest = pending;
+  return pending;
 }
 async function call<K extends keyof BridgeContract>(
   method: K,
@@ -45,12 +48,18 @@ async function call<K extends keyof BridgeContract>(
       ...args,
     );
   } else {
-    const token = await reviewToken();
+    const pendingToken = reviewToken();
+    const token = await pendingToken;
     const r = await fetch("/api/" + method, {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Review-Token": token },
       body: JSON.stringify(args),
     });
+    if (r.status === 403) {
+      // A response from an older token must not evict a freshly fetched one.
+      if (tokenRequest === pendingToken) tokenRequest = undefined;
+      throw new Error("审阅服务认证已失效，请重新操作；当前请求未自动重试。");
+    }
     const data = await r.json();
     if (!r.ok || data.error) throw new Error(data.error || "请求失败");
     result = data.result;

@@ -8,37 +8,35 @@ import (
 	"strings"
 )
 
-// Presentation copies retain the sealed digest. Only the original stored plan
-// can be executed; redaction must never reseal or mutate that original.
-func redactPlan(p domain.Plan) domain.Plan {
-	p.Diff = slices.Clone(p.Diff)
-	for i := range p.Diff {
-		p.Diff[i].Resource = cli.Redact(p.Diff[i].Resource)
-		p.Diff[i].Before = cli.Redact(p.Diff[i].Before)
-		p.Diff[i].After = cli.Redact(p.Diff[i].After)
+// Only the original stored plan can be executed. Keep its sealed digest while
+// projecting the fields needed for review, without copying intents or secrets.
+func redactPlan(p domain.Plan) PlanView {
+	view := PlanView{
+		ID: p.ID, DeviceID: p.DeviceID, SnapshotID: p.SnapshotID, Identity: p.Identity,
+		ProfileVersion: p.ProfileVersion, Kind: p.Kind, Executable: p.Executable,
+		BlockReason: cli.Redact(p.BlockReason), Digest: p.Digest,
+		Diff: slices.Clone(p.Diff), Steps: make([]PlanStep, len(p.Steps)),
+		Warnings: slices.Clone(p.Warnings),
 	}
-	p.Steps = slices.Clone(p.Steps)
-	for i := range p.Steps {
-		step := &p.Steps[i]
-		step.Command, step.Purpose = cli.Redact(step.Command), cli.Redact(step.Purpose)
-		step.Replies = slices.Clone(step.Replies)
-		for k := range step.Replies {
-			step.Replies[k].Answer = cli.Redact(step.Replies[k].Answer)
+	for i := range view.Diff {
+		diff := &view.Diff[i]
+		diff.Resource = cli.Redact(diff.Resource)
+		diff.Before = cli.Redact(diff.Before)
+		diff.After = cli.Redact(diff.After)
+	}
+	for i, step := range p.Steps {
+		view.Steps[i] = PlanStep{
+			Command: cli.Redact(step.Command), Purpose: cli.Redact(step.Purpose),
+			Replies: make([]PlanReply, len(step.Replies)),
+		}
+		for k, reply := range step.Replies {
+			view.Steps[i].Replies[k].Answer = cli.Redact(reply.Answer)
 		}
 	}
-	p.Warnings = slices.Clone(p.Warnings)
-	for i := range p.Warnings {
-		p.Warnings[i] = cli.Redact(p.Warnings[i])
+	for i := range view.Warnings {
+		view.Warnings[i] = cli.Redact(view.Warnings[i])
 	}
-	p.Intent.Interfaces = slices.Clone(p.Intent.Interfaces)
-	for i := range p.Intent.Interfaces {
-		if text := p.Intent.Interfaces[i].Description; text != nil {
-			value := cli.Redact(*text)
-			p.Intent.Interfaces[i].Description = &value
-		}
-	}
-	p.BlockReason = cli.Redact(p.BlockReason)
-	return p
+	return view
 }
 
 func redactJob(j domain.JobSummary) domain.JobSummary {
@@ -46,28 +44,28 @@ func redactJob(j domain.JobSummary) domain.JobSummary {
 	return j
 }
 
-func redactSnapshot(s domain.SnapshotView) domain.SnapshotView {
-	clone := s
-	clone.State.Interfaces = maps.Clone(s.State.Interfaces)
-	clone.State.VLANs = maps.Clone(s.State.VLANs)
-	clone.State.Routes = slices.Clone(s.State.Routes)
-	clone.State.Unknown = slices.Clone(s.State.Unknown)
-	clone.State.SSHUsers = slices.Clone(s.State.SSHUsers)
-	clone.Problems = slices.Clone(s.Problems)
-	for i, v := range clone.State.Unknown {
-		clone.State.Unknown[i] = cli.Redact(v)
+func redactSnapshot(s domain.SnapshotView) SnapshotView {
+	view := SnapshotView{
+		ID: s.ID, DeviceID: s.DeviceID, Identity: s.Identity, At: s.At,
+		Main: s.Main, Backup: s.Backup, Complete: s.Complete,
+		Problems: slices.Clone(s.Problems), RestoreScope: s.RestoreScope,
+		State: ResourceState{
+			Sysname: s.State.Sysname, SSHEnabled: s.State.SSHEnabled,
+			Interfaces: make(map[string]InterfaceView, len(s.State.Interfaces)),
+			VLANs:      maps.Clone(s.State.VLANs), Routes: slices.Clone(s.State.Routes),
+			SSHUsers: slices.Clone(s.State.SSHUsers),
+		},
 	}
-	for key, p := range clone.State.Interfaces {
-		p.Unknown = slices.Clone(p.Unknown)
-		p.Allowed = slices.Clone(p.Allowed)
-		p.Description = cli.Redact(p.Description)
-		for i, v := range p.Unknown {
-			p.Unknown[i] = cli.Redact(v)
+	for key, port := range s.State.Interfaces {
+		view.State.Interfaces[key] = InterfaceView{
+			Name: port.Name, Description: cli.Redact(port.Description), Enabled: port.Enabled,
+			Mode: port.Mode, AccessVLAN: port.AccessVLAN, PVID: port.PVID,
+			Allowed: slices.Clone(port.Allowed), IPv4: port.IPv4, Protected: port.Protected,
+			UnknownCount: len(port.Unknown),
 		}
-		clone.State.Interfaces[key] = p
 	}
-	for i, v := range clone.Problems {
-		clone.Problems[i] = strings.TrimSpace(cli.Redact(v))
+	for i := range view.Problems {
+		view.Problems[i] = strings.TrimSpace(cli.Redact(view.Problems[i]))
 	}
-	return clone
+	return view
 }

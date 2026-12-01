@@ -71,7 +71,7 @@ npm test
 
 CLI 基准：`go test ./internal/session/cli -run '^$' -bench BenchmarkExecuteLargeConfiguration -benchmem -benchtime=1x -count=3`。回放不能替代端到端吞吐、原生进程内存或长时稳定性验收。
 
-局部规划基准：`go test ./internal/adapters/comware -run '^$' -bench BenchmarkPlanSparseChange -benchmem -count=3`。分别使用 48/2048 接口、4094 VLAN，执行系统名或单接口描述修改；快照准备不计时，不包含采集、持久化、桥接和渲染。规划的局部结果表不能写回原观测，删除依赖仍需考虑未修改接口。
+局部规划基准：`go test ./internal/adapters/comware -run '^$' -bench BenchmarkPlanSparseChange -benchmem -count=3`。分别使用 48/512 接口、4094 VLAN，执行系统名或单接口描述修改；快照准备不计时，不包含采集、持久化、桥接和渲染。规划的局部结果表不能写回原观测，删除依赖仍需考虑未修改接口。
 
 review.12 VLAN 规划基准：`go test ./internal/adapters/comware -run '^$' -bench '^BenchmarkPlanTrunkVLANs$' -benchmem -benchtime=10x -count=3`。48 端口分别添加偶数、移除奇数 VLAN，覆盖集合与离散命令分批；不包含设备 I/O、存储或 UI。输入准备不计时。
 
@@ -124,3 +124,9 @@ review.30 的基础 CI 在生命周期、恢复和边界回归中加入 `tests/s
 新建调用必须使用 `SaveDevice(device, requestID)`，requestID 为一次创建流程固定的 32 位十六进制字符串；编辑传空串。前端 Device(id) 返回可空结果，只有 null 表示已确认不存在，不要把网络/数据库错误映射为不存在。修改此契约后执行 `go run ./cmd/contract`，不保留旧签名适配层。当前数据库版本 11、备份 NWBK9；旧测试库应清除并重新生成，真实用户数据不由启动流程自动删除。
 
 review.35 定向 UI 回归以 `takeover-stats.spec.ts` 为入口，并按名称选择 state-ownership/connection-regressions/workflows 的导入、认证、终端和接口场景；后端验证受影响包，race 只覆盖接管、容量和关闭状态。实际范围见 [本轮记录](review.35-checks.md)，不要求日常修改运行完整矩阵。清理脚本覆盖明确命名的 `work/analysis-review-YYYYMMDD`、`ci-review-*`、`review数字-*` 等审阅产物，不遍历删除未知数据目录。
+
+## review.38 定向验证
+
+`npm run typecheck` 同时检查 Vue/浏览器代码和 Playwright 辅助调用；Node 类型只配置在 tsconfig.tests.json，不进入浏览器全局类型。生成契约来自 bridge 的专用 DTO，而非内部完整证据。描述、请求预算、桥接投影的 Go 回归和受影响 UI 场景见 [本轮记录](review.38-checks.md)。
+
+CreatePlan 请求体上限 8 MiB，普通调用 1 MiB，离线配置检查 50 MiB；超限返回 413，尾随 JSON/超限空白也被拒绝。审阅服务重启后旧令牌失效，前端提示当前请求未重试，下次显式操作重新获取；不要给写入增加透明重试。

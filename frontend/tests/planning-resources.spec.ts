@@ -119,3 +119,42 @@ test("reopening an ended terminal at capacity reaches backend admission", async 
   );
   expect(attempts).toBe(1);
 });
+
+test("interface descriptions normalize trailing whitespace and still verify and save", async ({
+  page,
+}) => {
+  await createDevice(page, "UI-DESCRIPTION-" + Date.now());
+  for (const [input, expected] of [
+    [" Office-01 \u3000", " Office-01"],
+    ["   ", ""],
+  ]) {
+    await page.getByRole("tab", { name: "接口", exact: true }).click();
+    await page
+      .getByRole("button", { name: "GigabitEthernet1/0/1", exact: true })
+      .click();
+    await page.getByLabel("端口描述", { exact: true }).fill(input!);
+    const requested = page.waitForRequest("**/api/CreatePlan");
+    await page.getByRole("button", { name: "预览接口变更" }).click();
+    expect((await requested).postDataJSON()[2].interfaces[0].description).toBe(
+      expected,
+    );
+    await expect(page.getByRole("dialog")).toBeVisible();
+    if (!expected)
+      await expect(
+        page.getByText("undo description", { exact: true }),
+      ).toBeVisible();
+    await page.getByLabel("配置验证通过后保存整个运行配置").check();
+    await page.getByLabel("我已核对目标、影响范围和顺序命令").check();
+    await page.getByRole("button", { name: "执行已审阅计划" }).click();
+    await expect(page.locator(".job-summary").first()).toContainText(
+      "已验证并保存",
+    );
+    await page.getByRole("tab", { name: "接口", exact: true }).click();
+    await page
+      .getByRole("button", { name: "GigabitEthernet1/0/1", exact: true })
+      .click();
+    await expect(page.getByLabel("端口描述", { exact: true })).toHaveValue(
+      expected!,
+    );
+  }
+});

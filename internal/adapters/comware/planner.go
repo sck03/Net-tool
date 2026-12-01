@@ -6,15 +6,17 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"networkworkbench/internal/domain"
 )
 
 func (d Driver) Plan(s domain.SnapshotView, intent domain.Intent) (domain.Plan, error) {
-	p := domain.Plan{Kind: "change", Intent: intent, Steps: []domain.Step{}, Diff: []domain.Diff{}, Warnings: []string{"配置验证仅验证受支持字段，不证明业务流量全部可达。"}, Required: []string{"config.apply"}}
 	if err := domain.ValidateIntent(intent); err != nil {
-		return p, err
+		return domain.Plan{}, err
 	}
+	intent = normalizeDescriptions(intent)
+	p := domain.Plan{Kind: "change", Intent: intent, Steps: []domain.Step{}, Diff: []domain.Diff{}, Warnings: []string{"配置验证仅验证受支持字段，不证明业务流量全部可达。"}, Required: []string{"config.apply"}}
 	if !s.Complete {
 		return p, fmt.Errorf("采集不完整，请先解决读取问题")
 	}
@@ -370,4 +372,26 @@ func diffValue(value any) string {
 	default:
 		return fmt.Sprint(value)
 	}
+}
+
+// Readback trims trailing whitespace from configuration lines. Canonicalize only
+// explicitly supplied descriptions, after validation, and own any changed values
+// so the caller's intent and the observed snapshot remain untouched.
+func normalizeDescriptions(intent domain.Intent) domain.Intent {
+	cloned := false
+	for i, change := range intent.Interfaces {
+		if change.Description == nil {
+			continue
+		}
+		text := strings.TrimRightFunc(*change.Description, unicode.IsSpace)
+		if text == *change.Description {
+			continue
+		}
+		if !cloned {
+			intent.Interfaces = slices.Clone(intent.Interfaces)
+			cloned = true
+		}
+		intent.Interfaces[i].Description = &text
+	}
+	return intent
 }

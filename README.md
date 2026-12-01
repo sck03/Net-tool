@@ -2,11 +2,11 @@
 
 本地优先的 Windows 网络工程师工具，通过 Console 串口或 SSH 读取设备。Comware 5/7 提供配置规划与模拟闭环；新增华为 VRP 5/8、锐捷 RGOS 11/12 只读试验适配。
 
-**当前版本：0.2.0-review.37，可构建的桌面审阅版。** 已实现应用程序、加密存储、连接层、Comware 资源规划、普通变更、清空重开局、模拟设备、界面与自动化测试。**真实设备认证组合仍为 0**：MSR3610-X1-DP、S5120-28C-EI 的完整固件与现场测试尚缺，真实设备自动写入、保存和清空保持关闭。模拟器可完整演练这些操作。
+**当前版本：0.2.0-review.38，可构建的桌面审阅版。** 已实现应用程序、加密存储、连接层、Comware 资源规划、普通变更、清空重开局、模拟设备、界面与自动化测试。**真实设备认证组合仍为 0**：MSR3610-X1-DP、S5120-28C-EI 的完整固件与现场测试尚缺，真实设备自动写入、保存和清空保持关闭。模拟器可完整演练这些操作。
 
 ## 运行与审阅
 
-双击根目录 `Build-Portable.cmd`，或执行 `./scripts/build-portable.ps1`，即可验证、编译并生成 Windows x64 绿色便携版（构建机器需要下述工具链）。输出 `build/release/NetWorkbench-0.2.0-review.37-windows-amd64-portable.zip`；同时保留含完整源码的审阅 ZIP。
+双击根目录 `Build-Portable.cmd`，或执行 `./scripts/build-portable.ps1`，即可验证、编译并生成 Windows x64 绿色便携版（构建机器需要下述工具链）。输出 `build/release/NetWorkbench-0.2.0-review.38-windows-amd64-portable.zip`；同时保留含完整源码的审阅 ZIP。
 
 解压便携 ZIP 到可写目录，双击 `NetWorkbench.exe`。随包 `portable.txt` 将数据和浏览器缓存定位到 EXE 旁的 `data/`；无需安装本程序或管理员权限。目标电脑需要 Microsoft Edge WebView2 Runtime，不需要 Go、Node、Python；本包不捆绑或自动安装运行时。跨电脑/用户迁移使用加密备份导出导入。
 
@@ -25,7 +25,7 @@ review.22 增加按端点启用的旧设备 SSH 兼容选项，指纹探测和�
 
 **已内置基础手工终端。** 在“手工终端 → 打开手工终端”中通过 SSH/Console 直接登录并输入命令，支持控制键、ANSI/VT、搜索、复制及粘贴审阅。采用 xterm.js，参考 Tabby 等开源终端；无需安装 PuTTY。手工会话独占设备，关闭后重新连接并采集。真实手工输入已开放，自动化写入仍独立认证；功能、边界与验收见 [本轮交付](docs/18-manual-terminal.md)。
 
-review.37 补齐 DHCP 地址范围摘要与前端分页/导出，修正用户类池、静态绑定及无效范围的检查；大配置按地址、网段与区间索引处理。43 个桥接方法均有前端适配检查，审阅启动合并令牌请求，桌面接口缺失明确报告版本不一致。当前 SQLite v12 / NWBK9，仅接受当前格式或新空目录，不迁移旧应用格式。见 [当前设计](docs/49-dhcp-review-contract.md)、[维护规范](docs/35-project-maintenance.md)和[本轮验证](docs/review.37-checks.md)。
+review.38 修复接口描述末尾空白导致的核验失败、审阅服务大意图请求限制、令牌重启失效及测试终端清理签名漂移。计划/快照采用独立界面 DTO，移除无消费者的执行数据和未建模原文；只读列表与计划使用浅响应式。当前 SQLite v12 / NWBK9，仅接受当前格式或新空目录，不迁移旧应用格式。见 [当前设计](docs/50-presentation-request-consistency.md)、[维护规范](docs/35-project-maintenance.md)和[本轮验证](docs/review.38-checks.md)。
 
 ## 开发
 
@@ -50,6 +50,7 @@ npm test
 
 | 文档 | 内容 |
 |---|---|
+| [界面读模型与请求一致性](docs/50-presentation-request-consistency.md) / [验证](docs/review.38-checks.md) | 描述规范化、请求预算、令牌恢复、只读 DTO 与精简清理 |
 | [DHCP 与前后端契约](docs/49-dhcp-review-contract.md) / [验证](docs/review.37-checks.md) | 地址范围摘要、用户类池语义、静态绑定、区间检索、接口适配与清理 |
 | [本轮规划与资源预算](docs/48-planning-resource-budgets.md) / [验证](docs/review.36-checks.md) | 完整快照门槛、接口能力契约、规划读模型、连接与导入预算 |
 | [审阅总览](docs/00-review.md) | 本次交付与关键决策 |

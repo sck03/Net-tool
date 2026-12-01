@@ -1,4 +1,17 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, type APIRequestContext } from "@playwright/test";
+
+import type { BridgeContract, Device } from "../src/shared/generated-contract";
+
+export function reviewClient(request: APIRequestContext, token: string) {
+  return <K extends keyof BridgeContract>(
+    method: K,
+    args: Parameters<BridgeContract[K]>,
+  ) =>
+    request.post("/api/" + method, {
+      headers: { "X-Review-Token": token },
+      data: args,
+    });
+}
 
 export const endpoint = {
   id: "",
@@ -27,24 +40,21 @@ export async function createDevice(
   page: Page,
   name: string,
   platform = "comware5",
-) {
+): Promise<Device> {
   await page.goto("/");
   const token = await (await page.request.get("/review-token")).text();
-  const response = await page.request.post("/api/SaveDevice", {
-    headers: { "X-Review-Token": token },
-    data: [
-      {
-        id: "",
-        name,
-        group: "UI 验证",
-        platform,
-        endpoints: [endpoint],
-        protectedInterfaces: [],
-        createdAt: "",
-      },
-      crypto.randomUUID().replaceAll("-", ""),
-    ],
-  });
+  const response = await reviewClient(page.request, token)("SaveDevice", [
+    {
+      id: "",
+      name,
+      group: "UI 验证",
+      platform,
+      endpoints: [endpoint],
+      protectedInterfaces: [],
+      createdAt: "",
+    },
+    crypto.randomUUID().replaceAll("-", ""),
+  ]);
   expect(response.ok()).toBeTruthy();
   await page.reload();
   await page.getByRole("button", { name: new RegExp(name + " UI") }).click();

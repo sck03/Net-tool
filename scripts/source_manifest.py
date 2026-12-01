@@ -9,7 +9,7 @@ SOURCE_FILES = frozenset({
     '.gitignore', '.gitattributes', 'README.md', 'THIRD_PARTY_NOTICES.md',
     'Build-Portable.cmd', 'go.mod', 'go.sum', 'wails.json', 'main_windows.go',
     'frontend/assets.go', 'frontend/index.html', 'frontend/package.json',
-    'frontend/package-lock.json', 'frontend/tsconfig.json',
+    'frontend/package-lock.json', 'frontend/tsconfig.json', 'frontend/tsconfig.tests.json',
     'frontend/vite.config.ts', 'frontend/playwright.config.ts',
     'build/appicon.png', 'build/windows/icon.ico', 'build/windows/info.json',
     'build/windows/wails.exe.manifest', 'profiles/catalog.json',

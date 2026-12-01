@@ -172,6 +172,18 @@ export interface InterfaceIPv4Constraints {
   maxPrefixLength: number;
   hostPrefixInterfaces: string[];
 }
+export interface InterfaceView {
+  name: string;
+  description: string;
+  enabled: boolean;
+  mode: string;
+  accessVlan: number;
+  pvid: number;
+  allowed: number[];
+  ipv4: string;
+  protected: boolean;
+  unknownCount: number;
+}
 export type JobStatus =
   | "queued"
   | "preflight"
@@ -232,21 +244,24 @@ export interface PageSnapshotSummary {
 }
 export type PersistedState =
   "not_requested" | "not_attempted" | "unknown" | "confirmed";
-export interface Plan {
+export interface PlanReply {
+  answer: string;
+}
+export interface PlanStep {
+  command: string;
+  purpose: string;
+  replies?: PlanReply[];
+}
+export interface PlanView {
   id: string;
   deviceId: string;
   snapshotId: string;
   identity: Identity;
   profileVersion: string;
-  epoch: number;
-  sessionId: string;
   kind: string;
-  at: string;
-  intent: Intent;
   diff: Diff[];
-  steps: Step[];
+  steps: PlanStep[];
   warnings: string[];
-  required: string[];
   executable: boolean;
   blockReason: string;
   digest: string;
@@ -257,25 +272,17 @@ export interface Platform {
   vendor: string;
   capabilities: Capability[];
 }
-export interface Port {
-  name: string;
-  description: string;
-  enabled: boolean;
-  mode: string;
-  accessVlan: number;
-  pvid: number;
-  allowed: number[];
-  ipv4: string;
-  protected: boolean;
-  unknown: string[];
-}
 export interface QueryResultPage {
   id: string;
   content: TextPage;
 }
-export interface Reply {
-  pattern: string;
-  answer: string;
+export interface ResourceState {
+  sysname: string;
+  interfaces: Record<string, InterfaceView>;
+  vlans: Record<string, string>;
+  routes: Route[];
+  sshUsers: string[];
+  sshEnabled: boolean;
 }
 export interface Route {
   prefix: string;
@@ -331,29 +338,10 @@ export interface SnapshotView {
   at: string;
   main: ConfigFileInfo;
   backup: ConfigFileInfo;
-  state: State;
+  state: ResourceState;
   complete: boolean;
   problems: string[];
-  fingerprint: string;
   restoreScope: string;
-  runningDiffersFromMain: boolean;
-}
-export interface State {
-  sysname: string;
-  interfaces: Record<string, Port>;
-  vlans: Record<string, string>;
-  routes: Route[];
-  sshUsers: string[];
-  sshEnabled: boolean;
-  unknown: string[];
-}
-export interface Step {
-  restartPrompt?: string;
-  command: string;
-  secretRef?: string;
-  replies?: Reply[];
-  purpose: string;
-  effect: string;
 }
 export interface StorageStats {
   databaseBytes: number;
@@ -412,7 +400,7 @@ export interface BridgeContract {
     arg2: string,
     arg3: Intent,
     arg4: string,
-  ): Promise<Plan>;
+  ): Promise<PlanView>;
   DeleteDevice(arg1: string): Promise<void>;
   Device(arg1: string): Promise<Device | null>;
   Devices(): Promise<Device[]>;
@@ -439,7 +427,7 @@ export interface BridgeContract {
     arg5: number,
     arg6: SSHConnectionSettings | null,
   ): Promise<TerminalInfo>;
-  Plan(arg1: string): Promise<Plan>;
+  Plan(arg1: string): Promise<PlanView>;
   Platforms(): Promise<Platform[]>;
   PreviewMaintenance(): Promise<MaintenancePreview>;
   ProbeWithOptions(arg1: string, arg2: number, arg3: boolean): Promise<string>;
@@ -504,22 +492,11 @@ const models: Record<string, Shape> = {
     { endpoints: ["array", null], protectedInterfaces: ["array", null] },
   ],
   EventPage: ["object", { items: ["array", null] }],
-  Intent: [
-    "object",
-    {
-      vlans: ["array", null],
-      interfaces: ["array", "InterfaceChange"],
-      routes: ["array", null],
-    },
-  ],
-  InterfaceChange: [
-    "object",
-    { addVlans: ["array", null], removeVlans: ["array", null] },
-  ],
   InterfaceIPv4Constraints: [
     "object",
     { hostPrefixInterfaces: ["array", null] },
   ],
+  InterfaceView: ["object", { allowed: ["array", null] }],
   JobSummary: ["object", { evidenceSnapshotIds: ["array", null] }],
   MaintenancePreview: ["object", { candidates: ["map", null] }],
   MaintenanceResult: [
@@ -528,31 +505,30 @@ const models: Record<string, Shape> = {
   ],
   PageJobSummary: ["object", { items: ["array", "JobSummary"] }],
   PageSnapshotSummary: ["object", { items: ["array", null] }],
-  Plan: [
+  PlanStep: ["object", { replies: ["array", null] }],
+  PlanView: [
     "object",
     {
-      intent: "Intent",
       diff: ["array", null],
-      steps: ["array", "Step"],
+      steps: ["array", "PlanStep"],
       warnings: ["array", null],
-      required: ["array", null],
     },
   ],
   Platform: ["object", { capabilities: ["array", "Capability"] }],
-  Port: ["object", { allowed: ["array", null], unknown: ["array", null] }],
-  SessionInfo: ["object", { capabilities: ["array", "Capability"] }],
-  SnapshotView: ["object", { state: "State", problems: ["array", null] }],
-  State: [
+  ResourceState: [
     "object",
     {
-      interfaces: ["map", "Port"],
+      interfaces: ["map", "InterfaceView"],
       vlans: ["map", null],
       routes: ["array", null],
       sshUsers: ["array", null],
-      unknown: ["array", null],
     },
   ],
-  Step: ["object", { replies: ["array", null] }],
+  SessionInfo: ["object", { capabilities: ["array", "Capability"] }],
+  SnapshotView: [
+    "object",
+    { state: "ResourceState", problems: ["array", null] },
+  ],
   StorageStats: ["object", { records: ["map", null] }],
   TerminalOutput: ["object", { data: ["bytes"] }],
 };
@@ -563,7 +539,7 @@ const shapes: Record<keyof BridgeContract, Shape> = {
   Collect: "SnapshotView",
   CommandReference: ["array", null],
   Connect: "SnapshotView",
-  CreatePlan: "Plan",
+  CreatePlan: "PlanView",
   DeleteDevice: null,
   Device: "Device",
   Devices: ["array", "Device"],
@@ -578,7 +554,7 @@ const shapes: Record<keyof BridgeContract, Shape> = {
   Jobs: "PageJobSummary",
   MaintainStorage: "MaintenanceResult",
   OpenTerminal: null,
-  Plan: "Plan",
+  Plan: "PlanView",
   Platforms: ["array", "Platform"],
   PreviewMaintenance: "MaintenancePreview",
   ProbeWithOptions: null,

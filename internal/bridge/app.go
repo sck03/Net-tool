@@ -80,31 +80,31 @@ func (a *App) ForgetCredentials(id, endpoint string) (domain.Device, error) {
 	}
 	return a.service.ForgetCredentials(id, endpoint)
 }
-func (a *App) Connect(id, endpoint string, c domain.Credentials) (domain.SnapshotView, error) {
+func (a *App) Connect(id, endpoint string, c domain.Credentials) (SnapshotView, error) {
 	ctx, cancel := context.WithTimeout(a.ctx, 2*time.Minute)
 	defer cancel()
 	snap, err := a.service.Connect(ctx, id, endpoint, c)
 	return redactSnapshot(snap.View()), err
 }
 func (a *App) Disconnect(id string) error { return a.service.Disconnect(id) }
-func (a *App) Collect(id string) (domain.SnapshotView, error) {
+func (a *App) Collect(id string) (SnapshotView, error) {
 	ctx, cancel := context.WithTimeout(a.ctx, 2*time.Minute)
 	defer cancel()
 	snap, err := a.service.Collect(ctx, id)
 	return redactSnapshot(snap.View()), err
 }
-func (a *App) Snapshot(id string) (domain.SnapshotView, error) {
+func (a *App) Snapshot(id string) (SnapshotView, error) {
 	snap, err := a.service.SnapshotView(id)
 	return redactSnapshot(snap), err
 }
 func (a *App) Snapshots(id, cursor string) (domain.Page[domain.SnapshotSummary], error) {
 	return a.service.Snapshots(id, cursor)
 }
-func (a *App) CreatePlan(id, snapshot string, intent domain.Intent, kind string) (domain.Plan, error) {
+func (a *App) CreatePlan(id, snapshot string, intent domain.Intent, kind string) (PlanView, error) {
 	p, err := a.service.CreatePlan(id, snapshot, intent, kind)
 	return redactPlan(p), err
 }
-func (a *App) Plan(id string) (domain.Plan, error) {
+func (a *App) Plan(id string) (PlanView, error) {
 	p, err := a.service.Plan(id)
 	return redactPlan(p), err
 }

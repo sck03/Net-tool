@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures";
-import { createDevice, barrier, endpoint } from "./helpers";
+import { createDevice, barrier, endpoint, reviewClient } from "./helpers";
 
 test("save action preserves save intent and history exposes associated evidence", async ({
   page,
@@ -20,11 +20,7 @@ test("save action preserves save intent and history exposes associated evidence"
   await page.getByRole("button", { name: "查看变更前快照" }).click();
   await expect(page.locator(".config-output")).toContainText("sysname");
   const token = await (await page.request.get("/review-token")).text();
-  const post = (method: string, args: unknown[]) =>
-    page.request.post("/api/" + method, {
-      headers: { "X-Review-Token": token },
-      data: args,
-    });
+  const post = reviewClient(page.request, token);
   await post("Disconnect", [device.id]);
   await post("DeleteDevice", [device.id]);
   await page.reload();

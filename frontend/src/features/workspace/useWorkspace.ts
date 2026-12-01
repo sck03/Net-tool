@@ -7,7 +7,7 @@ import type {
   SnapshotView,
   SnapshotSummary,
   JobSummary,
-  Plan,
+  PlanView,
 } from "../../shared/types";
 
 // Own selection and read models here; forms and mutations stay in their features.
@@ -22,7 +22,7 @@ export function useWorkspace(reportError: (error: unknown) => void) {
   const jobsNext = ref("");
   const snapshotsNext = ref("");
   const moreLoading = ref({ jobs: false, snapshots: false });
-  const plan = ref<Plan>();
+  const plan = shallowRef<PlanView>();
   const invalidated = ref(new Map<string, string>());
   let selectionSerial = 0;
   let sessionSerial = 0;

@@ -17,6 +17,11 @@ func TestPlanPresentationRedactsWithoutChangingExecutableDigest(t *testing.T) {
 	if strings.Contains(string(body), "SYNTHETIC-ONLY-123") {
 		t.Fatal("secret reached plan presentation")
 	}
+	for _, field := range []string{`"intent"`, `"required"`, `"epoch"`, `"sessionId"`, `"secretRef"`, `"pattern"`, `"effect"`} {
+		if strings.Contains(string(body), field) {
+			t.Fatalf("execution-only field reached the UI: %s", field)
+		}
+	}
 	if !p.ValidDigest(view.Digest) || p.Diff[0].Before != description || *p.Intent.Interfaces[0].Description != description {
 		t.Fatal("presentation changed executable plan")
 	}
@@ -34,10 +39,13 @@ func TestRedactedSnapshotOwnsMutableFields(t *testing.T) {
 		},
 	}
 	redacted := redactSnapshot(original.View())
-	for _, value := range []string{redacted.Problems[0], redacted.State.Unknown[0], redacted.State.Interfaces["GE1"].Unknown[0], redacted.State.Interfaces["GE1"].Description} {
+	for _, value := range []string{redacted.Problems[0], redacted.State.Interfaces["GE1"].Description} {
 		if strings.Contains(value, "SECRET") {
 			t.Fatal("secret reached the UI", value)
 		}
+	}
+	if redacted.State.Interfaces["GE1"].UnknownCount != 1 {
+		t.Fatal("unmodeled interface protection was lost")
 	}
 	redacted.State.VLANs[10] = "Changed"
 	redacted.State.Routes[0].Prefix = "changed"
@@ -54,4 +62,36 @@ func TestSnapshotViewDoesNotExposeRawFields(t *testing.T) {
 	if err != nil || strings.Contains(string(body), "PRIVATE") || strings.Contains(string(body), `"raw"`) || strings.Contains(string(body), `"startupRaw"`) {
 		t.Fatalf("configuration leaked into structured view: %s %v", body, err)
 	}
+}
+
+func TestPresentationOmitsBulkyExecutionEvidence(t *testing.T) {
+	unknown := strings.Repeat("unmodeled setting ", 128)
+	state := domain.State{Interfaces: map[string]domain.Interface{"GE1": {Name: "GE1", Unknown: []string{unknown}}}, Unknown: []string{unknown}}
+	snapshot := domain.Snapshot{State: state}.View()
+	before, _ := json.Marshal(snapshot)
+	after, _ := json.Marshal(redactSnapshot(snapshot))
+	for _, field := range []string{`"unknown"`, `"fingerprint"`, `"runningDiffersFromMain"`} {
+		if strings.Contains(string(after), field) {
+			t.Fatalf("internal snapshot field reached the UI: %s", field)
+		}
+	}
+	if strings.Contains(string(after), unknown) || len(after) >= len(before)/2 {
+		t.Fatal("snapshot response still carries unmodeled evidence")
+	}
+	t.Logf("snapshot JSON: %d -> %d bytes", len(before), len(after))
+	intent := domain.Intent{Interfaces: make([]domain.InterfaceChange, 64)}
+	for i := range intent.Interfaces {
+		intent.Interfaces[i].AddVLANs = make([]int, domain.MaxVLANID)
+		for vlan := range intent.Interfaces[i].AddVLANs {
+			intent.Interfaces[i].AddVLANs[vlan] = vlan + 1
+		}
+	}
+	plan := domain.Plan{Intent: intent, Steps: []domain.Step{{Command: "port trunk permit vlan all", Purpose: "允许 VLAN"}}}
+	plan.Seal()
+	before, _ = json.Marshal(plan)
+	after, _ = json.Marshal(redactPlan(plan))
+	if len(after) >= len(before)/100 || !plan.ValidDigest(redactPlan(plan).Digest) {
+		t.Fatal("intent is duplicated in presentation or executable digest changed")
+	}
+	t.Logf("plan JSON with large intent: %d -> %d bytes", len(before), len(after))
 }

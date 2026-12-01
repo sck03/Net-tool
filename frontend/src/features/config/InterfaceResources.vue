@@ -77,7 +77,8 @@ function planPort() {
     const change: InterfaceChange = { name: p.name };
     if (description.value !== p.description) {
       validateText(description.value, 80, "端口描述");
-      change.description = description.value;
+      // Match the backend's Unicode whitespace rule; leading spaces are data.
+      change.description = description.value.replace(/\p{White_Space}+$/u, "");
     }
     if (enabled.value !== p.enabled) change.enabled = enabled.value;
     if (mode.value !== p.mode) change.mode = mode.value;
@@ -182,7 +183,8 @@ function planPort() {
                 placeholder="端口用途"
               /><small
                 :class="utf8Length(description) > 80 ? 'danger-text' : 'muted'"
-                >{{ utf8Length(description) }} / 80 字节（UTF-8）</small
+                >{{ utf8Length(description) }} / 80
+                字节（UTF-8）；末尾空白会移除，纯空白表示清除</small
               ></label
             ><label class="checkbox"
               ><input
@@ -238,7 +240,7 @@ function planPort() {
                 :disabled="!implemented(capabilities, 'interface.ipv4')"
                 placeholder="192.0.2.1/24；清空表示删除"
             /></label>
-            <p v-if="port.unknown.length" class="notice warning">
+            <p v-if="port.unknownCount" class="notice warning">
               此接口含未建模配置，二三层属性变更受到限制。
             </p>
             <p v-if="port.protected" class="notice warning">

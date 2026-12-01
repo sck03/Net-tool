@@ -3,14 +3,14 @@ import { api } from "../../shared/api";
 import type {
   Intent,
   JobSummary,
-  Plan,
+  PlanView,
   SnapshotView,
 } from "../../shared/types";
 
 type Context = {
   selected: Ref<string>;
   snapshot: Ref<SnapshotView | undefined>;
-  plan: Ref<Plan | undefined>;
+  plan: Ref<PlanView | undefined>;
   disabled: Readonly<Ref<boolean>>;
   guard: () => () => boolean;
   action: <T>(fn: () => Promise<T>) => Promise<T | undefined>;

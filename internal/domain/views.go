@@ -2,8 +2,8 @@ package domain
 
 import "strings"
 
-// SnapshotView contains structured evidence only. Configuration text is fetched
-// separately, one source at a time, and never crosses the bridge implicitly.
+// SnapshotView is internal structured evidence for planning and verification.
+// The bridge projects a smaller UI contract; source text is read separately.
 type SnapshotView struct {
 	ID                     string         `json:"id"`
 	DeviceID               string         `json:"deviceId"`

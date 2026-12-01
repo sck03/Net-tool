@@ -270,3 +270,9 @@ useInventory 独立承担库存读写合并：全量响应叠加请求期间的�
 ## review.37 DHCP 检查与接口契约
 
 离线审计增加独立 DHCP 解析及区间索引，前端范围组件消费生成 DTO 并复用分页；43 个桥接方法与前端 API 双向覆盖。配置冲突按地址/网段聚合，报告按解析规模预分配，前端使用浅响应式结果。设备编排与离线规则依旧分离，无新增迁移层或外部服务。见 [当前设计](49-dhcp-review-contract.md)。
+
+## review.38 界面读模型与请求一致性
+
+内部 domain.SnapshotView 继续承载规划/核验需要的完整结构化证据。bridge/views.go 的 SnapshotView、ResourceState、InterfaceView 只描述界面使用的字段：接口 unknownCount 替代未建模命令数组，全局 unknown、配置指纹及运行/启动比较标志不出桥。PlanView 保留目标、摘要、差异、可执行性与审阅步骤，执行租约、完整 Intent、Required 和秘密引用仅在领域计划与加密归档中。投影复制可变集合，脱敏不改变原计划及其 Digest。
+
+Comware 在验证原始输入后规范化明确指定的描述，按需复制意图，存储与执行核验都使用同一结果；页面不编译命令。审阅 HTTP 的请求解码与有界读取集中在 cmd/review/requests.go，业务资源预算仍由 domain 强制。前端令牌缓存按请求身份失效，不重发写请求。详见 [本轮设计](50-presentation-request-consistency.md)。
