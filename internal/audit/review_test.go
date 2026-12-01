@@ -173,9 +173,9 @@ func TestAuditFindingsAreBounded(t *testing.T) {
 	}
 }
 
-func TestAuditClassRangeDoesNotHideImplicitOrdinaryPool(t *testing.T) {
+func TestAuditClassRangeDoesNotInventOrdinaryPool(t *testing.T) {
 	r, err := ReviewConfigs(context.Background(), AuditInput{Devices: []AuditDevice{{Name: "router", Platform: "comware7", Config: "dhcp server ip-pool users\n network 10.44.0.0 mask 255.255.255.0\n class special range 10.44.0.200 10.44.0.220\nquit\n"}}, Reserved: []string{"10.44.0.10"}})
-	if err != nil || !hasFinding(r, "dhcp-static-overlap") {
+	if err != nil || hasFinding(r, "dhcp-static-overlap") || !hasFinding(r, "dhcp-no-public-range") {
 		t.Fatalf("%v %+v", err, r.Findings)
 	}
 }

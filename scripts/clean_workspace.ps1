@@ -1,5 +1,6 @@
-param([switch]$Apply, [switch]$KeepToolchain, [switch]$DevelopmentCache, [switch]$RuntimeOnly)
+param([switch]$Apply, [switch]$KeepToolchain, [switch]$DevelopmentCache, [switch]$RuntimeOnly, [switch]$ArchiveOnly)
 $ErrorActionPreference = 'Stop'
+if ($ArchiveOnly) { $RuntimeOnly = $true }
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $prefix = $projectRoot + [IO.Path]::DirectorySeparatorChar
 $workRoot = Join-Path $projectRoot 'work'
@@ -60,6 +61,24 @@ if ($DevelopmentCache) {
 # The simulator executable and source archive can be rebuilt from this checkout.
 $portableName = "NetWorkbench-$version-windows-amd64-portable.zip"
 $portablePath = Join-Path $releaseRoot $portableName
+if ($ArchiveOnly) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    if (-not (Test-Path -LiteralPath $portablePath -PathType Leaf)) { throw 'The current portable ZIP is required for archive-only cleanup.' }
+    $desktopPath = Join-Path $buildRoot 'bin/NetWorkbench.exe'
+    $archive = [IO.Compression.ZipFile]::OpenRead($portablePath)
+    try {
+        $entry = $archive.GetEntry('NetWorkbench.exe')
+        if (-not $entry) { throw 'The portable ZIP does not contain the desktop application.' }
+        if (Test-Path -LiteralPath $desktopPath -PathType Leaf) {
+            $stream = $entry.Open()
+            $hasher = [Security.Cryptography.SHA256]::Create()
+            try { $packedHash = [BitConverter]::ToString($hasher.ComputeHash($stream)).Replace('-', '') }
+            finally { $stream.Dispose(); $hasher.Dispose() }
+            if ($packedHash -ne (Get-FileHash -LiteralPath $desktopPath -Algorithm SHA256).Hash) { throw 'The portable ZIP differs from the desktop application; keep both.' }
+            $candidates.Add($desktopPath)
+        }
+    } finally { $archive.Dispose() }
+}
 if ($RuntimeOnly) {
     foreach ($relative in @('build/bin/NetWorkbench-review.exe', "build/release/NetWorkbench-$version-windows-amd64.zip")) {
         $path = Join-Path $projectRoot $relative
@@ -74,7 +93,7 @@ foreach ($relative in @('pending-delete','runtime-data')) {
 if ($Apply) {
     $running = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) })
     if ($running.Count) { throw 'Close workspace applications and tests before cleanup.' }
-    if (-not (Test-Path -LiteralPath (Join-Path $buildRoot 'bin/NetWorkbench.exe') -PathType Leaf)) { throw 'Build and keep the current desktop application before deleting old artifacts.' }
+    if (-not $ArchiveOnly -and -not (Test-Path -LiteralPath (Join-Path $buildRoot 'bin/NetWorkbench.exe') -PathType Leaf)) { throw 'Build and keep the current desktop application before deleting old artifacts.' }
     if ($RuntimeOnly -and -not (Test-Path -LiteralPath $portablePath -PathType Leaf)) { throw 'Build the current portable ZIP before runtime-only cleanup.' }
 }
 $deleted = 0L

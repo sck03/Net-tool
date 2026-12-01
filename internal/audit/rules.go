@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/netip"
 	"slices"
+	"sort"
 )
 
 func crossDeviceRules(ctx context.Context, input AuditInput, parsed []auditParsed, reserved []netip.Addr, add func(string, string, string, string), full func() bool) error {
@@ -28,53 +29,86 @@ func crossDeviceRules(ctx context.Context, input AuditInput, parsed []auditParse
 			}
 		}
 	}
-	all := []auditIP{}
+	addressCount := 0
+	for _, p := range parsed {
+		addressCount += len(p.ips)
+	}
+	all := make([]auditIP, 0, addressCount)
 	for _, p := range parsed {
 		all = append(all, p.ips...)
 	}
 
 	candidates := make([]netip.Addr, 0, len(reserved)+len(all))
-	candidateSet := make(map[netip.Addr]struct{}, len(reserved)+len(all))
-	addCandidate := func(a netip.Addr) {
-		if _, ok := candidateSet[a]; !ok {
-			candidateSet[a] = struct{}{}
+	const (
+		candidateReserved  = 1
+		candidateInterface = 2
+		candidateBinding   = 4
+	)
+	candidateSet := make(map[netip.Addr]uint8, len(reserved)+len(all))
+	addCandidate := func(a netip.Addr, source uint8) {
+		if candidateSet[a] == 0 {
 			candidates = append(candidates, a)
 		}
+		candidateSet[a] |= source
 	}
 	for _, a := range reserved {
-		addCandidate(a)
+		addCandidate(a, candidateReserved)
 	}
 	for _, ip := range all {
-		addCandidate(ip.prefix.Addr())
+		addCandidate(ip.prefix.Addr(), candidateInterface)
+	}
+	for _, p := range parsed {
+		for _, pool := range p.pools {
+			for _, address := range pool.bindings {
+				addCandidate(address, candidateBinding)
+			}
+		}
 	}
 
+	slices.SortFunc(candidates, func(a, b netip.Addr) int { return a.Compare(b) })
 	if err := addressConflictRules(ctx, all, add, full); err != nil {
 		return err
 	}
 
 	for i, p := range parsed {
+		bound := make(map[netip.Addr]bool)
+		for _, pool := range p.pools {
+			for _, a := range pool.bindings {
+				if bound[a] {
+					add("dhcp-binding-duplicate", "warning", input.Devices[i].Name, fmt.Sprintf("静态绑定地址 %s 出现在多个 DHCP 池中，请核实客户端归属。", a))
+				}
+				bound[a] = true
+				if candidateSet[a]&candidateReserved != 0 {
+					add("reserved-bound", "warning", input.Devices[i].Name, fmt.Sprintf("拟新增地址 %s 已在 DHCP 静态绑定中使用，请核实归属。", a))
+				}
+				if candidateSet[a]&candidateInterface != 0 {
+					add("dhcp-binding-interface", "warning", input.Devices[i].Name, fmt.Sprintf("静态绑定地址 %s 同时出现在接口配置中，请核实是否冲突。", a))
+				}
+			}
+		}
 		for _, pool := range p.pools {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			if !pool.prefix.IsValid() {
-				add("unparsed-pool", "warning", input.Devices[i].Name, "DHCP 池没有可识别的 network；未评估其地址分配范围。")
+			if len(pool.dynamic) == 0 {
 				continue
 			}
-			for index, a := range candidates {
-				if full() {
-					return ctx.Err()
-				}
-				if index%128 == 0 {
-					if err := ctx.Err(); err != nil {
-						return err
+			for _, span := range pool.dynamic {
+				first := sort.Search(len(candidates), func(i int) bool { return candidates[i].Compare(span.start) >= 0 })
+				for index := first; index < len(candidates) && candidates[index].Compare(span.end) <= 0; index++ {
+					if full() {
+						return ctx.Err()
 					}
-				}
-				if !pool.prefix.Contains(a) || slices.ContainsFunc(pool.excluded, func(s auditRange) bool { return s.contains(a) }) || slices.ContainsFunc(p.excluded, func(s auditRange) bool { return s.contains(a) }) {
-					continue
-				}
-				if !pool.explicitRange || slices.ContainsFunc(pool.ranges, func(s auditRange) bool { return s.contains(a) }) {
-					add("dhcp-static-overlap", "warning", input.Devices[i].Name, fmt.Sprintf("静态/拟新增地址 %s 落入 DHCP 池 %s 的候选分配范围且未识别到排除项。核查静态绑定与租约，并保留地址；冲突检测不能替代规划。", a, pool.prefix))
+					if index%128 == 0 {
+						if err := ctx.Err(); err != nil {
+							return err
+						}
+					}
+					a := candidates[index]
+					if bound[a] || containsAddress(pool.excluded, a) || containsAddress(p.excluded, a) {
+						continue
+					}
+					add("dhcp-static-overlap", "warning", input.Devices[i].Name, fmt.Sprintf("静态/拟新增地址 %s 落入 DHCP 池 %s（%s）的候选分配范围且未识别到排除项。核查静态绑定与租约，并保留地址；冲突检测不能替代规划。", a, pool.name, pool.prefix))
 				}
 			}
 		}
@@ -83,7 +117,7 @@ func crossDeviceRules(ctx context.Context, input AuditInput, parsed []auditParse
 		if full() {
 			return ctx.Err()
 		}
-		if slices.ContainsFunc(all, func(ip auditIP) bool { return ip.prefix.Addr() == a }) {
+		if candidateSet[a]&candidateInterface != 0 {
 			add("reserved-in-use", "warning", "拟新增静态地址", fmt.Sprintf("地址 %s 已出现在接口配置中，请核实归属。", a))
 		}
 		if !slices.ContainsFunc(all, func(ip auditIP) bool { return ip.prefix.Contains(a) }) {
@@ -94,65 +128,101 @@ func crossDeviceRules(ctx context.Context, input AuditInput, parsed []auditParse
 	return ctx.Err()
 }
 
-// Collapse repeated interfaces before comparing, and deduplicate by structured
-// conflict identity before formatting. The report cap also bounds this work.
+// Aggregate by address for duplicates, and by device/subnet for mask overlaps.
+// Equal-length subnets cannot overlap without being identical, so never compare
+// them pairwise. Each distinct subnet conflict is formatted just once.
 func addressConflictRules(ctx context.Context, all []auditIP, add func(string, string, string, string), full func() bool) error {
-	type addressKey struct {
+	type subnet struct {
 		device string
 		prefix netip.Prefix
 	}
-	type entry struct {
-		addressKey
-		count int
+	type network struct {
+		subnet
+		first    netip.Addr
+		multiple bool
 	}
-	positions := make(map[addressKey]int, len(all))
-	entries := make([]entry, 0, len(all))
+	type owner struct {
+		device string
+		count  int
+	}
+	addresses := make(map[netip.Addr][]owner, len(all))
+	addressOrder := make([]netip.Addr, 0, len(all))
+	deviceOrder := map[string]int{}
+	networks := make(map[subnet]int, len(all))
+	groups := [33][]network{}
+	counts := [33]int{}
 	for _, ip := range all {
-		key := addressKey{ip.device, ip.prefix}
-		if at, ok := positions[key]; ok {
-			entries[at].count++
+		counts[ip.prefix.Bits()]++
+	}
+	for bits, count := range counts {
+		groups[bits] = make([]network, 0, count)
+	}
+	for _, ip := range all {
+		if _, ok := deviceOrder[ip.device]; !ok {
+			deviceOrder[ip.device] = len(deviceOrder)
+		}
+		a := ip.prefix.Addr()
+		owners := addresses[a]
+		if owners == nil {
+			addressOrder = append(addressOrder, a)
+		}
+		at := slices.IndexFunc(owners, func(o owner) bool { return o.device == ip.device })
+		if at < 0 {
+			addresses[a] = append(owners, owner{ip.device, 1})
 		} else {
-			positions[key] = len(entries)
-			entries = append(entries, entry{key, 1})
+			owners[at].count++
+		}
+		key := subnet{ip.device, ip.prefix.Masked()}
+		bits := ip.prefix.Bits()
+		if at, ok := networks[key]; ok {
+			groups[bits][at].multiple = groups[bits][at].multiple || groups[bits][at].first != a
+		} else {
+			networks[key] = len(groups[bits])
+			groups[bits] = append(groups[bits], network{key, a, false})
 		}
 	}
-	type conflict struct {
-		first, second string
-		address       netip.Addr
-		a, b          netip.Prefix
+	orderedPair := func(a, b string) string {
+		if deviceOrder[a] > deviceOrder[b] {
+			a, b = b, a
+		}
+		return a + " / " + b
 	}
-	seen := make(map[conflict]struct{})
-	for i, a := range entries {
+	for _, address := range addressOrder {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		for j := i; j < len(entries); j++ {
-			if full() {
-				return ctx.Err()
-			}
-			if j == i && a.count < 2 {
-				continue
-			}
-			b := entries[j]
-			key := conflict{first: a.device, second: b.device}
-			duplicate := a.prefix.Addr() == b.prefix.Addr()
-			if duplicate {
-				key.address = a.prefix.Addr()
-			} else {
-				if a.prefix.Bits() == b.prefix.Bits() || !a.prefix.Overlaps(b.prefix) {
+		owners := addresses[address]
+		for i, a := range owners {
+			for j := i; j < len(owners); j++ {
+				if full() {
+					return ctx.Err()
+				}
+				if i == j && a.count < 2 {
 					continue
 				}
-				key.a, key.b = a.prefix.Masked(), b.prefix.Masked()
+				add("duplicate-address", "warning", orderedPair(a.device, owners[j].device), fmt.Sprintf("接口地址 %s 重复出现；须排除独立网络、VRF、虚拟网关或重复导入后再处理。", address))
 			}
-			if _, ok := seen[key]; ok {
-				continue
+		}
+	}
+	for bits, group := range groups {
+		for _, a := range group {
+			if err := ctx.Err(); err != nil {
+				return err
 			}
-			seen[key] = struct{}{}
-			device := a.device + " / " + b.device
-			if duplicate {
-				add("duplicate-address", "warning", device, fmt.Sprintf("接口地址 %s 重复出现；须排除独立网络、VRF、虚拟网关或重复导入后再处理。", key.address))
-			} else {
-				add("overlapping-masks", "warning", device, fmt.Sprintf("接口网段 %s 与 %s 重叠且掩码不同；核对广播域与终端掩码。", key.a, key.b))
+			for longer := bits + 1; longer < len(groups); longer++ {
+				for _, b := range groups[longer] {
+					if full() {
+						return ctx.Err()
+					}
+					if !a.prefix.Contains(b.prefix.Addr()) || (!a.multiple && !b.multiple && a.first == b.first) {
+						continue
+					}
+					first, second := a, b
+					if deviceOrder[first.device] > deviceOrder[second.device] {
+						first, second = second, first
+					}
+					add("overlapping-masks", "warning", orderedPair(first.device, second.device), fmt.Sprintf("接口网段 %s 与 %s 重叠且掩码不同；核对广播域与终端掩码。", first.prefix, second.prefix))
+				}
 			}
 		}
 	}

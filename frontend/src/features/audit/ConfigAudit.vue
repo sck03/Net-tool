@@ -1,34 +1,22 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, ref, shallowRef, watch } from "vue";
 import { api, errorText } from "../../shared/api";
-import type { AuditDevice, AuditReport } from "../../shared/audit";
+import type { AuditDevice, AuditReport } from "../../shared/types";
 import ResourcePager from "../../shared/ResourcePager.vue";
+import { useResourcePage } from "../../shared/useResourcePage";
+import DHCPRanges from "./DHCPRanges.vue";
 
 const devices = ref<AuditDevice[]>([
   { name: "设备 1", platform: "comware5", model: "", config: "" },
 ]);
 const reserved = ref("");
-const report = ref<AuditReport>();
-const addressPage = ref(1);
-const findingPage = ref(1);
-const addresses = computed(
-  () =>
-    report.value?.addresses.slice(
-      (addressPage.value - 1) * 50,
-      addressPage.value * 50,
-    ) || [],
+const report = shallowRef<AuditReport>();
+const { page: addressPage, visible: addresses } = useResourcePage(
+  computed(() => report.value?.addresses || []),
 );
-const findings = computed(
-  () =>
-    report.value?.findings.slice(
-      (findingPage.value - 1) * 50,
-      findingPage.value * 50,
-    ) || [],
+const { page: findingPage, visible: findings } = useResourcePage(
+  computed(() => report.value?.findings || []),
 );
-watch(report, () => {
-  addressPage.value = 1;
-  findingPage.value = 1;
-});
 const error = ref("");
 const busy = ref(false);
 let revision = 0;
@@ -60,6 +48,8 @@ async function load(event: Event, device: AuditDevice) {
   const file = element.files?.[0];
   element.value = "";
   if (!file) return;
+  report.value = undefined;
+  error.value = "";
   if (file.size > 512 * 1024) {
     error.value = "每份配置最多 512 KiB";
     return;
@@ -217,7 +207,7 @@ function download() {
       <p>
         结果是风险线索，不是部署许可或全量配置验证。报告包含地址和设备名称，请按内部网络资料保管。
       </p>
-      <div class="audit-table">
+      <div v-if="report.addresses.length" class="audit-table">
         <table>
           <thead>
             <tr>
@@ -242,6 +232,7 @@ function download() {
         :total="report.addresses.length"
         :page-size="50"
       />
+      <DHCPRanges :items="report.dhcp" />
       <article
         v-for="(finding, index) in findings"
         :key="index"

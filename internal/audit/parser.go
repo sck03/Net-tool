@@ -55,13 +55,12 @@ func parseDevice(ctx context.Context, d AuditDevice, p *auditParsed, add func(st
 	iface := ""
 	var pool *auditPool
 	defaults := 0
-	spans := 0
 	natUnbound, aclPresent := false, false
 	for raw := range strings.SplitSeq(d.Config, "\n") {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if len(p.ips) > 256 || len(p.pools) > 128 || len(p.routes) > 512 || len(p.servers) > 256 || spans > 1024 {
+		if len(p.ips) > 256 || len(p.pools) > 128 || len(p.routes) > 512 || len(p.servers) > 256 || p.spans > 1024 {
 			return fmt.Errorf("已解析资源超过离线检查上限，请缩小配置范围")
 		}
 		line := strings.TrimSpace(raw)
@@ -78,7 +77,10 @@ func parseDevice(ctx context.Context, d AuditDevice, p *auditParsed, add func(st
 		if len(f) == 0 {
 			continue
 		}
-		lower := strings.ToLower(strings.Join(f, " "))
+		lower := strings.ToLower(line)
+		if strings.ContainsAny(lower, "\t\r") || strings.Contains(lower, "  ") {
+			lower = strings.ToLower(strings.Join(f, " "))
+		}
 		if auditSecret.MatchString(lower) && (strings.Contains(lower, " simple ") || strings.HasPrefix(lower, "snmp-agent community ")) {
 			add("plaintext-secret", "warning", d.Name, "发现可能的明文凭据；避免共享配置原文，已公开使用的口令应更换。报告不会回显凭据。")
 		}
@@ -107,7 +109,10 @@ func parseDevice(ctx context.Context, d AuditDevice, p *auditParsed, add func(st
 		}
 		if strings.HasPrefix(lower, "dhcp server ip-pool ") {
 			iface = ""
-			pool = &auditPool{}
+			if len(f) != 4 || len(f[3]) > 63 {
+				return fmt.Errorf("DHCP 地址池名称无效或配置不完整")
+			}
+			pool = &auditPool{name: f[3]}
 			p.pools = append(p.pools, pool)
 			continue
 		}
@@ -153,57 +158,8 @@ func parseDevice(ctx context.Context, d AuditDevice, p *auditParsed, add func(st
 				add("invalid-mask", "warning", d.Name, "接口存在不能解析的 IPv4 掩码；检查输入是否完整、掩码是否连续。")
 			}
 		}
-		if pool != nil {
-			if strings.HasPrefix(lower, "network ") && len(f) >= 3 {
-				mask := f[2]
-				if mask == "mask" && len(f) >= 4 {
-					mask = f[3]
-				}
-				if prefix, ok := auditPrefix(f[1], mask); ok {
-					pool.prefix = prefix.Masked()
-				}
-			}
-			if strings.HasPrefix(lower, "address range ") && len(f) == 4 {
-				if span, ok := auditSpan(f[2], f[3]); ok {
-					pool.ranges = append(pool.ranges, span)
-					spans++
-					pool.explicitRange = true
-				}
-			}
-			if len(f) == 5 && f[0] == "class" && f[2] == "range" {
-				if span, ok := auditSpan(f[3], f[4]); ok {
-					pool.ranges = append(pool.ranges, span)
-					spans++
-				}
-			}
-			if strings.HasPrefix(lower, "forbidden-ip ") {
-				for _, s := range f[1:] {
-					if span, ok := auditSpan(s, s); ok {
-						pool.excluded = append(pool.excluded, span)
-						spans++
-					}
-				}
-			}
-			if strings.HasPrefix(lower, "forbidden-ip-range ") && len(f) >= 2 {
-				end := f[1]
-				if len(f) > 2 {
-					end = f[2]
-				}
-				if span, ok := auditSpan(f[1], end); ok {
-					pool.excluded = append(pool.excluded, span)
-					spans++
-				}
-			}
-		}
-		if strings.HasPrefix(lower, "dhcp server forbidden-ip ") && len(f) >= 4 {
-			end := f[3]
-			if len(f) > 4 {
-				end = f[4]
-			}
-			if span, ok := auditSpan(f[3], end); ok {
-				p.excluded = append(p.excluded, span)
-				spans++
-			}
+		if err := parseDHCP(d, p, pool, f, lower, add); err != nil {
+			return err
 		}
 		if strings.HasPrefix(lower, "ip route-static ") && len(f) >= 5 {
 			if prefix, ok := auditPrefix(f[2], f[3]); ok {
@@ -241,7 +197,7 @@ func parseDevice(ctx context.Context, d AuditDevice, p *auditParsed, add func(st
 		}
 	}
 
-	if len(p.ips) > 256 || len(p.pools) > 128 || len(p.routes) > 512 || len(p.servers) > 256 || spans > 1024 {
+	if len(p.ips) > 256 || len(p.pools) > 128 || len(p.routes) > 512 || len(p.servers) > 256 || p.spans > 1024 {
 		return fmt.Errorf("已解析资源超过离线检查上限，请缩小配置范围")
 	}
 	return nil

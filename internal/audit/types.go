@@ -27,9 +27,22 @@ type AuditAddress struct {
 	Network   string `json:"network"`
 }
 type AuditReport struct {
-	Findings    []AuditFinding `json:"findings"`
-	Addresses   []AuditAddress `json:"addresses"`
-	Limitations []string       `json:"limitations"`
+	Findings    []AuditFinding   `json:"findings"`
+	Addresses   []AuditAddress   `json:"addresses"`
+	DHCP        []AuditDHCPRange `json:"dhcp"`
+	Limitations []string         `json:"limitations"`
+}
+
+// One row per configured range; never expand into individual IPv4 addresses.
+// Client identifiers and hardware addresses are deliberately not returned.
+type AuditDHCPRange struct {
+	Device  string `json:"device"`
+	Pool    string `json:"pool"`
+	Kind    string `json:"kind"`
+	Class   string `json:"class"`
+	Network string `json:"network"`
+	Start   string `json:"start"`
+	End     string `json:"end"`
 }
 type auditRange struct{ start, end netip.Addr }
 
@@ -38,9 +51,17 @@ func (r auditRange) contains(a netip.Addr) bool {
 }
 
 type auditPool struct {
-	prefix           netip.Prefix
-	ranges, excluded []auditRange
-	explicitRange    bool
+	name                        string
+	prefix                      netip.Prefix
+	ranges                      []auditClassRange
+	dynamic                     []auditRange
+	excluded                    []auditRange
+	bindings                    []netip.Addr
+	rangeConfigured, incomplete bool
+}
+type auditClassRange struct {
+	auditRange
+	class string
 }
 type auditIP struct {
 	device, iface string
@@ -60,4 +81,5 @@ type auditParsed struct {
 	excluded []auditRange
 	routes   []auditRoute
 	servers  []auditNATServer
+	spans    int
 }

@@ -3,8 +3,8 @@ import type {
   Credentials,
   Intent,
   SSHConnectionSettings,
+  AuditInput,
 } from "./types";
-import type { AuditInput } from "./audit";
 import { normalizeResult, type BridgeContract } from "./generated-contract";
 declare global {
   interface Window {
@@ -12,24 +12,40 @@ declare global {
     runtime?: unknown;
   }
 }
-let token = "";
+// All startup calls share one token fetch; a failure clears it for a later
+// explicit request. Never retry a mutation or mix desktop and review transports.
+let tokenRequest: Promise<string> | undefined;
+function reviewToken() {
+  return (tokenRequest ??= fetch("/review-token", {
+    credentials: "same-origin",
+  })
+    .then(async (response) => {
+      if (!response.ok)
+        throw new Error("请启动 NetWorkbench 桌面程序或本地模拟审阅服务");
+      return response.text();
+    })
+    .catch((error) => {
+      tokenRequest = undefined;
+      throw error;
+    }));
+}
 async function call<K extends keyof BridgeContract>(
   method: K,
   ...args: Parameters<BridgeContract[K]>
 ): Promise<Awaited<ReturnType<BridgeContract[K]>>> {
-  const binding = window.go?.bridge?.App?.[method];
+  const bridge = window.go?.bridge?.App;
   let result: unknown;
-  if (binding)
+  if (bridge) {
+    const binding = bridge[method];
+    if (typeof binding !== "function")
+      throw new Error(
+        `桌面程序与界面版本不一致：缺少 ${method}，请使用同一构建版本。`,
+      );
     result = await (binding as (...values: unknown[]) => Promise<unknown>)(
       ...args,
     );
-  else {
-    if (!token) {
-      const r = await fetch("/review-token", { credentials: "same-origin" });
-      if (!r.ok)
-        throw new Error("请启动 NetWorkbench 桌面程序或本地模拟审阅服务");
-      token = await r.text();
-    }
+  } else {
+    const token = await reviewToken();
     const r = await fetch("/api/" + method, {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Review-Token": token },

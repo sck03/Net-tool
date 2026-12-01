@@ -20,6 +20,7 @@ test("large audit results bound rendered rows while exporting the complete repor
       message: "发现 " + (index + 1),
     })),
     limitations: [],
+    dhcp: [],
   };
   await page.route("**/api/ReviewConfigs", (route) =>
     route.fulfill({ json: { result: report } }),
@@ -43,6 +44,60 @@ test("large audit results bound rendered rows while exporting the complete repor
   expect(exported.addresses).toHaveLength(121);
   expect(exported.findings).toHaveLength(121);
   await page.unrouteAll({ behavior: "wait" });
+});
+
+test("DHCP ranges expose class-only scope and invalidate a report after a failed import", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "配置检查", exact: true }).click();
+  await page.getByLabel("系统分支 1", { exact: true }).selectOption("comware7");
+  await page
+    .getByLabel("配置文本 1", { exact: true })
+    .fill(
+      "dhcp server ip-pool clients\n network 172.23.0.0 mask 24\n class selected range 172.23.0.200 172.23.0.229\n" +
+        Array.from(
+          { length: 60 },
+          (_, index) => ` forbidden-ip 172.23.0.${index + 10}`,
+        ).join("\n") +
+        "\nquit\ndhcp server ip-pool fixed\n static-bind ip-address 172.23.0.240 hardware-address 0011-2233-4455\nquit",
+    );
+  await page
+    .getByLabel("拟新增静态 IPv4 地址", { exact: true })
+    .fill("172.23.0.100 172.23.0.229 172.23.0.240");
+  await page.getByRole("button", { name: "检查配置", exact: true }).click();
+  const result = page.getByRole("region", { name: "检查结果", exact: true });
+  await expect(result).toContainText("普通终端可能无法获取地址");
+  await expect(result).toContainText("172.23.0.229 落入");
+  await expect(result).not.toContainText("172.23.0.100 落入");
+  await expect(result).toContainText("172.23.0.240 已在 DHCP 静态绑定中使用");
+  const ranges = page.getByRole("region", {
+    name: "DHCP 地址范围",
+    exact: true,
+  });
+  await expect(ranges.locator("tbody tr")).toHaveCount(50);
+  await ranges.getByRole("button", { name: "下一页" }).click();
+  await expect(ranges).toContainText("用户类地址段 · selected");
+  await expect(ranges).toContainText("静态绑定地址");
+  const download = page.waitForEvent("download");
+  await result.getByRole("button", { name: "导出报告" }).click();
+  const stream = await (await download).createReadStream();
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream!) chunks.push(Buffer.from(chunk));
+  const text = Buffer.concat(chunks).toString("utf8");
+  expect(JSON.parse(text).dhcp).toHaveLength(62);
+  expect(text).not.toContain("0011-2233-4455");
+  await page.screenshot({
+    path: "test-results/evidence/dhcp-ranges.png",
+    fullPage: true,
+  });
+  await page.getByLabel("导入配置 1", { exact: true }).setInputFiles({
+    name: "invalid.cfg",
+    mimeType: "text/plain",
+    buffer: Buffer.from([0xff]),
+  });
+  await expect(page.getByRole("alert")).toContainText("无法以 UTF-8 读取");
+  await expect(result).toHaveCount(0);
 });
 
 test("offline configuration review keeps V5 separate and invalidates edited results", async ({

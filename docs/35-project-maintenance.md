@@ -1,6 +1,6 @@
 # 项目维护与界面规范
 
-版本：0.2.0-review.36。项目采用模块化单体，后续功能沿现有端口和功能目录扩展。本文补充[架构](03-architecture.md)、[需求](02-requirements.md)和[开发指南](12-development.md)，不增加新的运行服务或配置框架。
+版本：0.2.0-review.37。项目采用模块化单体，后续功能沿现有端口和功能目录扩展。本文补充[架构](03-architecture.md)、[需求](02-requirements.md)和[开发指南](12-development.md)，不增加新的运行服务或配置框架。
 
 ## 模块职责
 
@@ -42,6 +42,8 @@ Playwright 截图默认进入 `frontend/test-results/evidence/`，失败轨迹�
 清理前确认进程已退出，并核对绝对路径、用途和最新交付是否保留。已明确废弃的构建包、审阅数据库和临时截图直接删除，不再无限累积到 `pending-delete/`。未知来源的数据不自动删除，默认桌面数据及用户便携 `data/` 不作为测试缓存处理。默认保留开发依赖；显式 `-DevelopmentCache` 可清除 `frontend/node_modules` 和 `frontend/dist`，后续开发先执行 `npm ci`、`npm run build`。这部分是可重建缓存，不能计为无效源码。
 
 桥接契约由 `cmd/contract` 生成，禁止手工修改 generated-contract.ts；修改 Go 签名后生成并检查。历史列表使用摘要，原文和事件详情按需加载。Full 构建也限定源码包范围，工作区工具链不参与测试。
+
+明确需要最小工作区时，可使用 `-ArchiveOnly`：保留当前便携 ZIP，先核对其中 EXE 与独立构建的 SHA-256 一致，再移除重复 EXE、审阅程序和源码审阅 ZIP。它隐含 `-RuntimeOnly`，默认清理行为不变；仍不删除应用数据或 local-only。组合 `-DevelopmentCache` 可以清除可重建的前端依赖。使用程序时先解压保留的便携包。
 
 作业归档必须通过 ArchiveSnapshot，同一事务完成证据及引用。状态响应按作业身份合并，选择代次只隔离设备展示；不得因切换页面丢弃终态。提交重试复用同一计划、摘要与保存选项的 requestID，不自动重新发送设备命令。
 

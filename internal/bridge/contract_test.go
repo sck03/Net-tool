@@ -22,3 +22,25 @@ func TestReviewAllowlistMatchesBridge(t *testing.T) {
 		}
 	}
 }
+
+func TestFrontendCallsCoverBridge(t *testing.T) {
+	source, err := os.ReadFile("../../frontend/src/shared/api.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := map[string]bool{}
+	app := reflect.TypeFor[*App]()
+	for _, match := range regexp.MustCompile(`call\("([A-Za-z]+)"`).FindAllSubmatch(source, -1) {
+		name := string(match[1])
+		calls[name] = true
+		if _, ok := app.MethodByName(name); !ok {
+			t.Errorf("frontend calls absent bridge method %s", name)
+		}
+	}
+	for i := 0; i < app.NumMethod(); i++ {
+		name := app.Method(i).Name
+		if !calls[name] {
+			t.Errorf("bridge method %s lacks frontend adaptation", name)
+		}
+	}
+}

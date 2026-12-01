@@ -14,12 +14,13 @@ func ReviewConfigs(ctx context.Context, input AuditInput) (AuditReport, error) {
 	if err := ctx.Err(); err != nil {
 		return AuditReport{}, err
 	}
-	r := AuditReport{Findings: []AuditFinding{}, Addresses: []AuditAddress{}, Limitations: []string{
+	r := AuditReport{Findings: []AuditFinding{}, Addresses: []AuditAddress{}, DHCP: []AuditDHCPRange{}, Limitations: []string{
 		"离线规则检查，仅解析部分 Comware IPv4 配置；未识别的功能没有通过验证的含义。",
 		"未采集接线、运行状态、DHCP 租约、VRF、IRF 或虚拟网关；跨设备相同地址/网段可能合法，须核对实际广播域。",
 		"分支由导入者选择，不能证明型号、Release 或命令支持；检查结果不能自动下发或认证真实设备。",
 		"输入仅用于本次检查；报告不包含配置原文和凭据。拟新增静态地址仍须核对资产、ARP 与 DHCP 租约。",
 		"NAT Server 仅识别接口下的单个 inside IPv4；不模拟会话、策略路由、反向代理、DDNS 或公网可达性。",
+		"DHCP 摘要列出配置范围，尚未扣除排除项、接口地址和租约；不模拟用户类匹配或验证客户端标识。静态绑定只提取 IPv4，不输出 MAC 或客户端 ID。",
 	}}
 	if len(input.Devices) == 0 || len(input.Devices) > 16 {
 		return r, fmt.Errorf("请导入 1–16 台设备")
@@ -68,9 +69,19 @@ func ReviewConfigs(ctx context.Context, input AuditInput) (AuditReport, error) {
 		if err := parseDevice(ctx, d, &parsed[i], add); err != nil {
 			return r, err
 		}
+	}
+	addressCount, rangeCount := 0, 0
+	for _, p := range parsed {
+		addressCount += len(p.ips)
+		rangeCount += len(p.pools) + p.spans
+	}
+	r.Addresses = make([]AuditAddress, 0, addressCount)
+	r.DHCP = make([]AuditDHCPRange, 0, rangeCount)
+	for i, d := range input.Devices {
 		for _, ip := range parsed[i].ips {
 			r.Addresses = append(r.Addresses, AuditAddress{ip.device, ip.iface, ip.prefix.String(), ip.prefix.Masked().String()})
 		}
+		collectDHCP(d, &parsed[i], &r, add)
 	}
 	if err := crossDeviceRules(ctx, input, parsed, reserved, add, func() bool { return len(r.Findings) >= 512 }); err != nil {
 		return r, err

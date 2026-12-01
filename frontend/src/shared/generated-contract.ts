@@ -18,6 +18,15 @@ export interface AuditAddress {
   address: string;
   network: string;
 }
+export interface AuditDHCPRange {
+  device: string;
+  pool: string;
+  kind: string;
+  class: string;
+  network: string;
+  start: string;
+  end: string;
+}
 export interface AuditDevice {
   name: string;
   platform: string;
@@ -37,6 +46,7 @@ export interface AuditInput {
 export interface AuditReport {
   findings: AuditFinding[];
   addresses: AuditAddress[];
+  dhcp: AuditDHCPRange[];
   limitations: string[];
 }
 export interface Capability {
@@ -484,6 +494,7 @@ const models: Record<string, Shape> = {
     {
       findings: ["array", null],
       addresses: ["array", null],
+      dhcp: ["array", null],
       limitations: ["array", null],
     },
   ],
