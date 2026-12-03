@@ -43,6 +43,11 @@ type Intent struct {
 	Routes     []RouteChange     `json:"routes,omitempty"`
 	SSH        *SSHIntent        `json:"ssh,omitempty"`
 }
+
+func (i Intent) Empty() bool {
+	return i.Sysname == nil && len(i.VLANs) == 0 && len(i.Interfaces) == 0 && len(i.Routes) == 0 && i.SSH == nil
+}
+
 type Reply struct {
 	Pattern string `json:"pattern"`
 	Answer  string `json:"answer"`

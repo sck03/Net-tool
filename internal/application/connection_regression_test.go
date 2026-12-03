@@ -39,9 +39,6 @@ func TestConnectionCredentialsReuseAndExclusiveAuthentication(t *testing.T) {
 	}
 	ref := d.Endpoints[0].CredentialRef
 	for _, invalid := range []domain.Credentials{{}, {Username: "operator"}, {Username: "operator", Password: "password", PrivateKey: "hidden-key"}} {
-		if _, err := s.StoreCredentials(invalid); err == nil {
-			t.Fatal("invalid secret stored")
-		}
 		if _, err := s.SaveConnection(d.ID, d.Endpoints[0].ID, "SHA256:fixture", false, &invalid); err == nil {
 			t.Fatal("invalid credential replaced saved reference")
 		}
@@ -84,7 +81,7 @@ func TestClosedTransportInvalidatesLeaseAndAllowsReconnect(t *testing.T) {
 	if err != nil || len(infos) != 0 {
 		t.Fatalf("stale lease: %+v %v", infos, err)
 	}
-	if _, err := s.CreatePlan(d.ID, "old-snapshot", domain.Intent{}, "change"); err == nil {
+	if _, err := s.CreatePlan(d.ID, "old-snapshot", domain.Intent{}, "change", nil); err == nil {
 		t.Fatal("closed session authorizes plan")
 	}
 	if _, err := s.Connect(ctx, d.ID, d.Endpoints[0].ID, domain.Credentials{}); err != nil {

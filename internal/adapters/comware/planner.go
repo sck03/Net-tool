@@ -130,8 +130,8 @@ func (d Driver) Plan(s domain.SnapshotView, intent domain.Intent) (domain.Plan, 
 			require("interface.admin_state")
 		}
 		structural := change.Mode != nil || change.AccessVLAN != nil || change.PVID != nil || len(change.AddVLANs)+len(change.RemoveVLANs) > 0 || change.IPv4 != nil
-		if structural && len(old.Unknown) > 0 {
-			return p, fmt.Errorf("接口 %s 含未建模配置，拒绝改变二三层属性", change.Name)
+		if reason := old.StructuralEditReason(); structural && reason != "" {
+			return p, fmt.Errorf("接口 %s：%s", change.Name, reason)
 		}
 		if change.Mode != nil && *change.Mode != old.Mode {
 			var err error

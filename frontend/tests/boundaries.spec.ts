@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures";
-import { createDevice, endpoint } from "./helpers";
+import { barrier, createDevice, endpoint, inventoryPage } from "./helpers";
 
 test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: "wait" });
@@ -17,9 +17,43 @@ test("simulated inventory has one endpoint and large navigation stays bounded", 
     protectedInterfaces: [],
     createdAt: "",
   }));
-  await page.route("**/api/Devices", (route) =>
-    route.fulfill({ json: { result: devices } }),
-  );
+  let reads = 0;
+  await page.route("**/api/Devices", (route) => {
+    reads++;
+    const offset = route.request().postDataJSON()[0] ? 100 : 0;
+    return route.fulfill({
+      json: {
+        result: inventoryPage(
+          devices.slice(offset, offset + 100),
+          offset ? "" : "page-two",
+        ),
+      },
+    });
+  });
+  const details = barrier();
+  const delayed = new Set(devices.slice(1, 17).map((d) => d.id));
+  let delayedReads = 0;
+  let receivedDetails = 0;
+  page.on("response", (response) => {
+    if (
+      response.url().endsWith("/api/Device") &&
+      delayed.has(response.request().postDataJSON()[0])
+    )
+      receivedDetails++;
+  });
+  await page.route("**/api/Device", async (route) => {
+    if (delayed.has(route.request().postDataJSON()[0])) {
+      delayedReads++;
+      await details.promise;
+    }
+    return route.fulfill({
+      json: {
+        result:
+          devices.find((d) => d.id === route.request().postDataJSON()[0]) ??
+          null,
+      },
+    });
+  });
   await page.route("**/api/Sessions", (route) =>
     route.fulfill({ json: { result: [] } }),
   );
@@ -28,6 +62,28 @@ test("simulated inventory has one endpoint and large navigation stays bounded", 
     .getByRole("button", { name: "进入模拟实验室", exact: true })
     .click();
   await expect(page.locator(".device-nav button")).toHaveCount(50);
+  expect(reads).toBe(2);
+  // Older selections may finish after the current one. Filling the bounded
+  // cache must not evict the details currently displayed by the workspace.
+  try {
+    for (let i = 1; i <= 16; i++)
+      await page.locator(".device-nav button").nth(i).click();
+    await expect.poll(() => delayedReads).toBe(16);
+    await page.locator(".device-nav button").nth(17).click();
+    await expect(
+      page.getByRole("heading", { name: /^Device-17 / }),
+    ).toBeVisible();
+  } finally {
+    details.release();
+  }
+  await expect.poll(() => receivedDetails).toBe(16);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
+  );
+  await expect(
+    page.getByRole("heading", { name: /^Device-17 / }),
+  ).toBeVisible();
   const pager = page.getByRole("navigation", { name: "设备分页" });
   await pager.getByRole("button", { name: "下一页" }).click();
   await expect(page.locator(".device-nav button").first()).toContainText(

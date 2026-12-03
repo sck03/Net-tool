@@ -46,7 +46,7 @@ func TestCancellationAndDeviceLease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := s.CreatePlan(f.d.ID, snap.ID, domain.Intent{Sysname: ptr("WAIT")}, "change")
+	p, err := s.CreatePlan(f.d.ID, snap.ID, domain.Intent{Sysname: ptr("WAIT")}, "change", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func TestResetDistinctMissingAndAbsentPointers(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			p, err := s.CreatePlan(f.d.ID, snap.ID, domain.Intent{}, "reset")
+			p, err := s.CreatePlan(f.d.ID, snap.ID, domain.Intent{}, "reset", nil)
 			if err != nil {
 				t.Fatal(err)
 			}

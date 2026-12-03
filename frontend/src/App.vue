@@ -188,6 +188,7 @@ const {
   count: draftCount,
   saveRequested,
   preview,
+  previewBootstrap,
   execute,
   reviewDraft,
   saveCurrent,
@@ -515,7 +516,7 @@ onMounted(async () => {
               :simulation="simulation"
               :busy="editingDisabled"
               :capabilities="capabilities"
-              @plan="preview"
+              :preview="previewBootstrap"
               @reset="preview({}, 'reset')"
             />
             <div v-else class="card empty"><p>请先连接设备。</p></div>

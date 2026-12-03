@@ -25,6 +25,22 @@ type Device struct {
 	Identity            *Identity  `json:"identity,omitempty"`
 	CreatedAt           string     `json:"createdAt"`
 }
+
+// DeviceSummary contains only the fields used to navigate and search inventory.
+// Endpoints and credentials are read when a device is selected.
+type DeviceSummary struct {
+	ID        string    `json:"id"`
+	Name      string    `json:"name"`
+	Group     string    `json:"group"`
+	Platform  string    `json:"platform"`
+	Identity  *Identity `json:"identity,omitempty"`
+	Simulated bool      `json:"simulated"`
+}
+
+func (d Device) Summary() DeviceSummary {
+	return DeviceSummary{ID: d.ID, Name: d.Name, Group: d.Group, Platform: d.Platform, Identity: d.Identity, Simulated: len(d.Endpoints) > 0 && d.Endpoints[0].Kind == "sim"}
+}
+
 type Credentials struct {
 	Username   string `json:"username"`
 	Password   string `json:"password"`

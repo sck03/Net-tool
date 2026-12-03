@@ -109,6 +109,14 @@ export interface Device {
   identity?: Identity;
   createdAt: string;
 }
+export interface DeviceSummary {
+  id: string;
+  name: string;
+  group: string;
+  platform: string;
+  identity?: Identity;
+  simulated: boolean;
+}
 export interface Diff {
   resource: string;
   before: string;
@@ -182,7 +190,7 @@ export interface InterfaceView {
   allowed: number[];
   ipv4: string;
   protected: boolean;
-  unknownCount: number;
+  structuralEditReason: string;
 }
 export type JobStatus =
   | "queued"
@@ -234,6 +242,10 @@ export interface MaintenanceResult {
   after: StorageStats;
   deleted: Record<string, number>;
 }
+export interface PageDeviceSummary {
+  items: DeviceSummary[];
+  next: string;
+}
 export interface PageJobSummary {
   items: JobSummary[];
   next: string;
@@ -281,8 +293,6 @@ export interface ResourceState {
   interfaces: Record<string, InterfaceView>;
   vlans: Record<string, string>;
   routes: Route[];
-  sshUsers: string[];
-  sshEnabled: boolean;
 }
 export interface Route {
   prefix: string;
@@ -400,10 +410,11 @@ export interface BridgeContract {
     arg2: string,
     arg3: Intent,
     arg4: string,
+    arg5: Credentials | null,
   ): Promise<PlanView>;
   DeleteDevice(arg1: string): Promise<void>;
   Device(arg1: string): Promise<Device | null>;
-  Devices(): Promise<Device[]>;
+  Devices(arg1: string): Promise<PageDeviceSummary>;
   Disconnect(arg1: string): Promise<void>;
   Execute(
     arg1: string,
@@ -462,7 +473,6 @@ export interface BridgeContract {
   SnapshotSource(arg1: string, arg2: string, arg3: number): Promise<TextPage>;
   Snapshots(arg1: string, arg2: string): Promise<PageSnapshotSummary>;
   StorageStats(): Promise<StorageStats>;
-  StoreCredentials(arg1: Credentials): Promise<string>;
   WriteTerminal(
     arg1: string,
     arg2: number,
@@ -503,6 +513,7 @@ const models: Record<string, Shape> = {
     "object",
     { before: "StorageStats", after: "StorageStats", deleted: ["map", null] },
   ],
+  PageDeviceSummary: ["object", { items: ["array", null] }],
   PageJobSummary: ["object", { items: ["array", "JobSummary"] }],
   PageSnapshotSummary: ["object", { items: ["array", null] }],
   PlanStep: ["object", { replies: ["array", null] }],
@@ -521,7 +532,6 @@ const models: Record<string, Shape> = {
       interfaces: ["map", "InterfaceView"],
       vlans: ["map", null],
       routes: ["array", null],
-      sshUsers: ["array", null],
     },
   ],
   SessionInfo: ["object", { capabilities: ["array", "Capability"] }],
@@ -542,7 +552,7 @@ const shapes: Record<keyof BridgeContract, Shape> = {
   CreatePlan: "PlanView",
   DeleteDevice: null,
   Device: "Device",
-  Devices: ["array", "Device"],
+  Devices: "PageDeviceSummary",
   Disconnect: null,
   Execute: "JobSummary",
   ExportBackup: null,
@@ -574,7 +584,6 @@ const shapes: Record<keyof BridgeContract, Shape> = {
   SnapshotSource: null,
   Snapshots: "PageSnapshotSummary",
   StorageStats: "StorageStats",
-  StoreCredentials: null,
   WriteTerminal: null,
 };
 export function normalizeResult(

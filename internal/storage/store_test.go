@@ -175,10 +175,11 @@ func TestUnknownRecordAndCorruptionNotTreatedAsEmpty(t *testing.T) {
 	if _, err = s.db.Exec("UPDATE records SET body=x'000102'"); err != nil {
 		t.Fatal(err)
 	}
-	for _, err := range s.Records("device") {
-		if err != nil {
-			return
-		}
+	var device domain.Device
+	if err := s.Get("device", id, &device); err == nil {
+		t.Fatal("corruption ignored")
 	}
-	t.Fatal("corruption ignored")
+	if page, err := s.Devices("", 100); err != nil || len(page.Items) != 1 {
+		t.Fatal("inventory decoded the unused device body", page, err)
+	}
 }

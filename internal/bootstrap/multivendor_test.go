@@ -40,10 +40,10 @@ func TestMultiVendorReadOnlyWorkflow(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := r.Service.CreatePlan(d.ID, snap.ID, domain.Intent{}, "change"); err == nil {
+			if _, err := r.Service.CreatePlan(d.ID, snap.ID, domain.Intent{}, "change", nil); err == nil {
 				t.Fatal("plan allowed")
 			}
-			if _, err := r.Service.CreatePlan(d.ID, snap.ID, domain.Intent{}, "reset"); err == nil {
+			if _, err := r.Service.CreatePlan(d.ID, snap.ID, domain.Intent{}, "reset", nil); err == nil {
 				t.Fatal("reset allowed")
 			}
 			sessions, err := r.Service.Sessions()

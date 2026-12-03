@@ -44,12 +44,11 @@ func TestRedactedSnapshotOwnsMutableFields(t *testing.T) {
 			t.Fatal("secret reached the UI", value)
 		}
 	}
-	if redacted.State.Interfaces["GE1"].UnknownCount != 1 {
+	if redacted.State.Interfaces["GE1"].StructuralEditReason == "" {
 		t.Fatal("unmodeled interface protection was lost")
 	}
 	redacted.State.VLANs[10] = "Changed"
 	redacted.State.Routes[0].Prefix = "changed"
-	redacted.State.SSHUsers[0] = "changed"
 	redacted.State.Interfaces["GE1"].Allowed[0] = 20
 	if original.State.VLANs[10] != "Office" || original.State.Routes[0].Prefix != "192.0.2.0/24" || original.State.SSHUsers[0] != "operator" || original.State.Interfaces["GE1"].Allowed[0] != 10 || original.State.Interfaces["GE1"].Unknown[0] != "secret SECRET" || original.State.Unknown[0] != "password SECRET" || original.Problems[0] != "password SECRET" {
 		t.Fatal("UI redaction or mutations changed the stored snapshot")

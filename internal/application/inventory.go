@@ -1,26 +1,14 @@
 package application
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"networkworkbench/internal/domain"
 	"networkworkbench/internal/ports"
 )
 
-func (s *Service) Devices() ([]domain.Device, error) {
-	out := []domain.Device{}
-	for b, err := range s.repo.Records("device") {
-		if err != nil {
-			return nil, err
-		}
-		var d domain.Device
-		if err = json.Unmarshal(b, &d); err != nil {
-			return nil, err
-		}
-		out = append(out, d)
-	}
-	return out, nil
+func (s *Service) Devices(cursor string) (domain.Page[domain.DeviceSummary], error) {
+	return s.repo.Devices(cursor, 100)
 }
 
 func (s *Service) Device(id string) (domain.Device, error) {
@@ -130,19 +118,6 @@ func (s *Service) DeleteDevice(id string) error {
 		cache.Forget(id)
 	}
 	return nil
-}
-
-func (s *Service) StoreCredentials(c domain.Credentials) (string, error) {
-	release, err := s.gate("credentials")
-	if err != nil {
-		return "", err
-	}
-	defer release()
-	if err := domain.ValidateCredentials(c); err != nil {
-		return "", err
-	}
-	id := domain.ID()
-	return id, s.secrets.Put(id, c)
 }
 
 // A nil credential explicitly reuses the existing secret reference.

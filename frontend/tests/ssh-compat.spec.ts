@@ -1,6 +1,7 @@
 import { test, expect } from "./fixtures";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
+import { inventoryPage } from "./helpers";
 
 test("SSH compatibility stays per endpoint and probe trust is invalidated on changes", async ({
   page,
@@ -24,7 +25,10 @@ test("SSH compatibility stays per endpoint and probe trust is invalidated on cha
     createdAt: "",
   };
   await page.route("**/api/Devices", (route) =>
-    route.fulfill({ json: { result: [device] } }),
+    route.fulfill({ json: { result: inventoryPage([device]) } }),
+  );
+  await page.route("**/api/Device", (route) =>
+    route.fulfill({ json: { result: device } }),
   );
   await page.route("**/api/SaveDevice", async (route) => {
     device = route.request().postDataJSON()[0];

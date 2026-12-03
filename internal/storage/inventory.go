@@ -11,6 +11,22 @@ import (
 	"networkworkbench/internal/ports"
 )
 
+func (s *Store) Devices(cursor string, limit int) (domain.Page[domain.DeviceSummary], error) {
+	raw, err := s.recordPage("device", "", cursor, limit)
+	page := domain.Page[domain.DeviceSummary]{Items: make([]domain.DeviceSummary, 0, len(raw.Items)), Next: raw.Next}
+	if err != nil {
+		return page, err
+	}
+	for _, body := range raw.Items {
+		var summary domain.DeviceSummary
+		if err := json.Unmarshal(body, &summary); err != nil {
+			return page, err
+		}
+		page.Items = append(page.Items, summary)
+	}
+	return page, nil
+}
+
 func (s *Store) CreateDevice(device domain.Device) (domain.Device, error) {
 	if !domain.ValidID(device.ID) {
 		return device, fmt.Errorf("新建档案标识无效")

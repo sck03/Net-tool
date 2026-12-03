@@ -31,14 +31,11 @@ func TestBootstrapVerificationUsesRequestedConnectionPolicy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	secret, err := s.StoreCredentials(domain.Credentials{Username: "operator", Password: "Fixture-password-2026"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	secret := domain.Credentials{Username: "operator", Password: "Fixture-password-2026"}
 	intent := domain.Intent{Interfaces: []domain.InterfaceChange{{Name: "GigabitEthernet0/1", IPv4: ptr("192.0.2.12/24")}}, SSH: &domain.SSHIntent{
-		Username: "operator", SecretRef: secret, Verification: domain.SSHVerification{Host: "192.0.2.12", Port: 2222, Fingerprint: "SIMULATOR", LegacySSH: true},
+		Username: "operator", Verification: domain.SSHVerification{Host: "192.0.2.12", Port: 2222, Fingerprint: "SIMULATOR", LegacySSH: true},
 	}}
-	plan, err := s.CreatePlan(f.d.ID, snap.ID, intent, "change")
+	plan, err := s.CreatePlan(f.d.ID, snap.ID, intent, "change", &secret)
 	if err != nil {
 		t.Fatal(err)
 	}

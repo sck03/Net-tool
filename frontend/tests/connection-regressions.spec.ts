@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "./fixtures";
-import { barrier, createDevice, endpoint } from "./helpers";
+import { barrier, createDevice, endpoint, inventoryPage } from "./helpers";
 
 test("failed collection refreshes the closed connection and storage maintenance reports its result", async ({
   page,
@@ -62,7 +62,7 @@ async function sshFixture(page: Page) {
     createdAt: "",
   };
   await page.route("**/api/Devices", (route) =>
-    route.fulfill({ json: { result: [device] } }),
+    route.fulfill({ json: { result: inventoryPage([device]) } }),
   );
   await page.route("**/api/Device", (route) =>
     route.fulfill({
@@ -215,13 +215,6 @@ test("saved credentials stay intact and authentication payload contains only the
     privateKey: string;
     passphrase: string;
   }[] = [];
-  let secretCalls = 0;
-  await page.route("**/api/StoreCredentials", async (route) => {
-    secretCalls++;
-    await route.fulfill({
-      json: { error: "Unexpected standalone secret write" },
-    });
-  });
   await page.route("**/api/SaveConnection", async (route) => {
     updates.push(route.request().postDataJSON());
     await route.fulfill({ json: { result: device } });
@@ -263,10 +256,9 @@ test("saved credentials stay intact and authentication payload contains only the
     passphrase: "",
   });
   expect(updates[1]![4]).toEqual(connections[1]);
-  expect(secretCalls).toBe(0);
 });
 
-test("bootstrap submission freezes a coherent draft during credential storage", async ({
+test("bootstrap submission freezes a coherent draft during atomic plan creation", async ({
   page,
 }) => {
   await createDevice(page, "UI-BOOTSTRAP-REGRESSION-" + Date.now(), "comware7");
@@ -282,7 +274,7 @@ test("bootstrap submission freezes a coherent draft during credential storage", 
   await page.getByLabel("SSH 验证端口", { exact: true }).fill("2222");
   const entered = barrier();
   const release = barrier();
-  await page.route("**/api/StoreCredentials", async (route) => {
+  await page.route("**/api/CreatePlan", async (route) => {
     entered.release();
     await release.promise;
     await route.continue();

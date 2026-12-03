@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures";
-import { barrier, createDevice, endpoint } from "./helpers";
+import { barrier, createDevice, endpoint, inventoryPage } from "./helpers";
 
 test("initial inventory merges a newly saved device with the delayed full list", async ({
   page,
@@ -128,7 +128,12 @@ for (const lost of [false, true]) {
       await route.fulfill({ json: body });
     });
     await page.route("**/api/Devices", (route) =>
-      route.fulfill({ json: { result: imported ? [device] : [] } }),
+      route.fulfill({
+        json: { result: inventoryPage(imported ? [device] : []) },
+      }),
+    );
+    await page.route("**/api/Device", (route) =>
+      route.fulfill({ json: { result: imported ? device : null } }),
     );
     await page.route("**/api/Snapshots", (route) =>
       route.fulfill({

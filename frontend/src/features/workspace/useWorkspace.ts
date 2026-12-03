@@ -12,10 +12,10 @@ import type {
 
 // Own selection and read models here; forms and mutations stay in their features.
 export function useWorkspace(reportError: (error: unknown) => void) {
-  const inventory = useInventory();
+  const selected = ref("");
+  const inventory = useInventory(selected);
   const { deviceById, refreshDevices, refreshDevice, acceptDevice } = inventory;
   const sessions = ref<SessionInfo[]>([]);
-  const selected = ref("");
   const snapshot = shallowRef<SnapshotView>();
   const snapshots = shallowRef<SnapshotSummary[]>([]);
   const jobPage = shallowRef<JobSummary[]>([]);
@@ -72,7 +72,9 @@ export function useWorkspace(reportError: (error: unknown) => void) {
       !disposed && selected.value === id && selectionSerial === serial;
   }
   async function refresh() {
+    const current = selectionGuard();
     await Promise.all([refreshDevices(), refreshSessions()]);
+    if (current() && selected.value) await refreshDevice(selected.value);
   }
   async function reconcileConnection(id: string) {
     const current = selectionGuard();
@@ -255,6 +257,8 @@ export function useWorkspace(reportError: (error: unknown) => void) {
     moreLoading.value = { jobs: false, snapshots: false };
     plan.value = undefined;
     try {
+      if (id) await refreshDevice(id);
+      if (!current()) return;
       await history(id);
       if (current()) await refreshSessions();
     } catch (error) {

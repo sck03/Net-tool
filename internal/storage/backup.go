@@ -18,8 +18,10 @@ import (
 
 const (
 	maxBackupRecords        = 10000000
-	backupMagic             = "NWBK9"
-	backupHeaderSize        = 5 + 16 + 12
+	backupMagic             = "NWBK10"
+	backupSaltOffset        = len(backupMagic)
+	backupNonceOffset       = backupSaltOffset + 16
+	backupHeaderSize        = backupNonceOffset + 12
 	maxBackupRecord         = maxRecord + 1024
 	MaxBackupFileSize int64 = 64 << 30
 )
@@ -42,7 +44,7 @@ func backupCipher(password string, salt []byte) cipher.AEAD {
 // ordering; an authenticated empty final frame detects truncation, including
 // removal of complete records. The header is AAD for every frame.
 func backupNonce(header []byte, sequence uint32) []byte {
-	nonce := bytes.Clone(header[21:33])
+	nonce := bytes.Clone(header[backupNonceOffset:backupHeaderSize])
 	binary.BigEndian.PutUint32(nonce[8:], sequence)
 	return nonce
 }
@@ -72,10 +74,10 @@ func (s *Store) ExportTo(ctx context.Context, w io.Writer, password string) erro
 	}
 	header := make([]byte, backupHeaderSize)
 	copy(header, backupMagic)
-	if _, err := rand.Read(header[5:]); err != nil {
+	if _, err := rand.Read(header[backupSaltOffset:]); err != nil {
 		return err
 	}
-	aead := backupCipher(password, header[5:21])
+	aead := backupCipher(password, header[backupSaltOffset:backupNonceOffset])
 	if _, err := io.Copy(w, bytes.NewReader(header)); err != nil {
 		return err
 	}
@@ -151,10 +153,10 @@ func (s *Store) ImportFrom(ctx context.Context, reader io.Reader, password strin
 	// A limited reader bounds adversarial files even when the source is a stream.
 	source := &io.LimitedReader{R: reader, N: MaxBackupFileSize + 1}
 	header := make([]byte, backupHeaderSize)
-	if _, err := io.ReadFull(source, header); err != nil || string(header[:5]) != backupMagic {
+	if _, err := io.ReadFull(source, header); err != nil || string(header[:backupSaltOffset]) != backupMagic {
 		return fmt.Errorf("备份格式无效；仅支持当前 %s 格式", backupMagic)
 	}
-	aead := backupCipher(password, header[5:21])
+	aead := backupCipher(password, header[backupSaltOffset:backupNonceOffset])
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err

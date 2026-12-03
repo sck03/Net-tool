@@ -57,6 +57,32 @@ func TestDHCPStaticBindingsAreReportedWithoutClientIdentity(t *testing.T) {
 	}
 }
 
+func TestDHCPCrossDeviceBindingsWarnWithBothOwners(t *testing.T) {
+	input := AuditInput{Devices: []AuditDevice{
+		{Name: "router-a", Platform: "comware7", Config: "dhcp server ip-pool reserved-a\n static-bind ip-address 192.0.2.25 hardware-address 0011-2233-4455\n quit"},
+		{Name: "router-b", Platform: "comware7", Config: "dhcp server ip-pool reserved-b\n static-bind ip-address 192.0.2.25 hardware-address 0011-2233-4466\n quit"},
+	}}
+	report, err := ReviewConfigs(context.Background(), input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, finding := range report.Findings {
+		if finding.Code != "dhcp-binding-cross-device" {
+			continue
+		}
+		for _, text := range []string{"router-a", "router-b", "reserved-a", "reserved-b", "192.0.2.25", "VRF"} {
+			if !strings.Contains(finding.Message, text) {
+				t.Fatal("missing conflict context", finding)
+			}
+		}
+		if strings.Contains(finding.Message, "0011") || finding.Severity != "warning" {
+			t.Fatal("unexpected identity disclosure or severity", finding)
+		}
+		return
+	}
+	t.Fatal("cross-device duplicate binding was missed")
+}
+
 func TestDHCPInvalidRangesAreNeverExpandedToWholeSubnet(t *testing.T) {
 	for _, command := range []string{
 		"address range",

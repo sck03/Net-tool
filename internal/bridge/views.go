@@ -47,19 +47,17 @@ type ResourceState struct {
 	Interfaces map[string]InterfaceView `json:"interfaces"`
 	VLANs      map[int]string           `json:"vlans"`
 	Routes     []domain.Route           `json:"routes"`
-	SSHUsers   []string                 `json:"sshUsers"`
-	SSHEnabled bool                     `json:"sshEnabled"`
 }
 
 type InterfaceView struct {
-	Name         string `json:"name"`
-	Description  string `json:"description"`
-	Enabled      bool   `json:"enabled"`
-	Mode         string `json:"mode"`
-	AccessVLAN   int    `json:"accessVlan"`
-	PVID         int    `json:"pvid"`
-	Allowed      []int  `json:"allowed"`
-	IPv4         string `json:"ipv4"`
-	Protected    bool   `json:"protected"`
-	UnknownCount int    `json:"unknownCount"`
+	Name                 string `json:"name"`
+	Description          string `json:"description"`
+	Enabled              bool   `json:"enabled"`
+	Mode                 string `json:"mode"`
+	AccessVLAN           int    `json:"accessVlan"`
+	PVID                 int    `json:"pvid"`
+	Allowed              []int  `json:"allowed"`
+	IPv4                 string `json:"ipv4"`
+	Protected            bool   `json:"protected"`
+	StructuralEditReason string `json:"structuralEditReason"`
 }

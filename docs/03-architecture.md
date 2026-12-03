@@ -1,6 +1,6 @@
 # 系统架构与设计决策
 
-状态：0.2.0-review.36 已实现审阅版。本文列出当前目录和契约；源码以 [ports.go](../internal/ports/ports.go) 为准。本轮维护边界见 [项目维护规范](35-project-maintenance.md)，需求映射见 [实现对照](11-implementation.md)。
+状态：0.2.0-review.39 已实现审阅版。本文列出当前目录和契约；源码以 [ports.go](../internal/ports/ports.go) 为准。本轮维护边界见 [项目维护规范](35-project-maintenance.md)，需求映射见 [实现对照](11-implementation.md)。下方按 review 编号的段落保留演进背景，当前库存与计划契约见 [本轮设计](51-inventory-bootstrap-consistency.md)。
 
 review.28 将状态同步与选择展示分离：作业终态在统一入口检测，采集完成无论当前页面均刷新运行状态；设备列表只在档案或身份变化后读取。终端 Attach 返回代次、已确认游标和输入序号，所有界面 I/O 校验代次；流结束释放设备租约，尾部最多保留 30 秒。SQLite v12 同事务更新不透明引用索引，清理不读取历史正文；压缩器只在单次事务或导出中复用。见 [生命周期与索引维护](40-lifecycle-index-maintenance.md)。
 
@@ -12,7 +12,7 @@ review.19 保持现有端口边界，终端输出采用按需增长、最多 1 M
 
 review.18 将当前快照失效集中在 application/snapshots.go：每次内部采集开始即撤销旧基线；普通执行/清空开始前、重启前及保存前分别失效。历史记录不删除，只有成功归档的最新观测才能重新用于规划。取消、写失败与重启未知不能把 preflight/cleared 快照冒充操作后状态。
 
-脱敏算法位于 session/cli/redaction.go，与 I/O 循环分开；Normalize 对普通 UTF-8 文本直接复用，只有控制字节才进入状态机。bridge 复制结构化资源的可变字段后脱敏；SnapshotSource 先完整脱敏，再按最多 64 KiB 文本返回一页，单来源缓存最多保留 8 MiB 脱敏文本，一分钟无访问、维护和导入后失效；到期回调校验代次，不能释放后续更新的内容。首次读取仍解密、解压整个来源，不宣称存储层流式读取。当前存储契约为 SQLite v12 / NWBK9。
+脱敏算法位于 session/cli/redaction.go，与 I/O 循环分开；Normalize 对普通 UTF-8 文本直接复用，只有控制字节才进入状态机。bridge 复制结构化资源的可变字段后脱敏；SnapshotSource 先完整脱敏，再按最多 64 KiB 文本返回一页，单来源缓存最多保留 8 MiB 脱敏文本，一分钟无访问、维护和导入后失效；到期回调校验代次，不能释放后续更新的内容。首次读取仍解密、解压整个来源，不宣称存储层流式读取。当前存储契约为 SQLite v13 / NWBK10。
 
 ## 1. 架构形态
 
@@ -122,7 +122,7 @@ review.8 将版本签名集中到 commands/identify.go，探测顺序位于 disc
 
 CLI 的 normalizer 保留跨分片 ANSI/CRLF/UTF-8 状态，只扫描新内容和当前行，完整响应不逐次重复处理；4 MiB 总量、64 KiB 单行上限及只匹配当前行的最多 8 条确认规则明确失败边界。手工终端采用独立可复用缓冲和 useTerminalTransport；组件首次使用时加载，未展开的参考条目不创建 DOM。useWorkspace 只轮询未完成 Job，结束后刷新一次历史；历史响应另有请求代次，提交新作业会作废在途旧历史。
 
-Repository.Records 使用 Go 迭代器逐条返回解密记录；review.13 按持久写入序号 revision 降序，避免时钟同值和回拨造成乱序。停止或报错均释放数据库游标。应用迭代时不可嵌套调用仓库，启动恢复先收集未完成作业、结束扫描后再写检查点。SQLite 使用 `(kind,revision DESC)` 索引；request 唯一索引通过 ClaimedJob 提供直接防重查询，核心不接触 SQL。旧 List 和 Terminal 查询接口均已删除。
+库存与历史通过各自端口分页，存储复用私有 recordPage，按持久写入序号 revision 降序，避免时钟同值和回拨造成乱序。每次查询只解密本页，额外行仅判断下一页，返回前释放游标。无生产消费者的 Repository.Records 已删除。SQLite 使用 `(kind,revision DESC)` 索引；request 唯一索引通过 ClaimedJob 提供直接防重查询，核心不接触 SQL。旧 List 和 Terminal 查询接口均已删除。
 
 Repository.History 使用 `(kind,device,revision DESC)` 索引，在数据库内筛选和限制数量。快照摘要与结构同一行写入，用独立 AAD 加密，只含 id/deviceId/at/complete；四来源原文在同一事务内分别写入 source 记录。device 是不透明的档案、作业或所属快照 ID 索引，地址/名称/凭据不进入索引。导入从认证正文重新派生索引与摘要，不备份冗余列。Jobs/Snapshots 为 `(id,cursor) → {items,next}`，应用每页 30 条；游标绑定设备和类型，以字符串传输 revision，避免 JavaScript 整数精度损失。
 
@@ -134,7 +134,7 @@ review.10 的 Comware 解析器在适配层验证独立结束行和 VLAN 范围�
 
 review.12 将 VLAN 集合运算和命令分批分别放在 Comware 的 vlan_sets.go、vlan_commands.go；领域只验证 ID、数量、重复及冲突，不携带厂商命令上限。规划器保留资源级 diff，发送步骤按手册最多 10 组压缩范围，保持增加/PVID/移除顺序。Comware 驱动为 /0.3.2。旧 SQLite 升级逻辑已在 review.13 删除。
 
-schema.go 仅初始化 SQLite v12 空库，拒绝旧格式且不自动删除数据。jobs.go 在同一事务追加加密事件并写入轻量作业摘要；pending 索引供启动恢复使用。maintenance.go 按引用保护删除记录，保留正文不重写，有可回收页才 VACUUM。BackupRepository 协调导出/恢复；独立只读连接以 WAL 一致视图导出 NWBK9，避免占住单写连接。归档逐帧认证与有界压缩，导入验证结束帧、事件连续性及所属作业；仅空库单事务恢复，完成结果保留，中断标记未知。
+schema.go 仅初始化 SQLite v13 空库，PRAGMA 与拒绝检查共享版本常量，拒绝旧格式且不自动删除数据。jobs.go 在同一事务追加加密事件并写入轻量作业摘要；pending 索引供启动恢复使用。maintenance.go 按引用保护删除记录，保留正文不重写，有可回收页才 VACUUM。BackupRepository 协调导出/恢复；独立只读连接以 WAL 一致视图导出 NWBK10，避免占住单写连接。归档逐帧认证与有界压缩，导入验证结束帧、事件连续性及所属作业；仅空库单事务恢复，完成结果保留，中断标记未知。
 
 Comware 当前驱动为 /0.3.6。静态路由目的前缀统一掩码化；Unknown 中存在未建模 ip route-static 属性或缺省策略时，只拒绝路由规划，避免把 preference/description/VRF 配置误当为空。不相关的系统名修改仍可独立规划。复杂路由参考不自动升级为执行能力。
 
@@ -175,11 +175,11 @@ type ResetDriver interface {
 }
 ```
 
-内部 driver_api_major=4；配置目录 schema_version=1，恢复包 NWBK9，SQLite v12。Driver 是注册所需的只读契约，其余接口按实现能力组合。接口存在表示实现可调用，不表示设备已认证：创建计划和执行前仍核对身份、通道和 Required 能力。执行支持在 Claim 前解析，缺少规划、保存或重置实现时返回错误，不能靠空方法、零值重启步骤或 panic 兜底。构造服务时复制注册表；驱动实例须保持不可变或自行保障并发安全。
+内部 driver_api_major=4；配置目录 schema_version=1，恢复包 NWBK10，SQLite v13。Driver 是注册所需的只读契约，其余接口按实现能力组合。接口存在表示实现可调用，不表示设备已认证：创建计划和执行前仍核对身份、通道和 Required 能力。执行支持在 Claim 前解析，缺少规划、保存或重置实现时返回错误，不能靠空方法、零值重启步骤或 panic 兜底。构造服务时复制注册表；驱动实例须保持不可变或自行保障并发安全。
 
 接口参数不出现具体 SSH/串口类型。设备适配器将规划结果编译成步骤，当前执行模型仍面向 CLI。NETCONF 事务执行器尚未实现，届时需设计协议适用的业务端口，不能把现有字符串步骤描述为通用协议支持。
 
-Wails 边界为 Collect、CreatePlan、Execute、Job、Cancel 等 DTO 方法；Execute 立即返回作业。UI 轮询持久状态，每步骤记录递增序号，尚未采用事件推送。凭据专用调用只返回不透明引用，不回传密码；事件不含敏感命令参数。
+Wails 边界为 Collect、CreatePlan、Execute、Job、Cancel 等 DTO 方法；Execute 立即返回作业。UI 轮询持久状态，每步骤记录递增序号，尚未采用事件推送。CreatePlan 随新开局意图接收可空凭据，PlanView 不返回密码或秘密引用；事件不含敏感命令参数。库存列表只返回摘要，详情独立读取。
 
 ## 5. 决策记录
 
@@ -276,3 +276,9 @@ useInventory 独立承担库存读写合并：全量响应叠加请求期间的�
 内部 domain.SnapshotView 继续承载规划/核验需要的完整结构化证据。bridge/views.go 的 SnapshotView、ResourceState、InterfaceView 只描述界面使用的字段：接口 unknownCount 替代未建模命令数组，全局 unknown、配置指纹及运行/启动比较标志不出桥。PlanView 保留目标、摘要、差异、可执行性与审阅步骤，执行租约、完整 Intent、Required 和秘密引用仅在领域计划与加密归档中。投影复制可变集合，脱敏不改变原计划及其 Digest。
 
 Comware 在验证原始输入后规范化明确指定的描述，按需复制意图，存储与执行核验都使用同一结果；页面不编译命令。审阅 HTTP 的请求解码与有界读取集中在 cmd/review/requests.go，业务资源预算仍由 domain 强制。前端令牌缓存按请求身份失效，不重发写请求。详见 [本轮设计](50-presentation-request-consistency.md)。
+
+## review.39 库存、开局与界面一致性
+
+InventoryRepository 增加 Devices(cursor, limit)，bridge 固定最多 100 条；列表只读取同事务加密的 DeviceSummary。前端 useInventory 持有摘要集合与最多 16 条详情，完整刷新与并发变更合并，选择设备时定向获取详情。通用 RecordRepository 现仅 Put/Get，备份与维护保留专用事务路径。
+
+PlanRepository.SavePlan 原子写入计划、可选秘密和引用索引，application 先完成约束校验与驱动规划。移除独立 StoreCredentials，42 个桥接方法均有前端调用；清空拒绝非空意图。接口 StructuralEditReason 替代 unknownCount，并与后端规划共享规则；页面使用现有表单禁用与提示样式，ConfigText 使用现有次级按钮重试当前页。Snapshot ResourceState 移除无消费者的 SSH 字段，内部证据不变。Windows 目录验证先于 ACL 改写，数据格式仅支持 SQLite v13 / NWBK10。详见 [当前设计](51-inventory-bootstrap-consistency.md)。

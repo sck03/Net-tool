@@ -108,7 +108,7 @@ func TestFailedIdentityWriteDoesNotPublishSnapshot(t *testing.T) {
 	if err != nil || len(sessions) != 1 || sessions[0].LatestSnapshotID != "" {
 		t.Fatalf("failed collection published: %+v %v", sessions, err)
 	}
-	if _, err := s.CreatePlan(f.d.ID, snap.ID, domain.Intent{Sysname: ptr("UNSAFE")}, "change"); err == nil {
+	if _, err := s.CreatePlan(f.d.ID, snap.ID, domain.Intent{Sysname: ptr("UNSAFE")}, "change", nil); err == nil {
 		t.Fatal("failed collection became a planning baseline")
 	}
 	repo.fail.Store(false)

@@ -2,13 +2,14 @@ import { computed, ref, shallowRef, watch, type Ref } from "vue";
 import { api } from "../../shared/api";
 import type {
   Device,
+  DeviceSummary,
   SessionInfo,
   SnapshotView,
   TerminalInfo,
 } from "../../shared/types";
 type Workspace = {
   selected: Ref<string>;
-  deviceById: Readonly<Ref<Map<string, Device>>>;
+  summaryById: Readonly<Ref<Map<string, DeviceSummary>>>;
   device: Readonly<Ref<Device | undefined>>;
   sessions: Readonly<Ref<SessionInfo[]>>;
   session: Readonly<Ref<SessionInfo | undefined>>;
@@ -22,7 +23,7 @@ type UI = {
   action: <T>(fn: () => Promise<T>) => Promise<T | undefined>;
   message: Ref<string>;
   tab: Ref<string>;
-  platformOf: (device?: Device) => string;
+  platformOf: (device?: Pick<DeviceSummary, "platform" | "identity">) => string;
 };
 
 // Connection transitions own baseline invalidation and result isolation; the
@@ -49,7 +50,7 @@ export function useConnections(workspace: Workspace, ui: UI) {
           endpointId: session.endpointId,
         },
         platform: ui.platformOf(
-          workspace.deviceById.value.get(session.deviceId),
+          workspace.summaryById.value.get(session.deviceId),
         ),
       })),
   );

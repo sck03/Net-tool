@@ -3,13 +3,13 @@ import { computed, watch } from "vue";
 import Icon from "../../shared/Icon.vue";
 import ResourcePager from "../../shared/ResourcePager.vue";
 import { useResourcePage } from "../../shared/useResourcePage";
-import type { Device, SessionInfo } from "../../shared/types";
+import type { DeviceSummary, SessionInfo } from "../../shared/types";
 import type { Environment } from "./useEnvironment";
 import { devicePlatform } from "./platforms";
 const props = defineProps<{
-  devices: Device[];
+  devices: DeviceSummary[];
   sessions: SessionInfo[];
-  filtered: Device[];
+  filtered: DeviceSummary[];
   memberCount: number;
   selected: string;
   environment: Environment;
@@ -112,7 +112,7 @@ const connectedIds = computed(
           ><small
             >{{ d.group || "未分组" }} ·
             {{
-              d.endpoints[0]?.kind === "sim"
+              d.simulated
                 ? "模拟"
                 : devicePlatform(d) === "auto"
                   ? "自动识别"

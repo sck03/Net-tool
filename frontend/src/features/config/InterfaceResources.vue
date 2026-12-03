@@ -197,6 +197,7 @@ function planPort() {
                 >端口模式<select
                   v-model="mode"
                   :disabled="
+                    !!port.structuralEditReason ||
                     !implemented(capabilities, 'switchport.access') ||
                     !implemented(capabilities, 'switchport.trunk')
                   "
@@ -207,7 +208,10 @@ function planPort() {
               ><label v-if="mode === 'access'"
                 >Access VLAN<input
                   v-model.number="access"
-                  :disabled="!implemented(capabilities, 'switchport.access')"
+                  :disabled="
+                    !!port.structuralEditReason ||
+                    !implemented(capabilities, 'switchport.access')
+                  "
                   type="number"
                   min="1"
                   max="4094" /></label
@@ -215,19 +219,28 @@ function planPort() {
                 ><label
                   >PVID<input
                     v-model.number="pvid"
-                    :disabled="!implemented(capabilities, 'switchport.trunk')"
+                    :disabled="
+                      !!port.structuralEditReason ||
+                      !implemented(capabilities, 'switchport.trunk')
+                    "
                     type="number"
                     min="1"
                     max="4094" /></label
                 ><label
                   >添加允许 VLAN<input
                     v-model="add"
-                    :disabled="!implemented(capabilities, 'switchport.trunk')"
+                    :disabled="
+                      !!port.structuralEditReason ||
+                      !implemented(capabilities, 'switchport.trunk')
+                    "
                     placeholder="例如 20, 30" /></label
                 ><label
                   >移除允许 VLAN<input
                     v-model="remove"
-                    :disabled="!implemented(capabilities, 'switchport.trunk')"
+                    :disabled="
+                      !!port.structuralEditReason ||
+                      !implemented(capabilities, 'switchport.trunk')
+                    "
                     placeholder="只移除显式填写的 VLAN"
                 /></label>
                 <p class="muted">
@@ -237,14 +250,14 @@ function planPort() {
             ><label v-else
               >IPv4 地址 / 前缀<input
                 v-model="ipv4"
-                :disabled="!implemented(capabilities, 'interface.ipv4')"
+                :disabled="
+                  !!port.structuralEditReason ||
+                  !implemented(capabilities, 'interface.ipv4')
+                "
                 placeholder="192.0.2.1/24；清空表示删除"
             /></label>
-            <p v-if="port.unknownCount" class="notice warning">
-              此接口含未建模配置，二三层属性变更受到限制。
-            </p>
-            <p v-if="port.protected" class="notice warning">
-              这是受保护接口，普通变更已禁用。
+            <p v-if="port.structuralEditReason" class="notice warning">
+              {{ port.structuralEditReason }}
             </p>
             <p v-if="error" class="error-box">{{ error }}</p>
             <button

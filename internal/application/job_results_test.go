@@ -46,7 +46,7 @@ func checkFinalResultRetry(t *testing.T, trigger string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := s.CreatePlan(f.d.ID, snapshot.ID, domain.Intent{Sysname: ptr("RETRY-RESULT")}, "change")
+	p, err := s.CreatePlan(f.d.ID, snapshot.ID, domain.Intent{Sysname: ptr("RETRY-RESULT")}, "change", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

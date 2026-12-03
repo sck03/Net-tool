@@ -1,12 +1,12 @@
 # 实现与需求对照
 
-版本：0.2.0-review.36。本文描述实际源码；设计中尚未落实的内容以本表和 [STATUS](STATUS.md)为准。连接接管、接口状态规则与读取资源边界见 [本轮设计](47-takeover-state-consistency.md)，扩展约束见 [维护规范](35-project-maintenance.md)。
+版本：0.2.0-review.39。本文描述实际源码；设计中尚未落实的内容以本表和 [STATUS](STATUS.md)为准。库存分页、原子开局和界面适配见 [本轮设计](51-inventory-bootstrap-consistency.md)，扩展约束见 [维护规范](35-project-maintenance.md)。
 
 ## 需求到代码
 
 | 需求 | 实现 | 验证 / 边界 |
 |---|---|---|
-| FR-01 档案/端点 | [inventory.go](../internal/application/inventory.go)、[DeviceDialog](../frontend/src/features/inventory/DeviceDialog.vue)、[useEnvironment](../frontend/src/features/workspace/useEnvironment.ts) | 多端点、分组、保护接口、稳定创建标识、原子删除、规范化端点事务索引、定向结果核对、环境切换与演示复用 |
+| FR-01 档案/端点 | [inventory.go](../internal/application/inventory.go)、[DeviceDialog](../frontend/src/features/inventory/DeviceDialog.vue)、[useInventory](../frontend/src/features/inventory/useInventory.ts) | 加密摘要每页 100 条、详情按需且缓存最多 16 项；多端点、分组、保护接口、稳定创建标识、原子删除、规范化端点事务索引、并发结果合并 |
 | FR-02 Console | [transport.go](../internal/transport/transport.go) | COM 枚举、波特率、数据位、校验、停止位；仅无流控，需已登录用户视图；硬件未测 |
 | FR-03 SSH | 同上、[ConnectDialog](../frontend/src/features/inventory/ConnectDialog.vue) | 密码/私钥、候选指纹与显式信任、严格校验；按端点显式启用旧设备算法；弹窗目标固定、保存状态与连接结果分开刷新 |
 | FR-04 识别/能力 | [discovery](../internal/adapters/discovery/detector.go)、[版本签名](../internal/adapters/commands/identify.go)、各驱动、[catalog](../profiles/catalog.json) | 自动读取版本并选择六分支，手动指定仍校验；Comware 解析两款目标型号/序列号/模式，其他硬件字段待完善；实机写入无认证则关闭 |
@@ -17,7 +17,7 @@
 | FR-09 执行/验证/保存 | [jobs.go](../internal/application/jobs.go)、[changes.go](../internal/application/changes.go)、[快照归档](../internal/application/snapshots.go) | 保存应答/身份/运行及启动资源校验；复用验证快照，归档失败与设备保存状态分别呈现；防重、取消、未知不重放 |
 | FR-10 新开局 | [BootstrapPanel](../frontend/src/features/bootstrap/BootstrapPanel.vue)、verifyManagement | 名称、已有管理接口、默认路由、SSH 账户、新会话身份验证后保存；实机密钥/AAA/ACL 待完善认证 |
 | FR-11 清空重开局 | ResetDriver、[reset.go](../internal/application/reset.go) | 独立计划，主备清除后核对，不保存旧 running；默认态拒绝 Hybrid/未知模式及 VLAN 名称/列表非默认值；现场默认基线和串口重枚举未完成 |
-| FR-12 历史/恢复 | [HistoryBrowser](../frontend/src/features/history/HistoryBrowser.vue)、[数据操作](../frontend/src/features/settings/useStorageActions.ts)、[历史存储](../internal/storage/history.go)、[备份模块](../internal/storage/backup.go) | SQLite v12 来源去重/身份与端点唯一索引/事件追加；历史每页 30 条、事件每页 50 条且同页读取去重；NWBK9 保持顺序/时间/完成结果，导入跨页面同步，只使用当前格式，不自动续发 |
+| FR-12 历史/恢复 | [HistoryBrowser](../frontend/src/features/history/HistoryBrowser.vue)、[数据操作](../frontend/src/features/settings/useStorageActions.ts)、[历史存储](../internal/storage/history.go)、[备份模块](../internal/storage/backup.go) | SQLite v13 来源去重/身份与端点唯一索引/事件追加；历史每页 30 条、事件每页 50 条且同页读取去重；NWBK10 保持顺序/时间/完成结果，导入跨页面同步，只使用当前格式，不自动续发 |
 | FR-13a 查询 | [TerminalPanel](../frontend/src/features/terminal/TerminalPanel.vue)、[查询状态](../frontend/src/features/terminal/useDeviceQueries.ts)、[queries.go](../internal/application/queries.go) | 固定只读查询、脱敏纯文本、互斥、失败失效、跨标签/设备隔离；可选择文本复制 |
 | FR-13b 手工终端 | [ManualTerminal](../frontend/src/features/terminal/ManualTerminal.vue)、[用例](../internal/application/terminal.go)、[字节会话](../internal/session/terminal/session.go) | 自由输入、交互登录、ANSI/VT、尺寸/搜索/复制/粘贴、独占、背压/顺序/取消；实机与原生窗口待验收 |
 

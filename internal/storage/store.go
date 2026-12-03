@@ -11,7 +11,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"iter"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -208,32 +207,6 @@ func (s *Store) getRecord(db recordReader, kind, id string, value any) error {
 	}
 	return json.Unmarshal(b, value)
 }
-func (s *Store) Records(kind string) iter.Seq2[[]byte, error] {
-	return func(yield func([]byte, error) bool) {
-		rows, err := s.readDB.Query("SELECT id,body FROM records WHERE kind=? ORDER BY revision DESC", kind)
-		if err != nil {
-			yield(nil, err)
-			return
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var id string
-			var b []byte
-			if err = rows.Scan(&id, &b); err != nil {
-				yield(nil, err)
-				return
-			}
-			plain, err := s.decrypt(kind, id, b)
-			if !yield(plain, err) || err != nil {
-				return
-			}
-		}
-		if err = rows.Err(); err != nil {
-			yield(nil, err)
-		}
-	}
-}
-
 func (s *Store) ClaimedJob(requestID string) (string, error) {
 	var id string
 	err := s.db.QueryRow("SELECT job FROM claims WHERE request=?", requestID).Scan(&id)
@@ -292,7 +265,6 @@ func (s *Store) Close() error {
 // Secret records use the same authenticated encryption and have opaque references.
 type Secrets struct{ Store *Store }
 
-func (s Secrets) Put(id string, c domain.Credentials) error { return s.Store.Put("secret", id, c) }
 func (s Secrets) Get(id string) (domain.Credentials, error) {
 	var c domain.Credentials
 	err := s.Store.Get("secret", id, &c)

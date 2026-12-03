@@ -2,6 +2,28 @@ import { expect, type Page, type APIRequestContext } from "@playwright/test";
 
 import type { BridgeContract, Device } from "../src/shared/generated-contract";
 
+export function inventoryPage(
+  devices: readonly (Pick<
+    Device,
+    "id" | "name" | "group" | "platform" | "identity"
+  > & { endpoints: { kind: string }[] })[],
+  next = "",
+) {
+  return {
+    items: devices.map(
+      ({ id, name, group, platform, identity, endpoints }) => ({
+        id,
+        name,
+        group,
+        platform,
+        identity,
+        simulated: endpoints[0]?.kind === "sim",
+      }),
+    ),
+    next,
+  };
+}
+
 export function reviewClient(request: APIRequestContext, token: string) {
   return <K extends keyof BridgeContract>(
     method: K,

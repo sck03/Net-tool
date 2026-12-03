@@ -25,13 +25,13 @@ func TestCreatePlanAcceptsDomainVLANBudget(t *testing.T) {
 	if err := domain.ValidateIntent(intent); err != nil {
 		t.Fatal(err)
 	}
-	body, err := json.Marshal([]any{domain.ID(), domain.ID(), intent, "change"})
+	body, err := json.Marshal([]any{domain.ID(), domain.ID(), intent, "change", nil})
 	if err != nil || len(body) <= 1<<20 {
 		t.Fatalf("fixture must exercise the former 1 MiB boundary: %d %v", len(body), err)
 	}
 	request := httptest.NewRequest(http.MethodPost, "/api/CreatePlan", bytes.NewReader(body))
 	args, err := decodeArguments(httptest.NewRecorder(), request, "CreatePlan")
-	if err != nil || len(args) != 4 {
+	if err != nil || len(args) != 5 {
 		t.Fatalf("valid large intent rejected: %v", err)
 	}
 	var decoded domain.Intent

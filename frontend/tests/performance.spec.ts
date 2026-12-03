@@ -111,13 +111,23 @@ test("query list refreshes when automatic identification arrives without changin
   await page.route("**/api/Devices", async (route) => {
     const response = await route.fetch();
     const data = await response.json();
-    data.result = data.result.map((device: Record<string, unknown>) => ({
-      ...device,
-      platform: "auto",
-      identity: identified
-        ? { ...(device.identity as Record<string, unknown>), model: "" }
-        : undefined,
-    }));
+    data.result.items = data.result.items.map(
+      (device: Record<string, unknown>) => ({
+        ...device,
+        platform: "auto",
+        identity: identified
+          ? { ...(device.identity as Record<string, unknown>), model: "" }
+          : undefined,
+      }),
+    );
+    await route.fulfill({ json: data });
+  });
+  await page.route("**/api/Device", async (route) => {
+    const data = await (await route.fetch()).json();
+    if (data.result) {
+      data.result.platform = "auto";
+      data.result.identity = identified ? data.result.identity : undefined;
+    }
     await route.fulfill({ json: data });
   });
   await page.route("**/api/ReadCommands", async (route) => {

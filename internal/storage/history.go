@@ -14,6 +14,18 @@ import (
 // Index only opaque device IDs; names, addresses and summary fields stay encrypted.
 // Both normal writes and restore derive these columns from the authenticated body.
 func (s *Store) historyMetadata(kind, id string, body []byte, packer *recordPacker) (string, []byte, error) {
+	if kind == "device" {
+		var device domain.Device
+		if err := json.Unmarshal(body, &device); err != nil {
+			return "", nil, err
+		}
+		plain, err := json.Marshal(device.Summary())
+		if err != nil {
+			return "", nil, err
+		}
+		encrypted, err := s.encrypt("device-summary", id, plain, packer)
+		return "", encrypted, err
+	}
 	if kind == "source" {
 		var source snapshotSource
 		if err := json.Unmarshal(body, &source); err != nil {
@@ -60,12 +72,19 @@ func historyCursor(kind, device string, revision int64) string {
 }
 
 func (s *Store) History(kind, device, cursor string, limit int) (domain.Page[json.RawMessage], error) {
+	if kind != "snapshot" && kind != "job" {
+		return domain.Page[json.RawMessage]{}, fmt.Errorf("历史查询类型无效")
+	}
+	return s.recordPage(kind, device, cursor, limit)
+}
+
+func (s *Store) recordPage(kind, device, cursor string, limit int) (domain.Page[json.RawMessage], error) {
 	page := domain.Page[json.RawMessage]{Items: []json.RawMessage{}}
-	if (kind != "snapshot" && kind != "job") || strings.ContainsRune(device, '\x00') || limit < 1 || limit > 100 {
+	if strings.ContainsRune(device, '\x00') || limit < 1 || limit > 100 {
 		return page, fmt.Errorf("历史查询范围无效")
 	}
 	query := "SELECT revision,id,body FROM records WHERE kind=?"
-	if kind == "snapshot" {
+	if kind == "snapshot" || kind == "device" {
 		query = "SELECT revision,id,summary FROM records WHERE kind=?"
 	}
 	args := []any{kind}
@@ -106,8 +125,8 @@ func (s *Store) History(kind, device, cursor string, limit int) (domain.Page[jso
 			return page, err
 		}
 		aadKind := kind
-		if kind == "snapshot" {
-			aadKind = "snapshot-summary"
+		if kind == "snapshot" || kind == "device" {
+			aadKind = kind + "-summary"
 		}
 		plain, err := s.decrypt(aadKind, id, encrypted)
 		if err != nil {

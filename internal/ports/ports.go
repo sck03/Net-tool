@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"iter"
 	"networkworkbench/internal/domain"
 )
 
@@ -80,10 +79,6 @@ type ResetDriver interface {
 type RecordRepository interface {
 	Put(kind, id string, value any) error
 	Get(kind, id string, value any) error
-	// Records streams most recently written first, independent of wall time.
-	// Stop iteration before calling another
-	// repository method: implementations may hold a database read transaction.
-	Records(kind string) iter.Seq2[[]byte, error]
 }
 type HistoryRepository interface {
 	// History returns snapshot/job summaries; an empty device selects all devices.
@@ -106,6 +101,7 @@ type SnapshotRepository interface {
 	SnapshotSource(id, source string) (string, error)
 }
 type InventoryRepository interface {
+	Devices(cursor string, limit int) (domain.Page[domain.DeviceSummary], error)
 	// The caller supplies a stable creation ID. Replays return the accepted device;
 	// deletion keeps the claim so a delayed create cannot resurrect it.
 	CreateDevice(domain.Device) (domain.Device, error)
@@ -114,6 +110,7 @@ type InventoryRepository interface {
 }
 
 type Repository interface {
+	PlanRepository
 	InventoryRepository
 	RecordRepository
 	HistoryRepository
@@ -121,8 +118,12 @@ type Repository interface {
 	SnapshotRepository
 	Close() error
 }
+
+// SavePlan commits a plan and its optional new SSH credential in one transaction.
+type PlanRepository interface {
+	SavePlan(domain.Plan, *domain.Credentials) error
+}
 type Secrets interface {
-	Put(string, domain.Credentials) error
 	Get(string) (domain.Credentials, error)
 }
 

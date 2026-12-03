@@ -66,7 +66,7 @@ func TestReadOnlyContractSupportsCollectionAndRejectsPlanning(t *testing.T) {
 	f, calls := withDriver(t, readDriver{comware.Driver{Platform: "comware5"}})
 	before := calls.Load()
 	for _, kind := range []string{"change", "reset"} {
-		if _, err := f.s.CreatePlan(f.d.ID, f.snap.ID, domain.Intent{}, kind); err == nil {
+		if _, err := f.s.CreatePlan(f.d.ID, f.snap.ID, domain.Intent{}, kind, nil); err == nil {
 			t.Fatalf("%s planning accepted without implementation", kind)
 		}
 	}
@@ -97,7 +97,7 @@ func TestChangeWithoutPersistenceRejectsSaveBeforeClaim(t *testing.T) {
 
 func TestResetDoesNotRequireChangeOrPersistence(t *testing.T) {
 	f, _ := withDriver(t, resetDriver{comware.Driver{Platform: "comware5"}, comware.Driver{Platform: "comware5"}})
-	p, err := f.s.CreatePlan(f.d.ID, f.snap.ID, domain.Intent{}, "reset")
+	p, err := f.s.CreatePlan(f.d.ID, f.snap.ID, domain.Intent{}, "reset", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func TestUnsupportedStoredPlanRejectedBeforeClaim(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f, calls := withDriver(t, tc.driver)
-			p, err := f.s.CreatePlan(f.d.ID, f.snap.ID, domain.Intent{}, tc.supported)
+			p, err := f.s.CreatePlan(f.d.ID, f.snap.ID, domain.Intent{}, tc.supported, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

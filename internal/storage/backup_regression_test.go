@@ -19,10 +19,10 @@ import (
 func sealBackup(plain []byte, password string) ([]byte, error) {
 	header := make([]byte, backupHeaderSize)
 	copy(header, backupMagic)
-	if _, err := rand.Read(header[5:]); err != nil {
+	if _, err := rand.Read(header[backupSaltOffset:]); err != nil {
 		return nil, err
 	}
-	aead := backupCipher(password, header[5:21])
+	aead := backupCipher(password, header[backupSaltOffset:backupNonceOffset])
 	out := bytes.NewBuffer(header)
 	var records []json.RawMessage
 	if err := json.Unmarshal(plain, &records); err != nil {

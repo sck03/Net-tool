@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from "vue";
-import { api, errorText } from "../../shared/api";
+import { errorText } from "../../shared/api";
 import {
   blankCredentials,
   type SnapshotView,
   type Intent,
+  type Credentials,
 } from "../../shared/types";
 import SSHCompatibility from "../../shared/SSHCompatibility.vue";
 import Icon from "../../shared/Icon.vue";
@@ -22,8 +23,9 @@ const props = defineProps<{
   busy: boolean;
   simulation: boolean;
   capabilities: Capability[];
+  preview: (intent: Intent, credential: Credentials | null) => Promise<boolean>;
 }>();
-const emit = defineEmits<{ plan: [Intent]; reset: [] }>();
+const emit = defineEmits<{ reset: [] }>();
 const hostname = ref("");
 const iface = ref("");
 const address = ref("");
@@ -73,6 +75,7 @@ async function prepare() {
     }
     if (draft.gateway) validateIPv4Host(draft.gateway, "默认路由下一跳");
     const intent: Intent = {};
+    let credential: Credentials | null = null;
     if (draft.hostname) intent.sysname = draft.hostname;
     if (draft.iface && draft.address)
       intent.interfaces = [
@@ -96,14 +99,14 @@ async function prepare() {
         draft.verificationPort > 65535
       )
         throw new Error("SSH 验证端口须在 1–65535 之间");
-      const secretRef = await api.credentials({
+      credential = {
         ...blankCredentials(),
         username: draft.username,
         password: draft.password,
-      });
+      };
       intent.ssh = {
         username: draft.username,
-        secretRef,
+        secretRef: "",
         verification: {
           host: draft.address.split("/")[0]!,
           port: draft.verificationPort,
@@ -111,9 +114,10 @@ async function prepare() {
           legacySSH: draft.legacySSH,
         },
       };
-      password.value = "";
     }
-    if (active && props.snapshot.id === draft.snapshot) emit("plan", intent);
+    const accepted = await props.preview(intent, credential);
+    if (accepted && active && props.snapshot.id === draft.snapshot)
+      password.value = "";
   } catch (e) {
     error.value = errorText(e);
   } finally {

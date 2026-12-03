@@ -2,7 +2,6 @@ package storage
 
 import (
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -13,7 +12,7 @@ import (
 	"networkworkbench/internal/domain"
 )
 
-func TestRecordsUseWriteOrderAcrossClockTiesAndReopen(t *testing.T) {
+func TestInventoryUsesWriteOrderAcrossClockTiesAndReopen(t *testing.T) {
 	dir := t.TempDir()
 	s, err := New(dir, key())
 	if err != nil {
@@ -38,15 +37,25 @@ func TestRecordsUseWriteOrderAcrossClockTiesAndReopen(t *testing.T) {
 	}
 	defer s.Close()
 	var got []string
-	for b, err := range s.Records("device") {
+	cursor := ""
+	for {
+		page, err := s.Devices(cursor, 2)
 		if err != nil {
 			t.Fatal(err)
 		}
-		var device domain.Device
-		if err := json.Unmarshal(b, &device); err != nil {
-			t.Fatal(err)
+		for _, device := range page.Items {
+			got = append(got, device.ID)
 		}
-		got = append(got, device.ID)
+		if page.Next == "" {
+			break
+		}
+		if cursor == page.Next || len(got) > 3 {
+			t.Fatal("inventory cursor did not advance")
+		}
+		if _, err := s.History("snapshot", "", page.Next, 2); err == nil {
+			t.Fatal("inventory cursor accepted for snapshot history")
+		}
+		cursor = page.Next
 	}
 	if !slices.Equal(got, []string{"z", "m", "a"}) {
 		t.Fatalf("wrong write order: %v", got)
@@ -54,7 +63,7 @@ func TestRecordsUseWriteOrderAcrossClockTiesAndReopen(t *testing.T) {
 }
 
 func TestSchemaRejectsOtherVersionsWithoutChangingRecords(t *testing.T) {
-	for _, version := range []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 99} {
+	for _, version := range []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 99} {
 		t.Run(fmt.Sprint(version), func(t *testing.T) {
 			dir := t.TempDir()
 			s, err := New(dir, key())
@@ -90,7 +99,7 @@ func TestSchemaRejectsOtherVersionsWithoutChangingRecords(t *testing.T) {
 	}
 }
 
-func TestRecordsEarlyStopReleasesConnection(t *testing.T) {
+func TestInventoryPageReleasesConnectionAndSkipsOtherRecords(t *testing.T) {
 	s, err := New(t.TempDir(), key())
 	if err != nil {
 		t.Fatal(err)
@@ -101,19 +110,15 @@ func TestRecordsEarlyStopReleasesConnection(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := s.db.Exec("UPDATE records SET body=x'000102',updated='2000' WHERE id='older'"); err != nil {
+	if _, err := s.db.Exec("UPDATE records SET summary=x'000102',updated='2000' WHERE id='older'"); err != nil {
 		t.Fatal(err)
 	}
-	seen := 0
-	for _, err := range s.Records("device") {
-		if err != nil {
-			t.Fatal(err)
-		}
-		seen++
-		break // Must not decode the corrupted older record or retain the only connection.
+	page, err := s.Devices("", 1)
+	if err != nil || len(page.Items) != 1 || page.Items[0].ID != "newer" || page.Next == "" {
+		t.Fatal("page decoded the corrupt older record or lost its cursor", page, err)
 	}
-	if seen != 1 {
-		t.Fatal("no record returned")
+	if _, err := s.Devices(page.Next, 1); err == nil {
+		t.Fatal("corrupt summary was treated as an empty page")
 	}
 	done := make(chan error, 1)
 	go func() { done <- s.Put("device", "third", domain.Device{ID: "third"}) }()
@@ -123,7 +128,7 @@ func TestRecordsEarlyStopReleasesConnection(t *testing.T) {
 			t.Fatal(err)
 		}
 	case <-time.After(2 * time.Second):
-		t.Fatal("early iteration stop leaked database cursor")
+		t.Fatal("paged inventory leaked database cursor")
 	}
 	if _, err := s.ClaimedJob("missing"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("missing claim: %v", err)

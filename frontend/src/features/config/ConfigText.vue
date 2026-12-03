@@ -17,8 +17,9 @@ watch(
   },
 );
 const loading = ref(false);
+const retry = ref(0);
 watch(
-  () => [props.snapshot.id, source.value, page.value],
+  () => [props.snapshot.id, source.value, page.value, retry.value],
   async (_, __, cleanup) => {
     let current = true;
     cleanup(() => {
@@ -74,7 +75,10 @@ const fileStatus = computed(() =>
       启动查询的原始返回：随系统可能是文件指针或启动配置正文，不代表主备文件已完整采集。
     </p>
     <p v-if="loading" role="status">正在读取脱敏配置…</p>
-    <p v-else-if="error" class="error-box" role="alert">{{ error }}</p>
+    <div v-else-if="error" class="stack">
+      <p class="error-box" role="alert">{{ error }}</p>
+      <button class="secondary" @click="retry++">重试本页</button>
+    </div>
     <pre v-else class="config-output">{{
       text ||
       (fileStatus === "absent"

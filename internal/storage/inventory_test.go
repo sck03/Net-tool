@@ -103,6 +103,14 @@ func TestInventoryBackupRekeysOwnershipAndKeepsCreationClaims(t *testing.T) {
 	if err := restored.Import(archive, "Inventory backup passphrase"); err != nil {
 		t.Fatal(err)
 	}
+	page, err := restored.Devices("", 100)
+	if err != nil || len(page.Items) != 1 || page.Items[0] != d.Summary() {
+		t.Fatal("restore did not rebuild device summary", page, err)
+	}
+	var encrypted []byte
+	if err := restored.db.QueryRow("SELECT summary FROM records WHERE kind='device' AND id=?", d.ID).Scan(&encrypted); err != nil || bytes.Contains(encrypted, []byte(d.Name)) {
+		t.Fatal("summary missing or contains plaintext device name", err)
+	}
 	var after []byte
 	if err := restored.db.QueryRow("SELECT endpoint FROM endpoint_owners").Scan(&after); err != nil || bytes.Equal(before, after) {
 		t.Fatalf("endpoint index not re-keyed: %v", err)

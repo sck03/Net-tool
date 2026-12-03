@@ -3,6 +3,7 @@ package storage
 import (
 	"bytes"
 	"compress/gzip"
+	"encoding/binary"
 	"fmt"
 	"io"
 )
@@ -54,12 +55,18 @@ func unpackRecord(body []byte, limit int64) ([]byte, error) {
 		return nil, err
 	}
 	defer r.Close()
-	plain, err := io.ReadAll(io.LimitReader(r, limit+1))
-	if err != nil {
+	// The authenticated gzip trailer supplies a bounded allocation hint. CRC,
+	// concatenated streams and the actual output limit are still verified by gzip.
+	var plain bytes.Buffer
+	if len(body) >= len(compressedRecord)+18 {
+		size := int64(binary.LittleEndian.Uint32(body[len(body)-4:]))
+		plain.Grow(int(min(size, limit)) + bytes.MinRead)
+	}
+	if _, err := io.Copy(&plain, io.LimitReader(r, limit+1)); err != nil {
 		return nil, err
 	}
-	if int64(len(plain)) > limit {
+	if int64(plain.Len()) > limit {
 		return nil, fmt.Errorf("记录超过解压限制")
 	}
-	return plain, nil
+	return plain.Bytes(), nil
 }

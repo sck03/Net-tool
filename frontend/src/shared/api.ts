@@ -72,7 +72,7 @@ export const api = {
   reviewConfigs: (input: AuditInput) => call("ReviewConfigs", input),
   platforms: () => call("Platforms"),
   readCommands: (id: string) => call("ReadCommands", id),
-  devices: () => call("Devices"),
+  devices: (cursor = "") => call("Devices", cursor),
   device: (id: string) => call("Device", id),
   sessions: () => call("Sessions"),
   saveDevice: (device: Device, requestID = "") =>
@@ -95,8 +95,13 @@ export const api = {
   snapshotSource: (id: string, source: string, page = 1) =>
     call("SnapshotSource", id, source, page),
   snapshots: (id: string, cursor = "") => call("Snapshots", id, cursor),
-  plan: (id: string, snapshot: string, intent: Intent, kind = "change") =>
-    call("CreatePlan", id, snapshot, intent, kind),
+  plan: (
+    id: string,
+    snapshot: string,
+    intent: Intent,
+    kind = "change",
+    credential: Credentials | null = null,
+  ) => call("CreatePlan", id, snapshot, intent, kind, credential),
   execute: (id: string, digest: string, request: string, save: boolean) =>
     call("Execute", id, digest, request, save),
   jobs: (id: string, cursor = "") => call("Jobs", id, cursor),
@@ -104,8 +109,6 @@ export const api = {
   jobStatus: (id: string) => call("JobStatus", id),
   storedPlan: (id: string) => call("Plan", id),
   cancel: (id: string) => call("Cancel", id),
-  credentials: (credential: Credentials) =>
-    call("StoreCredentials", credential),
   probe: (host: string, port: number, legacy = false) =>
     call("ProbeWithOptions", host, port, legacy),
   serialPorts: () => call("SerialPorts"),

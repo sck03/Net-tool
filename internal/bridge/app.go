@@ -34,8 +34,10 @@ func New(service *application.Service, options Options) (*App, func(context.Cont
 	a := &App{service: service, ctx: context.Background(), options: options}
 	return a, func(ctx context.Context) { a.ctx = ctx }
 }
-func (a *App) Device(id string) (*domain.Device, error)          { return a.service.LookupDevice(id) }
-func (a *App) Devices() ([]domain.Device, error)                 { return a.service.Devices() }
+func (a *App) Device(id string) (*domain.Device, error) { return a.service.LookupDevice(id) }
+func (a *App) Devices(cursor string) (domain.Page[domain.DeviceSummary], error) {
+	return a.service.Devices(cursor)
+}
 func (a *App) CommandReference(platform string) []commands.Entry { return commands.Reference(platform) }
 func (a *App) ReviewConfigs(input audit.AuditInput) (audit.AuditReport, error) {
 	ctx, cancel := context.WithTimeout(a.ctx, 10*time.Second)
@@ -71,9 +73,6 @@ func (a *App) SaveConnection(id, endpoint, fingerprint string, legacy bool, c *d
 	}
 	return a.service.SaveConnection(id, endpoint, fingerprint, legacy, c)
 }
-func (a *App) StoreCredentials(c domain.Credentials) (string, error) {
-	return a.service.StoreCredentials(c)
-}
 func (a *App) ForgetCredentials(id, endpoint string) (domain.Device, error) {
 	if a.options.Review {
 		return domain.Device{}, fmt.Errorf("浏览器审阅服务不修改真实 SSH 连接设置")
@@ -100,8 +99,8 @@ func (a *App) Snapshot(id string) (SnapshotView, error) {
 func (a *App) Snapshots(id, cursor string) (domain.Page[domain.SnapshotSummary], error) {
 	return a.service.Snapshots(id, cursor)
 }
-func (a *App) CreatePlan(id, snapshot string, intent domain.Intent, kind string) (PlanView, error) {
-	p, err := a.service.CreatePlan(id, snapshot, intent, kind)
+func (a *App) CreatePlan(id, snapshot string, intent domain.Intent, kind string, credential *domain.Credentials) (PlanView, error) {
+	p, err := a.service.CreatePlan(id, snapshot, intent, kind, credential)
 	return redactPlan(p), err
 }
 func (a *App) Plan(id string) (PlanView, error) {

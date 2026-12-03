@@ -47,7 +47,7 @@ if (Test-Path -LiteralPath $buildRoot) {
         if ($item.Name -match '^review[0-9]+$') { $candidates.Add($item.FullName) }
     }
 }
-foreach ($relative in @('frontend/test-results', 'frontend/playwright-report', 'frontend/wailsjs', 'scripts/__pycache__', 'storage.test.exe', 'test-results')) {
+foreach ($relative in @('frontend/test-results', 'frontend/playwright-report', 'frontend/wailsjs', 'scripts/__pycache__', 'storage.test.exe', 'test-results', 'playwright-report')) {
     $path = Join-Path $projectRoot $relative
     if (Test-Path -LiteralPath $path) { $candidates.Add($path) }
 }

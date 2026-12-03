@@ -4,10 +4,28 @@ import (
 	"fmt"
 	"networkworkbench/internal/domain"
 	"networkworkbench/internal/ports"
-	"strings"
 )
 
-func (s *Service) CreatePlan(device, snapshot string, intent domain.Intent, kind string) (domain.Plan, error) {
+func (s *Service) CreatePlan(device, snapshot string, intent domain.Intent, kind string, credential *domain.Credentials) (domain.Plan, error) {
+	if kind != "change" && kind != "reset" {
+		return domain.Plan{}, fmt.Errorf("未知计划类型")
+	}
+	if kind == "reset" && (!intent.Empty() || credential != nil) {
+		return domain.Plan{}, fmt.Errorf("清空计划不能包含配置变更或凭据；请在清空后单独创建新开局计划")
+	}
+	if intent.SSH != nil {
+		if credential == nil || intent.SSH.SecretRef != "" {
+			return domain.Plan{}, fmt.Errorf("开局需随计划提交新凭据，不能复用秘密引用")
+		}
+		if err := domain.ValidateBootstrapCredentials(*credential, intent.SSH.Username); err != nil {
+			return domain.Plan{}, err
+		}
+		ssh := *intent.SSH
+		ssh.SecretRef = domain.ID()
+		intent.SSH = &ssh
+	} else if credential != nil {
+		return domain.Plan{}, fmt.Errorf("只有 SSH 开局计划可以包含凭据")
+	}
 	release, err := s.gate(device)
 	if err != nil {
 		return domain.Plan{}, err
@@ -50,18 +68,6 @@ func (s *Service) CreatePlan(device, snapshot string, intent domain.Intent, kind
 	if err != nil {
 		return p, err
 	}
-	if intent.SSH != nil {
-		secret, e := s.secrets.Get(intent.SSH.SecretRef)
-		if e != nil {
-			return p, e
-		}
-		if len(secret.Password) < 12 || len(secret.Password) > 64 || !domain.ValidText(secret.Password, 64) || strings.ContainsAny(secret.Password, " \t") {
-			return p, fmt.Errorf("开局密码须为 12–64 字节且不含空白、引号、分号、问号或控制字符")
-		}
-		if kind != "change" {
-			return p, fmt.Errorf("清空和新开局必须使用独立计划")
-		}
-	}
 	p.ID = domain.ID()
 	p.DeviceID = device
 	p.SnapshotID = snapshot
@@ -79,7 +85,7 @@ func (s *Service) CreatePlan(device, snapshot string, intent domain.Intent, kind
 		}
 	}
 	p.Seal()
-	return p, s.repo.Put("plan", p.ID, p)
+	return p, s.repo.SavePlan(p, credential)
 }
 
 func (s *Service) Plan(id string) (domain.Plan, error) {

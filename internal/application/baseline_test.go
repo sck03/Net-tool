@@ -16,7 +16,7 @@ func TestFailedMutationInvalidatesBaseline(t *testing.T) {
 			if fault == "reboot" {
 				kind, intent = "reset", domain.Intent{}
 			}
-			p, err := f.s.CreatePlan(f.d.ID, f.snap.ID, intent, kind)
+			p, err := f.s.CreatePlan(f.d.ID, f.snap.ID, intent, kind, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

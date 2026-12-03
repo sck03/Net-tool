@@ -95,14 +95,11 @@ func (s *Store) SnapshotView(id string) (domain.SnapshotView, error) {
 	return view, err
 }
 
-func (s *Store) readSource(db recordReader, id, source string, known map[string]string) (string, error) {
+func (s *Store) readSource(db recordReader, id, source string) (string, error) {
 	if !slices.Contains(snapshotSources[:], source) {
 		return "", fmt.Errorf("未知配置来源")
 	}
 	for range len(snapshotSources) {
-		if text, ok := known[source]; ok {
-			return text, nil
-		}
 		var record snapshotSource
 		if err := s.getRecord(db, "source", sourceID(id, source), &record); err != nil {
 			return "", err
@@ -111,9 +108,6 @@ func (s *Store) readSource(db recordReader, id, source string, known map[string]
 			return "", fmt.Errorf("配置来源记录损坏")
 		}
 		if record.Ref == "" {
-			if known != nil {
-				known[source] = record.Raw
-			}
 			return record.Raw, nil
 		}
 		source = record.Ref
@@ -136,7 +130,7 @@ func (s *Store) SnapshotSource(id, source string) (string, error) {
 		return "", err
 	}
 	defer tx.Rollback()
-	text, err := s.readSource(tx, id, source, nil)
+	text, err := s.readSource(tx, id, source)
 	if err != nil {
 		return "", err
 	}

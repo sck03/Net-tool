@@ -13,7 +13,7 @@ func TestJobRetainsIntermediateSnapshotEvidence(t *testing.T) {
 		p := plan(t, f, domain.Intent{Sysname: ptr("EVIDENCE")})
 		if reset {
 			var err error
-			p, err = f.s.CreatePlan(f.d.ID, p.SnapshotID, domain.Intent{}, "reset")
+			p, err = f.s.CreatePlan(f.d.ID, p.SnapshotID, domain.Intent{}, "reset", nil)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -2,6 +2,7 @@ import { computed, ref, watch, type Ref } from "vue";
 import { api } from "../../shared/api";
 import type {
   Intent,
+  Credentials,
   JobSummary,
   PlanView,
   SnapshotView,
@@ -54,21 +55,32 @@ export function usePlanReview(ctx: Context) {
     for (const item of incoming || []) values.set(key(item), item);
     return [...values.values()];
   }
-  async function review(intent: Intent, kind = "change", save = false) {
-    if (!ctx.snapshot.value || ctx.disabled.value) return;
+  async function review(
+    intent: Intent,
+    kind = "change",
+    save = false,
+    credential: Credentials | null = null,
+  ) {
+    if (!ctx.snapshot.value || ctx.disabled.value) return false;
+    const snapshotID = ctx.snapshot.value.id;
     const current = ctx.guard();
-    await ctx.action(async () => {
-      const result = await api.plan(
-        ctx.selected.value,
-        ctx.snapshot.value!.id,
-        intent,
-        kind,
-      );
-      if (current()) {
-        ctx.plan.value = result;
-        saveRequested.value = save;
-      }
-    });
+    return (
+      (await ctx.action(async () => {
+        const result = await api.plan(
+          ctx.selected.value,
+          snapshotID,
+          intent,
+          kind,
+          credential,
+        );
+        if (current() && ctx.snapshot.value?.id === snapshotID) {
+          ctx.plan.value = result;
+          saveRequested.value = save;
+          return true;
+        }
+        return false;
+      })) ?? false
+    );
   }
   async function preview(intent: Intent, kind = "change") {
     if (ctx.disabled.value) return;
@@ -119,6 +131,8 @@ export function usePlanReview(ctx: Context) {
     count,
     saveRequested,
     preview,
+    previewBootstrap: (intent: Intent, credential: Credentials | null) =>
+      review(intent, "change", false, credential),
     execute,
     reviewDraft: () => review(draft.value),
     saveCurrent: () => review({}, "change", true),

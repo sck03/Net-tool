@@ -1,6 +1,6 @@
 # 开发、构建与扩展
 
-版本：0.2.0-review.36。工具链 Go 1.27.3 / Node 24.18.0 / npm 11.16.0 / Python 3.13.3。运行发行 EXE 不需要开发工具。架构和前端维护要求见 [项目维护规范](35-project-maintenance.md)。
+版本：0.2.0-review.39。工具链 Go 1.27.3 / Node 24.18.0 / npm 11.16.0 / Python 3.13.3。运行发行 EXE 不需要开发工具。架构和前端维护要求见 [项目维护规范](35-project-maintenance.md)。
 
 ## 构建和检查
 
@@ -79,13 +79,13 @@ review.11 的分片基准：`go test ./internal/session/cli -run '^$' -bench '^B
 
 历史读取基准：`go test ./internal/application -run '^$' -bench '^BenchmarkSnapshotHistory$' -benchmem -benchtime=3x -count=3`。使用 120 条、每条 128 KiB 原文的加密快照，排除建库/写入，包含 SQLite、解密及 JSON 摘要投影。当前列表最多 30 条，完整历史仍保存在库中；不要把累计分配当作常驻内存。
 
-Repository.Records 是有界驻留的读取迭代器；消费循环中不要再次调用仓库，有限的只读连接池可能等待尚未释放的游标。需要写回时先结束迭代。Snapshots 返回 SnapshotSummary；扩展列表字段需同步 Go、TypeScript 与隐私回归，不恢复整份 Snapshot 作为列表 DTO。
+Devices(cursor) 每次返回最多 100 条 DeviceSummary；Device(id) 才读取端点与保护设置。Snapshots 返回 SnapshotSummary。库存和历史共享存储层的有界分页，生产端口不再提供无消费者的 Records 全量迭代器。扩展列表字段需同步 Go、TypeScript 与隐私回归，不恢复完整对象作为列表 DTO。
 
 `go test ./internal/architecture` 用语法解析检查所有生产 Go 文件的依赖，含非当前平台文件；新增模块或依赖时同步显式规则并审阅方向。`python scripts/check_architecture.py` 单独只检查前端命令与审阅认证范围，完整架构检查需两者一起运行。应用职责文件和现存外围耦合见 [架构](03-architecture.md)。
 
 ## 数据与恢复
 
-当前 `user_version=12`，只接受当前格式或新空目录。History 按类型/设备/序号分页；id 为空表示全部设备（含已删除档案），cursor 首页为空，返回 items/next。JobSummary 不含事件字段，JobEvents(id, after) 返回最多 50 条事件及 next/total，after 为已读取序号。Connect/Collect/Snapshot 返回 SnapshotView，不含原文字段；SnapshotSource 解密指定来源或其同快照引用。Sessions 只返回活动连接或手工租约，缺席表示未连接。NWBK9 验证事件顺序、完整快照来源及身份唯一性；恢复仅进入空库，完成结果保留、中断结果未知。见 [当前契约](03-architecture.md)。
+当前 `user_version=13`，只接受当前格式或新空目录。History 按类型/设备/序号分页；id 为空表示全部设备（含已删除档案），cursor 首页为空，返回 items/next。JobSummary 不含事件字段，JobEvents(id, after) 返回最多 50 条事件及 next/total，after 为已读取序号。Connect/Collect/Snapshot 返回 SnapshotView，不含原文字段；SnapshotSource 解密指定来源或其同快照引用。Sessions 只返回活动连接或手工租约，缺席表示未连接。NWBK10 验证事件顺序、完整快照来源及身份唯一性；恢复仅进入空库，完成结果保留、中断结果未知。见 [当前契约](03-architecture.md)。
 
 备份基准：`go test ./internal/storage -run '^$' -bench BenchmarkBackupExport -benchmem -benchtime=3x -count=3`。100 条各 64 KiB，包含加密存储读取和 Argon2id，不含建库。固定查询 RunQuery 返回结果 ID 和首个 TextPage，QueryPage 按 ID 读取后续页，ReleaseQuery 释放结果；前端每次只持有一页。手工 Open/Read/WriteTerminal 契约独立。
 
@@ -121,7 +121,7 @@ review.30 的基础 CI 在生命周期、恢复和边界回归中加入 `tests/s
 
 需要精简为运行交付时，完成便携打包后执行 `./scripts/clean_workspace.ps1 -Apply -DevelopmentCache -RuntimeOnly`：额外删除可重建的审阅 EXE 和当前源码 ZIP，仅保留桌面 EXE、便携 ZIP 与其校验和。重新运行浏览器回归前需恢复依赖、前端构建并编译 cmd/review。
 
-新建调用必须使用 `SaveDevice(device, requestID)`，requestID 为一次创建流程固定的 32 位十六进制字符串；编辑传空串。前端 Device(id) 返回可空结果，只有 null 表示已确认不存在，不要把网络/数据库错误映射为不存在。修改此契约后执行 `go run ./cmd/contract`，不保留旧签名适配层。当前数据库版本 11、备份 NWBK9；旧测试库应清除并重新生成，真实用户数据不由启动流程自动删除。
+新建调用必须使用 `SaveDevice(device, requestID)`，requestID 为一次创建流程固定的 32 位十六进制字符串；编辑传空串。前端 Device(id) 返回可空结果，只有 null 表示已确认不存在，不要把网络/数据库错误映射为不存在。修改此契约后执行 `go run ./cmd/contract`，不保留旧签名适配层。当前数据库版本 11、备份 NWBK10；旧测试库应清除并重新生成，真实用户数据不由启动流程自动删除。
 
 review.35 定向 UI 回归以 `takeover-stats.spec.ts` 为入口，并按名称选择 state-ownership/connection-regressions/workflows 的导入、认证、终端和接口场景；后端验证受影响包，race 只覆盖接管、容量和关闭状态。实际范围见 [本轮记录](review.35-checks.md)，不要求日常修改运行完整矩阵。清理脚本覆盖明确命名的 `work/analysis-review-YYYYMMDD`、`ci-review-*`、`review数字-*` 等审阅产物，不遍历删除未知数据目录。
 

@@ -1,14 +1,20 @@
 import { computed, ref, type Ref } from "vue";
-import type { Device } from "../../shared/types";
+import type { Device, DeviceSummary } from "../../shared/types";
 
 export type Environment = "all" | "real" | "sim";
-export const deviceEnvironment = (device: Device): Environment =>
-  device.endpoints.every((endpoint) => endpoint.kind === "sim")
+export const deviceEnvironment = (
+  device: Device | DeviceSummary,
+): Environment =>
+  (
+    "simulated" in device
+      ? device.simulated
+      : device.endpoints[0]?.kind === "sim"
+  )
     ? "sim"
     : "real";
 
 // Navigation only: changing an environment never changes a device or connection.
-export function useEnvironment(devices: Ref<Device[]>) {
+export function useEnvironment(devices: Ref<DeviceSummary[]>) {
   const environment = ref<Environment>("all");
   const search = ref("");
   const remembered: Partial<Record<Environment, string>> = {};

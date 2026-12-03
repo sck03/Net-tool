@@ -70,12 +70,25 @@ func crossDeviceRules(ctx context.Context, input AuditInput, parsed []auditParse
 		return err
 	}
 
+	type bindingOwner struct{ device, pool string }
+	bindings := make(map[netip.Addr]bindingOwner)
 	for i, p := range parsed {
 		bound := make(map[netip.Addr]bool)
 		for _, pool := range p.pools {
 			for _, a := range pool.bindings {
+				if full() {
+					return ctx.Err()
+				}
+				if err := ctx.Err(); err != nil {
+					return err
+				}
 				if bound[a] {
 					add("dhcp-binding-duplicate", "warning", input.Devices[i].Name, fmt.Sprintf("静态绑定地址 %s 出现在多个 DHCP 池中，请核实客户端归属。", a))
+				}
+				if owner, exists := bindings[a]; exists && owner.device != input.Devices[i].Name {
+					add("dhcp-binding-cross-device", "warning", owner.device+" / "+input.Devices[i].Name, fmt.Sprintf("静态绑定地址 %s 同时出现在设备 %s 的 DHCP 池 %s 与设备 %s 的 DHCP 池 %s；若属于同一广播域可能冲突，请核实客户端归属、冗余配置及 VRF。", a, owner.device, owner.pool, input.Devices[i].Name, pool.name))
+				} else if !exists {
+					bindings[a] = bindingOwner{input.Devices[i].Name, pool.name}
 				}
 				bound[a] = true
 				if candidateSet[a]&candidateReserved != 0 {

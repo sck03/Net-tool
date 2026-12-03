@@ -164,9 +164,9 @@ func TestDeviceCreationRetriesReturnAcceptedResult(t *testing.T) {
 	if err != nil || retry.ID != accepted.ID || retry.Name != accepted.Name || retry.Endpoints[0].ID != accepted.Endpoints[0].ID {
 		t.Fatalf("retry lost identity or overwrote data: %+v %v", retry, err)
 	}
-	devices, err := f.s.Devices()
-	if err != nil || len(devices) != 2 {
-		t.Fatalf("duplicate creation: %d %v", len(devices), err)
+	devices, err := f.s.Devices("")
+	if err != nil || len(devices.Items) != 2 {
+		t.Fatalf("duplicate creation: %d %v", len(devices.Items), err)
 	}
 	if _, err := f.s.SaveDevice(draft, ""); err == nil {
 		t.Fatal("missing creation key accepted")

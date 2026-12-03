@@ -7,7 +7,7 @@ import (
 	"networkworkbench/internal/domain"
 )
 
-const schemaVersion = 12
+const schemaVersion = 13
 const maxRecord = 16 << 20
 
 // Pre-production layouts are deliberately not migrated. Never delete user data.
@@ -47,9 +47,11 @@ func initializeSchema(db *sql.DB) error {
 		CREATE INDEX referenced_record ON record_refs(target_kind,target_id);
 		CREATE TABLE endpoint_owners (endpoint BLOB PRIMARY KEY,kind TEXT NOT NULL DEFAULT 'device' CHECK(kind='device'),id TEXT NOT NULL,
  FOREIGN KEY(kind,id) REFERENCES records(kind,id) ON DELETE CASCADE) WITHOUT ROWID;
- CREATE INDEX endpoints_by_device ON endpoint_owners(id);
- PRAGMA user_version=12;`)
+ CREATE INDEX endpoints_by_device ON endpoint_owners(id);`)
 	if err != nil {
+		return err
+	}
+	if _, err = tx.Exec(fmt.Sprintf("PRAGMA user_version=%d", schemaVersion)); err != nil {
 		return err
 	}
 	return tx.Commit()

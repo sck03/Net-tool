@@ -74,7 +74,7 @@ func plan(t *testing.T, f fixture, i domain.Intent) domain.Plan {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := f.s.CreatePlan(f.d.ID, snap.ID, i, "change")
+	p, err := f.s.CreatePlan(f.d.ID, snap.ID, i, "change", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,7 +195,7 @@ func TestInvalidInputsAndDependencies(t *testing.T) {
 	tests := map[string]domain.Intent{"injection": {Sysname: ptr("ok\nreboot")}, "description": {Interfaces: []domain.InterfaceChange{{Name: "GigabitEthernet1/0/1", Description: ptr("room\rreboot")}}}, "missing_port": {Interfaces: []domain.InterfaceChange{{Name: "GigabitEthernet9/9/9", Enabled: ptr(false)}}}, "bad_vlan": {VLANs: []domain.VLANChange{{ID: 4095}}}, "referenced_vlan": {VLANs: []domain.VLANChange{{ID: 10, Delete: true}}}, "pvid_removed": {Interfaces: []domain.InterfaceChange{{Name: "GigabitEthernet1/0/24", RemoveVLANs: []int{1}}}}, "bad_route": {Routes: []domain.RouteChange{{Route: domain.Route{Prefix: "203.0.113.1/24", NextHop: "192.0.2.1"}}}}, "l2_ip": {Interfaces: []domain.InterfaceChange{{Name: "GigabitEthernet1/0/1", IPv4: ptr("192.0.2.1/24")}}}}
 	for name, i := range tests {
 		t.Run(name, func(t *testing.T) {
-			if _, err := f.s.CreatePlan(f.d.ID, f.snap.ID, i, "change"); err == nil {
+			if _, err := f.s.CreatePlan(f.d.ID, f.snap.ID, i, "change", nil); err == nil {
 				t.Fatal("invalid intent accepted")
 			}
 		})
@@ -284,7 +284,7 @@ func TestResetSharedStartupThenBootstrap(t *testing.T) {
 	for _, platform := range []string{"comware5", "comware7"} {
 		t.Run(platform, func(t *testing.T) {
 			f := setup(t, platform)
-			p, err := f.s.CreatePlan(f.d.ID, f.snap.ID, domain.Intent{}, "reset")
+			p, err := f.s.CreatePlan(f.d.ID, f.snap.ID, domain.Intent{}, "reset", nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -306,16 +306,15 @@ func TestResetSharedStartupThenBootstrap(t *testing.T) {
 				t.Fatal("startup not cleared")
 			}
 			secret := domain.Credentials{Username: "engineer", Password: "Unique-Password_123"}
-			ref, err := f.s.StoreCredentials(secret)
-			if err != nil {
-				t.Fatal(err)
-			}
 			iface := "Vlan-interface1"
 			if platform == "comware7" {
 				iface = "GigabitEthernet0/0"
 			}
-			intent := domain.Intent{Sysname: ptr("FRESH"), Interfaces: []domain.InterfaceChange{{Name: iface, IPv4: ptr("192.0.2.12/24")}}, SSH: &domain.SSHIntent{Username: secret.Username, SecretRef: ref, Verification: domain.SSHVerification{Host: "192.0.2.12", Port: 22, Fingerprint: "SIMULATOR"}}}
-			p = plan(t, f, intent)
+			intent := domain.Intent{Sysname: ptr("FRESH"), Interfaces: []domain.InterfaceChange{{Name: iface, IPv4: ptr("192.0.2.12/24")}}, SSH: &domain.SSHIntent{Username: secret.Username, Verification: domain.SSHVerification{Host: "192.0.2.12", Port: 22, Fingerprint: "SIMULATOR"}}}
+			p, err = f.s.CreatePlan(f.d.ID, snap.ID, intent, "change", &secret)
+			if err != nil {
+				t.Fatal(err)
+			}
 			b, _ := json.Marshal(p)
 			if strings.Contains(string(b), secret.Password) {
 				t.Fatal("secret leaked in plan")
@@ -346,7 +345,7 @@ func TestUncertifiedProfileNeverWrites(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := s.CreatePlan(f.d.ID, snap.ID, domain.Intent{Sysname: ptr("NO")}, "change")
+	p, err := s.CreatePlan(f.d.ID, snap.ID, domain.Intent{Sysname: ptr("NO")}, "change", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -371,7 +370,7 @@ func TestProtectedPortAndReadOnlyTerminal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = f.s.CreatePlan(d.ID, snap.ID, domain.Intent{Interfaces: []domain.InterfaceChange{{Name: "GigabitEthernet1/0/24", Enabled: ptr(false)}}}, "change"); err == nil {
+	if _, err = f.s.CreatePlan(d.ID, snap.ID, domain.Intent{Interfaces: []domain.InterfaceChange{{Name: "GigabitEthernet1/0/24", Enabled: ptr(false)}}}, "change", nil); err == nil {
 		t.Fatal("protected port modified")
 	}
 	if _, err = f.s.RunQuery(context.Background(), d.ID, "reboot"); err == nil {
@@ -425,7 +424,7 @@ func TestCheckpointStorageFailureStopsBeforeMutation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := s.CreatePlan(f.d.ID, snap.ID, domain.Intent{Sysname: ptr("MUST-NOT-APPLY")}, "change")
+	p, err := s.CreatePlan(f.d.ID, snap.ID, domain.Intent{Sysname: ptr("MUST-NOT-APPLY")}, "change", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

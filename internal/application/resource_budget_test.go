@@ -134,14 +134,14 @@ func TestPlansUseStructuredSnapshotAndPreserveUnsavedWarning(t *testing.T) {
 		t.Fatal(err)
 	}
 	name := "Changed"
-	p, err := s.CreatePlan(d.ID, snap.ID, domain.Intent{Sysname: &name}, "change")
+	p, err := s.CreatePlan(d.ID, snap.ID, domain.Intent{Sysname: &name}, "change", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(strings.Join(p.Warnings, " "), "其他未保存") {
 		t.Fatal("unsaved warning lost")
 	}
-	if _, err := s.CreatePlan(d.ID, snap.ID, domain.Intent{}, "reset"); err != nil {
+	if _, err := s.CreatePlan(d.ID, snap.ID, domain.Intent{}, "reset", nil); err != nil {
 		t.Fatal(err)
 	}
 }

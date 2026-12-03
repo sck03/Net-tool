@@ -50,7 +50,7 @@ func TestQueryPreflightAndFailedExecutionBaseline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := s.CreatePlan(f.d.ID, snap.ID, domain.Intent{Sysname: ptr("PLANNED")}, "change")
+	p, err := s.CreatePlan(f.d.ID, snap.ID, domain.Intent{Sysname: ptr("PLANNED")}, "change", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestQueryPreflightAndFailedExecutionBaseline(t *testing.T) {
 	if err != nil || infos[0].LatestSnapshotID != "" || connector.calls.Load() != 1 {
 		t.Fatalf("failed execution kept baseline: %+v, %v", infos, err)
 	}
-	if _, err := s.CreatePlan(f.d.ID, snap.ID, domain.Intent{}, "change"); err == nil {
+	if _, err := s.CreatePlan(f.d.ID, snap.ID, domain.Intent{}, "change", nil); err == nil {
 		t.Fatal("failed query allowed planning from stale snapshot")
 	}
 	if _, err := s.Execute(p.ID, p.Digest, domain.ID(), false); err == nil {
@@ -88,7 +88,7 @@ func TestQueryPreflightAndFailedExecutionBaseline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.CreatePlan(f.d.ID, snap.ID, domain.Intent{}, "change"); err != nil {
+	if _, err := s.CreatePlan(f.d.ID, snap.ID, domain.Intent{}, "change", nil); err != nil {
 		t.Fatal("recollection did not restore planning", err)
 	}
 }
@@ -103,7 +103,7 @@ func TestFailedRecollectionInvalidatesPreviousPlans(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := s.CreatePlan(f.d.ID, snap.ID, domain.Intent{Sysname: ptr("OLD-PLAN")}, "change")
+	p, err := s.CreatePlan(f.d.ID, snap.ID, domain.Intent{Sysname: ptr("OLD-PLAN")}, "change", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestFailedRecollectionInvalidatesPreviousPlans(t *testing.T) {
 	if _, err := s.Collect(context.Background(), f.d.ID); err == nil {
 		t.Fatal("expected collection failure")
 	}
-	if _, err := s.CreatePlan(f.d.ID, snap.ID, domain.Intent{}, "change"); err == nil {
+	if _, err := s.CreatePlan(f.d.ID, snap.ID, domain.Intent{}, "change", nil); err == nil {
 		t.Fatal("failed collection left a current snapshot")
 	}
 	if _, err := s.Execute(p.ID, p.Digest, domain.ID(), false); err == nil {

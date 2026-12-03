@@ -50,10 +50,9 @@ func redactSnapshot(s domain.SnapshotView) SnapshotView {
 		Main: s.Main, Backup: s.Backup, Complete: s.Complete,
 		Problems: slices.Clone(s.Problems), RestoreScope: s.RestoreScope,
 		State: ResourceState{
-			Sysname: s.State.Sysname, SSHEnabled: s.State.SSHEnabled,
+			Sysname:    s.State.Sysname,
 			Interfaces: make(map[string]InterfaceView, len(s.State.Interfaces)),
 			VLANs:      maps.Clone(s.State.VLANs), Routes: slices.Clone(s.State.Routes),
-			SSHUsers: slices.Clone(s.State.SSHUsers),
 		},
 	}
 	for key, port := range s.State.Interfaces {
@@ -61,7 +60,7 @@ func redactSnapshot(s domain.SnapshotView) SnapshotView {
 			Name: port.Name, Description: cli.Redact(port.Description), Enabled: port.Enabled,
 			Mode: port.Mode, AccessVLAN: port.AccessVLAN, PVID: port.PVID,
 			Allowed: slices.Clone(port.Allowed), IPv4: port.IPv4, Protected: port.Protected,
-			UnknownCount: len(port.Unknown),
+			StructuralEditReason: port.StructuralEditReason(),
 		}
 	}
 	for i := range view.Problems {

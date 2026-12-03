@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+
+	"golang.org/x/sys/windows"
 )
 
 func TestDPAPIKeyRoundtripAndMissingKeyGuard(t *testing.T) {
@@ -34,6 +36,64 @@ func TestDPAPIKeyRoundtripAndMissingKeyGuard(t *testing.T) {
 	}
 	if _, err = LoadKey(other); err == nil {
 		t.Fatal("generated replacement for missing database key")
+	}
+}
+
+func TestRejectedDirectoryPreservesPermissionsAndContents(t *testing.T) {
+	for _, name := range []string{"metadata.db", "unrelated.txt", "key.dpapi"} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, name)
+			original := []byte("fixture invalid database, key or unrelated document")
+			if err := os.WriteFile(path, original, 0600); err != nil {
+				t.Fatal(err)
+			}
+			before, err := windows.GetNamedSecurityInfo(dir, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err = LoadKey(dir); err == nil {
+				t.Fatal("invalid directory accepted")
+			}
+			after, err := windows.GetNamedSecurityInfo(dir, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if before.String() != after.String() {
+				t.Fatal("rejected startup changed directory ACL or inheritance")
+			}
+			files, err := os.ReadDir(dir)
+			if err != nil || len(files) != 1 {
+				t.Fatal("rejected startup changed contents", files, err)
+			}
+			body, err := os.ReadFile(path)
+			if err != nil || !bytes.Equal(body, original) {
+				t.Fatal("original file changed", err)
+			}
+		})
+	}
+}
+
+func TestKeyReopensWithWebviewCache(t *testing.T) {
+	dir := t.TempDir()
+	key, err := LoadKey(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cache := filepath.Join(dir, "webview2", "EBWebView", "Default")
+	if err := os.MkdirAll(cache, 0700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(cache, "Preferences")
+	if err := os.WriteFile(path, []byte("fixture browser preferences"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	again, err := LoadKey(dir)
+	if err != nil || !bytes.Equal(key, again) {
+		t.Fatal("desktop cannot reopen after WebView2 creates its cache", err)
+	}
+	if body, err := os.ReadFile(path); err != nil || string(body) != "fixture browser preferences" {
+		t.Fatal("browser cache changed during startup", err)
 	}
 }
 
